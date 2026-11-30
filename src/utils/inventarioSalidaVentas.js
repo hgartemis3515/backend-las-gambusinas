@@ -160,7 +160,7 @@ const ALIAS_RUBRO_RELACION = {
     'bisteck': 'bisteck'
 };
 
-function claveDeRubroRelacion(rubro) {
+function claveDeRubroRelacion(rubro, extras) {
     const n = norm(rubro);
     if (!n) return '';
     if (!claveDeRubroRelacion.indice) {
@@ -172,7 +172,9 @@ function claveDeRubroRelacion(rubro) {
         });
         claveDeRubroRelacion.indice = indice;
     }
-    return claveDeRubroRelacion.indice[n] || '';
+    if (claveDeRubroRelacion.indice[n]) return claveDeRubroRelacion.indice[n];
+    const extra = (extras || []).find((e) => e && (norm(e.nombre) === n || norm(e.clave) === n));
+    return extra && extra.clave ? String(extra.clave) : '';
 }
 
 /** Un vínculo que nombra una sola presa. Si nombra pecho y pierna a la vez, no es un corte. */
@@ -201,7 +203,7 @@ function filaEligeCorte(fila, lado) {
  * Si no estaba, se suma. La humita sigue por su cuenta, para no contarla dos veces.
  * Un vínculo de pecho no se suma cuando la venta fue de pierna, ni al revés.
  */
-function aplicarFactoresRelacion(nombre, lista, relaciones, fila) {
+function aplicarFactoresRelacion(nombre, lista, relaciones, fila, extras) {
     const base = Array.isArray(lista) ? lista : [];
     if (!nombre || !relaciones || !relaciones.length) return base;
     const n = norm(nombre);
@@ -211,7 +213,7 @@ function aplicarFactoresRelacion(nombre, lista, relaciones, fila) {
         if (rel.cantidad === '—' || rel.cantidad === '-') return;
         const cant = Number(rel.cantidad);
         if (!(cant > 0)) return;
-        const clave = claveDeRubroRelacion(rel.rubro);
+        const clave = claveDeRubroRelacion(rel.rubro, extras);
         if (!clave || clave === 'humita') return;
         const lado = clave === 'sandwiches' ? '' : ladoRelacion(rel);
         if (lado && !filaEligeCorte(fila, lado)) return;
@@ -311,7 +313,8 @@ function partirSalida(filas, comanda, mapasVenta, meta) {
             fila && fila.nombre,
             rubrosDeFila(fila, mapasVenta, meta && meta.bebidas),
             meta && meta.relaciones,
-            fila
+            fila,
+            meta && meta.productos
         ).filter((m) => m && !esRubroRetirado(m.rubro));
         // La yuca opcional ya tiene su propia fila cuando se eligió en la comanda.
         if (fila && fila.guarnicionOpcional && !fila.esGuarnicion) {
@@ -733,10 +736,13 @@ async function ventasEntre(desde, hasta) {
         }
         const bebidas = indiceBebidas(catalogo);
         let relaciones = [];
+        let productos = [];
         try {
             const Modelo = require('../database/models/inventarioMapa.model');
             const docRel = await Modelo.findOne({ clave: 'relaciones' }).select('relaciones').lean();
             relaciones = docRel && Array.isArray(docRel.relaciones) ? docRel.relaciones : [];
+            const docProd = await Modelo.findOne({ clave: 'productos' }).select('mapas').lean();
+            productos = docProd && Array.isArray(docProd.mapas) ? docProd.mapas : [];
         } catch (errorRel) {
             logger.warn('Inventario usa los factores fijos de platos', { error: errorRel.message });
         }
@@ -749,7 +755,7 @@ async function ventasEntre(desde, hasta) {
                 filasDelContador(armarContadorPlatos(lineas, catalogo)),
                 etiqueta,
                 mapasVenta,
-                { comandaId: comanda._id, hora: comanda.createdAt, bebidas: bebidas, relaciones: relaciones }
+                { comandaId: comanda._id, hora: comanda.createdAt, bebidas: bebidas, relaciones: relaciones, productos: productos }
             );
             const humita = unidadesHumitaPachamanca(lineas, catalogo);
             if (humita.total > 0) {
@@ -768,9 +774,10 @@ async function ventasEntre(desde, hasta) {
             Object.keys(partido.porRubro).forEach((rubro) => {
                 const cantidad = partido.porRubro[rubro];
                 if (!cantidad) return;
+                const propio = productos.find((p) => p && p.clave === rubro);
                 ventas.push({
                     rubro,
-                    nombre: nombreDeRubro(rubro, catalogo),
+                    nombre: (propio && propio.nombre) || nombreDeRubro(rubro, catalogo),
                     cantidad,
                     fecha: comanda.createdAt,
                     motivo: 'Venta (reportes)',

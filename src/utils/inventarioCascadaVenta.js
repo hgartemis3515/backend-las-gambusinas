@@ -59,7 +59,7 @@ function esStockGeneral(clave) {
     const c = String(clave || '');
     return c === 'helados' || c === 'delicias' || c === 'yuca' || c === 'cuy' || c === 'bisteck'
         || c === 'lomo-fino' || c === 'carne-guiso' || c === 'seco-res' || c === 'humita'
-        || c === 'trucha' || c === 'filete-trucha' || c === 'pieza-pescado' || c === 'filete'
+        || c === 'trucha' || c === 'filete-trucha' || c === 'pieza-pescado' || c === 'mariscos' || c === 'filete'
         || c.indexOf('frugos') === 0 || c.indexOf('pizza') === 0
         || c.indexOf('gaseosa-') === 0 || c.indexOf('licor-') === 0 || c.indexOf('agua-') === 0;
 }

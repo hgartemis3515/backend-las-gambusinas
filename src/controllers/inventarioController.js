@@ -310,6 +310,24 @@ router.put('/inventario/relaciones', adminAuth, checkPermission('ver-inventario'
     }
 });
 
+router.get('/inventario/productos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const productos = await inventario.leerProductos();
+        res.json({ success: true, productos });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/productos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const productos = await inventario.guardarProductos((req.body && req.body.productos) || []);
+        res.json({ success: true, productos });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.put('/inventario/mapas', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const mapas = await inventario.guardarMapas((req.body && req.body.mapas) || null);

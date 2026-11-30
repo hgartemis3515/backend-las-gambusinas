@@ -14,7 +14,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    1 panceta pasa a 6 tiras (factor fijo). De esas tiras el cocinero anota cuántas usó y cuántos trozos salieron: el corte varía y suele dar 39, 40 o 41 trozos. Esos trozos entran en Ingreso de Trozo de panceta y las tiras usadas salen en Transformación de Tira de panceta. Pescado y pota cruda se parten igual: se anota cuántos se usaron y cuántas piezas salieron, y eso se escribe en la hoja. Carne y trucha siguen de ingreso directo, sin despiece.
 
 5. Por qué el grupo de la hoja no suma pollos + piernas + pechugas + filetes:
-   En la fila padre de un grupo (ej. Grupo Pollo), sumar 0 pollos frescos + 10 piernas + 6 pechugas + 12 filetes + 18 aderezos daría un número ficticio ("46") que mezcla pollos enteros con cuartos y medios pechos fileteados. El encabezado con ▶/▼ y pastilla GRUPO sirve únicamente para plegar/desplegar la familia como en un grupo de comandas; cada fila hija muestra sus propios números en su propia unidad. Y las filas solas (Pieza de pescado, Arroz) conviven en la misma tabla como filas independientes sin forzarlas dentro de un grupo.
+   En la fila padre de un grupo (ej. Grupo Pollo), sumar 0 pollos frescos + 10 piernas + 6 pechugas + 12 filetes + 18 aderezos daría un número ficticio ("46") que mezcla pollos enteros con cuartos y medios pechos fileteados. El encabezado con ▶/▼ y pastilla GRUPO sirve únicamente para plegar/desplegar la familia como en un grupo de comandas; cada fila hija muestra sus propios números en su propia unidad. Mariscos, trucha y pieza de pescado forman la familia Pescados. Las filas solas (Pieza de pota, Papas) conviven en la misma tabla como filas independientes.
 
 6. Por qué el texto blanco no va encima del oro brillante:
    El acento oro (#d4af37) tiene alta luminancia relativa (~0.45). Colocar texto blanco (#ffffff) sobre #d4af37 da un contraste insuficiente (~2.1:1, ilegible en monitores de mostrador con reflejos). Por eso, todo botón, insignia, celda destellando o encabezado con fondo oro brillante (#d4af37) usa texto oscuro (#1a1200), mientras que los nombres de sección y pestañas usan texto blanco puro (#ffffff) sobre el fondo oscuro (#0a0a0f / #14141f).
@@ -5765,10 +5765,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <div>
                 <label class="block text-[10px] font-bold uppercase text-[#a0a0b8] mb-0.5">Grupo en Tabla</label>
                 <select x-model="nuevoProductoForm.grupo" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white">
-                  <option value="carnes">Carnes, Aves y Mariscos</option>
-                  <option value="arroces">Arroces y Bases</option>
-                  <option value="bebidas">Bebidas y Bar</option>
-                  <option value="suelto">Producto suelto</option>
+                  <template x-for="g in gruposParaNuevoProducto()" :key="'grp-inl-' + g.id">
+                    <option :value="g.id" x-text="g.etiqueta"></option>
+                  </template>
                 </select>
               </div>
             </div>
@@ -6991,11 +6990,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   x-model="nuevoProductoForm.grupo"
                   class="w-full bg-[#14141f] border border-[#26263a] rounded-lg px-3 py-2 text-white text-xs font-semibold"
                 >
-                  <option value="pollo">🐔 Familia Pollo y Aves</option>
-                  <option value="carnes">🥩 Familia Carnes, Pato y Chancho</option>
-                  <option value="arroz">🍚 Familia Arroces y Guarniciones</option>
-                  <option value="bebidas">🍹 Familia Bebidas y Chichas</option>
-                  <option value="suelto">🐟 Otros / Platos Directos</option>
+                  <template x-for="g in gruposParaNuevoProducto()" :key="'grp-mod-' + g.id">
+                    <option :value="g.id" x-text="g.etiqueta"></option>
+                  </template>
                 </select>
               </div>
             </div>
@@ -11122,7 +11119,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           { id: 'pato', etiqueta: '🦆 Pato' },
           { id: 'panceta', etiqueta: '🥓 Panceta' },
           { id: 'carnes', etiqueta: '🥩 Carnes' },
-          { id: 'trucha', etiqueta: '🐟 Trucha' },
+          { id: 'pescados', etiqueta: '🐟 Pescados' },
           { id: 'carnero', etiqueta: '🍖 Carnero' },
           { id: 'arroz', etiqueta: '🍚 Arroces' },
           { id: 'bebidas', etiqueta: '🥤 Bebidas' },
@@ -11169,7 +11166,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           { id: 'pato', nombre: 'Pato fresco', open: true, staggerKey: 1, nota: '1 fresco = 2 pechugas y 2 piernas' },
           { id: 'panceta', nombre: 'Panceta', open: true, staggerKey: 1, nota: 'Panceta entera y trozos anotados a mano' },
           { id: 'carnes', nombre: 'Grupo Carnes', open: true, staggerKey: 1, nota: '', sinDatos: true },
-          { id: 'trucha', nombre: 'Trucha', open: true, staggerKey: 1, nota: 'Cada corte entra directo' },
+          { id: 'pescados', nombre: 'Pescados', open: true, staggerKey: 1, nota: 'Mariscos, trucha y pieza de pescado. Cada uno entra directo' },
           { id: 'carnero', nombre: 'Carnero', open: true, staggerKey: 1, nota: 'Seco de carnero solo pasa de crudo a cocido' },
           { id: 'arroz', nombre: 'Arroz crudo', open: true, staggerKey: 1, nota: '1 crudo nace 8 blanco, 6 verde + pato, o beata según su factor' },
           { id: 'gaseosas', nombre: 'Gaseosas', open: true, staggerKey: 1, nota: '', sinDatos: true },
@@ -11275,9 +11272,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         bosquesGrupo: {
-          trucha: [
+          pescados: [
+            { id: 'mariscos', nombre: 'Mariscos', open: true },
             { id: 'trucha_entera', nombre: 'Trucha entera', open: true },
-            { id: 'filete_trucha', nombre: 'Filete de trucha', open: true }
+            { id: 'filete_trucha', nombre: 'Filete de trucha', open: true },
+            { id: 'pieza_pescado', nombre: 'Pieza de pescado', open: true }
           ]
         },
 
@@ -11571,6 +11570,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           trozo_panceta: 'trozo-panceta',
           tira_panceta: 'tira-panceta',
           pieza_pescado: 'pieza-pescado',
+          mariscos: 'mariscos',
           pieza_pota: 'pieza-pota',
           chicharron_chancho: 'chicharron-chancho',
           cuy: 'cuy',
@@ -11648,7 +11648,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           await Promise.all([
             this.cargarMapas(),
             this.cargarRelacionesGuardadas().then(() => this.cargarPlatos()),
-            this.refrescarTurnos(false)
+            this.refrescarTurnos(false),
+            this.cargarProductosServidor()
           ]);
           await this.cargarKardex();
           this.cargarBloqueo();
@@ -16799,18 +16800,26 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         armarFilasDeGrupo(group) {
-          if (group.id === 'pollo') return this.filasPollo();
-          const raiz = this.arbolesGrupo[group.id];
-          if (raiz) {
-            const hijos = raiz.children || [];
-            const hasta = hijos.length > 1 ? (hijos[hijos.length - 1].alias || hijos[hijos.length - 1].id) : '';
-            return this.filasPollo(raiz, raiz.id, hasta);
+          let list;
+          if (group.id === 'pollo') {
+            list = this.filasPollo();
+          } else {
+            const raiz = this.arbolesGrupo[group.id];
+            if (raiz) {
+              const hijos = raiz.children || [];
+              const hasta = hijos.length > 1 ? (hijos[hijos.length - 1].alias || hijos[hijos.length - 1].id) : '';
+              list = this.filasPollo(raiz, raiz.id, hasta);
+            } else if (this.bosquesGrupo[group.id]) {
+              const nodos = this.ordenarNodos(this.bosquesGrupo[group.id]);
+              list = nodos.flatMap((nodo) => this.filasPollo(nodo, nodo.id, ''));
+            } else {
+              list = this.filasPlanasDeGrupo(group);
+            }
           }
-          const bosque = this.bosquesGrupo[group.id];
-          if (bosque) {
-            const nodos = this.ordenarNodos(bosque);
-            return nodos.flatMap((nodo) => this.filasPollo(nodo, nodo.id, ''));
-          }
+          return this.completarFilasDeGrupo(group, list || []);
+        },
+
+        filasPlanasDeGrupo(group) {
           const rows = this.getFilteredRowsByGroup(group.id);
           return rows.map((row, idx) => {
             const prev = idx > 0 ? rows[idx - 1] : null;
@@ -16836,6 +16845,30 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               connectorTitle: parts.length ? ('Grupo ' + group.nombre + ': ' + parts.join(' · ')) : group.nombre
             };
           });
+        },
+
+        completarFilasDeGrupo(group, list) {
+          const vistos = new Set();
+          (list || []).forEach((item) => {
+            if (item && item.row && item.row.id) vistos.add(item.row.id);
+          });
+          const extra = this.getFilteredRowsByGroup(group.id).filter((row) => row && !vistos.has(row.id) && this.filaTablaVisible(row));
+          if (!extra.length) return list;
+          return list.concat(extra.map((row) => ({
+            key: row.id,
+            row: row,
+            depth: 1,
+            hasChildren: false,
+            node: null,
+            nombre: row.nombre,
+            visible: Boolean(group.open || (this.busqueda || '').trim() !== '' || this.vistaPachamanca()),
+            connectUp: false,
+            connectDown: false,
+            trunkStartPolloFresco: false,
+            trunkPassThrough: false,
+            trunkEndPierna: false,
+            connectorTitle: group.nombre
+          })));
         },
 
         expandAllGroups(state) {
@@ -16910,10 +16943,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               ['pollo_lena', 'Pecho a la Leña'],
               ['pierna', 'Pierna de Pollo']
             ]),
-            cuadro('Pescado', [['pieza_pescado', 'Pieza de pescado']]),
+            cuadro('Pescados', [['mariscos', 'Mariscos'], ['trucha_entera', 'Trucha entera'], ['filete_trucha', 'Filete de trucha'], ['pieza_pescado', 'Pieza de pescado']]),
             cuadro('Panceta', [['panceta', 'Panceta'], ['trozo_panceta', 'Pieza de panceta']]),
             cuadro('Carnes', [['carne_bistec', 'Carne Bistec'], ['lomo_fino', 'Lomo Fino'], ['carne_guiso', 'Seco de Res']]),
-            cuadro('Trucha', [['trucha_entera', 'Trucha entera'], ['filete_trucha', 'Filete de trucha']]),
             cuadro('Arroz', [['arroz', 'Arroz crudo'], ['arroz_blanco', 'Arroz blanco'], ['arroz_verde', 'Arroz verde + Pato'], ['arroz_beata', 'Arroz Beata'], ['arroz_rio_lindo', 'Arroz Rio lindo']]),
             cuadro('Pato', [['pato_fresco', 'Pato fresco'], ['pechuga_pato', 'Pecho de Pato'], ['pierna_pato', 'Pierna de pato']]),
             cuadro('Pota', [['pieza_pota', 'Pieza de pota']]),
@@ -17084,7 +17116,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'trozo_panceta', grupo: 'panceta', nombre: 'Pieza de panceta', detalle: 'Sale de las tiras. Solo cocido', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, ingresoCocido: 12, correccion: 0, venta: 0, ritmoVentaDiario: 12, transformacion: 0, destinoTrans: '', inventario: null, soloCocido: true, tieneCocido: false, crudo: 0, cocido: 12 },
             { id: 'chicharron_chancho', grupo: null, nombre: 'Chicharrón de chancho crudo', detalle: 'Ingreso por unidad. No sale de la panceta', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'cuy', grupo: null, nombre: 'Cuy', detalle: 'Ingreso por unidad. El medio vale 0.5', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 1, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
-            { id: 'pieza_pescado', grupo: null, nombre: 'Pieza de pescado', detalle: 'Ingreso directo. Los platos vinculados restan esta pieza', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
+            { id: 'pieza_pescado', grupo: 'pescados', nombre: 'Pieza de pescado', detalle: 'Ingreso directo. Los platos vinculados restan esta pieza', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
+            { id: 'mariscos', grupo: 'pescados', nombre: 'Mariscos', detalle: 'Ingreso directo. En Relación de platos se vincula a los platos que crees', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 0, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'pieza_pota', grupo: null, nombre: 'Pieza de pota', detalle: 'Ingreso directo. Los platos vinculados restan esta pieza', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 1, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'chancho_lena', grupo: 'panceta', nombre: 'Chancho a la leña', detalle: 'Entra directo. Solo crudo', unidad: 'pza', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'chancho_lena_bbq', grupo: 'panceta', nombre: 'Chancho a la leña BBQ', detalle: 'Entra directo. Solo crudo', unidad: 'pza', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
@@ -17096,8 +17129,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'carne_guiso', grupo: 'carnes', nombre: 'Seco de Res', detalle: 'Ingreso directo, sin transformación', unidad: 'porc', saldoAnterior: 0, ingreso: 3, correccion: 0, venta: 0, ritmoVentaDiario: 5, transformacion: 0, destinoTrans: '', inventario: null, crudo: 1, cocido: 2 },
 
             // GRUPO TRUCHA (Sin transformación)
-            { id: 'trucha_entera', grupo: 'trucha', nombre: 'Trucha entera', detalle: 'Ingreso directo, sin transformación', unidad: 'unid', saldoAnterior: 0, ingreso: 7, correccion: 0, venta: 0, ritmoVentaDiario: 8, transformacion: 0, destinoTrans: '', inventario: null, crudo: 7, cocido: 0 },
-            { id: 'filete_trucha', grupo: 'trucha', nombre: 'Filete de trucha', detalle: 'Ingreso directo, sin transformación', unidad: 'unid', saldoAnterior: 0, ingreso: 9, correccion: 0, venta: 0, ritmoVentaDiario: 7, transformacion: 0, destinoTrans: '', inventario: null, crudo: 9, cocido: 0 },
+            { id: 'trucha_entera', grupo: 'pescados', nombre: 'Trucha entera', detalle: 'Ingreso directo, sin transformación', unidad: 'unid', saldoAnterior: 0, ingreso: 7, correccion: 0, venta: 0, ritmoVentaDiario: 8, transformacion: 0, destinoTrans: '', inventario: null, crudo: 7, cocido: 0 },
+            { id: 'filete_trucha', grupo: 'pescados', nombre: 'Filete de trucha', detalle: 'Ingreso directo, sin transformación', unidad: 'unid', saldoAnterior: 0, ingreso: 9, correccion: 0, venta: 0, ritmoVentaDiario: 7, transformacion: 0, destinoTrans: '', inventario: null, crudo: 9, cocido: 0 },
 
             // GRUPO CARNERO
             { id: 'carnero_pachamanca', grupo: 'carnero', nombre: 'Carnero pachamanca', detalle: 'Ingreso directo del grupo de pachamanca', unidad: 'porc', saldoAnterior: 0, ingreso: 3, correccion: 0, venta: 0, ritmoVentaDiario: 6, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 3 },
@@ -17122,6 +17155,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'pizza_30', grupo: null, nombre: 'Pizza grande 30x30', detalle: 'Pizza grande', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 0, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'pizza_20', grupo: null, nombre: 'Pizza 20x20', detalle: 'Pizza 20 x 20', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 0, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
           ];
+          this.aplicarOpcionesCocido(this.cocidoOpciones);
+          this.rehidratarProductosLocal();
           this.aplicarOpcionesCocido(this.cocidoOpciones);
           this.tocarHoja();
 
@@ -17238,7 +17273,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             const raw = localStorage.getItem('inventario-orden-personal');
             const lista = raw ? JSON.parse(raw) : [];
-            this.ordenPersonal = Array.isArray(lista) ? lista : [];
+            this.ordenPersonal = (Array.isArray(lista) ? lista : []).map((id) => id === 'bloque:g-trucha' ? 'bloque:g-pescados' : id);
           } catch (e) {
             this.ordenPersonal = [];
           }
@@ -17888,7 +17923,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         esVentaStockGeneral(rubro) {
           const clave = String(rubro || '');
-          return clave === 'helados' || clave === 'delicias' || clave === 'yuca' || clave === 'cuy' || clave === 'bisteck' || clave === 'lomo-fino' || clave === 'carne-guiso' || clave === 'seco-res' || clave === 'humita' || clave === 'trucha' || clave === 'filete-trucha' || clave === 'pieza-pescado' || clave === 'filete' || clave.indexOf('frugos') === 0 || clave.indexOf('pizza') === 0 || clave.indexOf('gaseosa-') === 0 || clave.indexOf('licor-') === 0 || clave.indexOf('agua-') === 0;
+          return clave === 'helados' || clave === 'delicias' || clave === 'yuca' || clave === 'cuy' || clave === 'bisteck' || clave === 'lomo-fino' || clave === 'carne-guiso' || clave === 'seco-res' || clave === 'humita' || clave === 'trucha' || clave === 'filete-trucha' || clave === 'pieza-pescado' || clave === 'mariscos' || clave === 'filete' || clave.indexOf('frugos') === 0 || clave.indexOf('pizza') === 0 || clave.indexOf('gaseosa-') === 0 || clave.indexOf('licor-') === 0 || clave.indexOf('agua-') === 0;
         },
 
         stockGeneral(row) {
@@ -17897,8 +17932,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (grupo === 'gaseosas' || grupo === 'licores' || grupo === 'bebidas') return true;
           const id = String(row.id || '');
           const clave = String((this.claveDeFila && this.claveDeFila[id]) || id);
-          if (id === 'helados' || id === 'delicias' || id === 'yuca' || id === 'cuy' || id === 'carne_bistec' || id === 'lomo_fino' || id === 'carne_guiso' || id === 'frugos_15' || id === 'pizza_30' || id === 'pizza_20' || id === 'humita' || id === 'trucha_entera' || id === 'filete_trucha' || id === 'pieza_pescado' || id === 'filete') return true;
-          return clave === 'helados' || clave === 'delicias' || clave === 'yuca' || clave === 'cuy' || clave === 'bisteck' || clave === 'lomo-fino' || clave === 'carne-guiso' || clave === 'seco-res' || clave === 'humita' || clave === 'trucha' || clave === 'filete-trucha' || clave === 'pieza-pescado' || clave === 'filete' || clave.indexOf('frugos') === 0 || clave.indexOf('pizza') === 0 || clave.indexOf('gaseosa-') === 0 || clave.indexOf('licor-') === 0 || clave.indexOf('agua-') === 0;
+          if (id === 'helados' || id === 'delicias' || id === 'yuca' || id === 'cuy' || id === 'carne_bistec' || id === 'lomo_fino' || id === 'carne_guiso' || id === 'frugos_15' || id === 'pizza_30' || id === 'pizza_20' || id === 'humita' || id === 'trucha_entera' || id === 'filete_trucha' || id === 'pieza_pescado' || id === 'mariscos' || id === 'filete') return true;
+          return clave === 'helados' || clave === 'delicias' || clave === 'yuca' || clave === 'cuy' || clave === 'bisteck' || clave === 'lomo-fino' || clave === 'carne-guiso' || clave === 'seco-res' || clave === 'humita' || clave === 'trucha' || clave === 'filete-trucha' || clave === 'pieza-pescado' || clave === 'mariscos' || clave === 'filete' || clave.indexOf('frugos') === 0 || clave.indexOf('pizza') === 0 || clave.indexOf('gaseosa-') === 0 || clave.indexOf('licor-') === 0 || clave.indexOf('agua-') === 0;
         },
 
         // La fila Arroz con pollo es el plato de octavo. La venta de ese nombre sale de Arroz verde + pato.
@@ -18692,11 +18727,21 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         aplicarOpcionesCocido(lista) {
           const map = {};
           (lista || []).forEach((o) => { if (o && o.clave) map[o.clave] = o; });
+          (this.rows || []).forEach((row) => {
+            if (!row || !row._propio) return;
+            const clave = this.claveDeFila[row.id];
+            if (!clave || map[clave]) return;
+            map[clave] = {
+              clave,
+              tieneCocido: row._tieneCocidoPedido === true,
+              reservaClave: row._reservaPedida || ''
+            };
+          });
           this.rows.forEach((row) => {
             const clave = this.claveDeFila[row.id];
             if (!clave) return;
             const op = map[clave];
-            const materia = this.esMateriaClave(clave);
+            const materia = this.esMateriaClave(clave) || row._materiaPrima === true;
             const soloCrudo = this.soloCrudoClave(clave) || this.soloCrudoClave(row.id);
             const base = (op && typeof op.tieneCocido === 'boolean') ? op : this.opcionCocidoDe(clave);
             row.tieneCocido = !materia && !soloCrudo && base.tieneCocido === true;
@@ -24260,6 +24305,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             pechuga_pato: ['Pechuga de pato', 'Pecho de Pato', 'Pato'],
             pierna_pato: ['Pierna de pato'],
             pieza_pescado: ['Pieza de pescado', 'Pescado'],
+            mariscos: ['Mariscos'],
             pieza_pota: ['Pieza de pota', 'Pota'],
             carne_bistec: ['Carne Bistec', 'Bistec', 'Bisteck'],
             lomo_fino: ['Lomo Fino'],
@@ -24327,8 +24373,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (g === 'carnes' || g === 'carnero' || id.includes('carne') || id.includes('lomo') || id.includes('bistec') || id.includes('cuy') || id.includes('carnero') || id.includes('chuleta')) {
             return { id: 'carnes', nombre: 'Carnes y Res/Cordero', icono: '🥩' };
           }
-          if (g === 'trucha' || id.includes('trucha') || id.includes('pescado') || id.includes('pota')) {
-            return { id: 'marinos', nombre: 'Trucha y Marinos', icono: '🐟' };
+          if (g === 'pescados' || g === 'trucha' || id === 'mariscos' || id.includes('marisco') || id.includes('trucha') || id.includes('pescado')) {
+            return { id: 'pescados', nombre: 'Pescados', icono: '🐟' };
+          }
+          if (id.includes('pota')) {
+            return { id: 'marinos', nombre: 'Pota', icono: '🦑' };
           }
           if (g === 'arroz' || id.includes('arroz')) {
             return { id: 'arroz', nombre: 'Arroces y Guarniciones', icono: '🍚' };
@@ -24347,7 +24396,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'pato', nombre: 'Pato', icono: '🦆' },
             { id: 'panceta', nombre: 'Panceta y Chancho', icono: '🥓' },
             { id: 'carnes', nombre: 'Carnes y Res/Cordero', icono: '🥩' },
-            { id: 'marinos', nombre: 'Trucha y Marinos', icono: '🐟' },
+            { id: 'pescados', nombre: 'Pescados', icono: '🐟' },
+            { id: 'marinos', nombre: 'Pota', icono: '🦑' },
             { id: 'arroz', nombre: 'Arroces y Guarniciones', icono: '🍚' },
             { id: 'bebidas', nombre: 'Bebidas y Refrescos', icono: '🍹' },
             { id: 'suelto', nombre: 'Otros / Directos', icono: '🍽️' }
@@ -25488,12 +25538,165 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           }
         },
 
+        gruposParaNuevoProducto() {
+          return [
+            { id: 'pescados', etiqueta: '🐟 Pescados (Mariscos, trucha, pieza)' },
+            { id: 'pollo', etiqueta: '🍗 Pollo' },
+            { id: 'pato', etiqueta: '🦆 Pato' },
+            { id: 'panceta', etiqueta: '🥓 Panceta' },
+            { id: 'carnes', etiqueta: '🥩 Carnes' },
+            { id: 'carnero', etiqueta: '🍖 Carnero' },
+            { id: 'arroz', etiqueta: '🍚 Arroces' },
+            { id: 'suelto', etiqueta: '🍽️ Fila suelta' }
+          ];
+        },
+
+        grupoTablaDeProducto(grupo) {
+          const id = String(grupo || '').trim();
+          if (!id || id === 'suelto') return null;
+          if (id === 'arroces') return 'arroz';
+          return id;
+        },
+
+        ubicarProductoEnGrupo(id, nombre, grupo) {
+          if (!id || !grupo) return;
+          const hoja = { id: id, nombre: nombre || id, open: true };
+          const bosque = this.bosquesGrupo[grupo];
+          if (Array.isArray(bosque)) {
+            if (!bosque.some((n) => n && n.id === id)) bosque.push(hoja);
+            return;
+          }
+          const raiz = grupo === 'pollo' ? this.arbolPollo : this.arbolesGrupo[grupo];
+          if (!raiz) return;
+          raiz.children = raiz.children || [];
+          if (!raiz.children.some((n) => n && n.id === id)) raiz.children.push(hoja);
+        },
+
+        incorporarProductoPropio(def) {
+          if (!def || this.esRubroRetirado(def.clave) || this.esRubroRetirado(def.nombre)) return null;
+          const clave = String(def.clave || '').trim();
+          const nombre = String(def.nombre || '').trim();
+          if (!clave || !nombre || !/^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/.test(clave)) return null;
+          const id = clave.replace(/-/g, '_');
+          const grupo = this.grupoTablaDeProducto(def.grupo);
+          const materia = def.materiaPrima === true;
+          this.claveDeFila[id] = clave;
+          let row = this.filaReal(id);
+          if (!row) {
+            row = {
+              id: id,
+              grupo: grupo,
+              nombre: nombre,
+              detalle: def.detalle || (materia ? 'Solo se transforma' : 'Creado en Relación de platos'),
+              unidad: def.unidad || 'unid',
+              saldoAnterior: 0,
+              ingreso: 0,
+              correccion: 0,
+              venta: 0,
+              cubierta: 0,
+              ritmoVentaDiario: 0,
+              transformacion: 0,
+              destinoTrans: '',
+              inventario: null,
+              saldoAnteriorCocido: 0,
+              ingresoCocido: 0,
+              correccionCocido: 0,
+              ventaCocido: 0,
+              cubiertaCocido: 0,
+              transformacionCocido: 0,
+              inventarioCocido: null,
+              crudo: 0,
+              cocido: 0,
+              tieneCocido: !materia && def.tieneCocido === true,
+              reservaClave: materia ? '' : (def.reservaClave || ''),
+              _materiaPrima: materia,
+              _propio: true,
+              _tieneCocidoPedido: !materia && def.tieneCocido === true,
+              _reservaPedida: materia ? '' : (def.reservaClave || '')
+            };
+            this.rows.push(row);
+          } else if (row._propio) {
+            row.nombre = nombre;
+            row.grupo = grupo;
+            row.unidad = def.unidad || row.unidad || 'unid';
+            if (def.detalle) row.detalle = def.detalle;
+            row._materiaPrima = materia;
+            row._tieneCocidoPedido = !materia && def.tieneCocido === true;
+            row._reservaPedida = materia ? '' : (def.reservaClave || '');
+          }
+          this.ubicarProductoEnGrupo(id, row.nombre, grupo);
+          if (!(this.cocidoOpciones || []).some((o) => o && o.clave === clave)) {
+            this.cocidoOpciones.push({
+              clave: clave,
+              nombre: row.nombre,
+              materia: materia,
+              tieneCocido: row._tieneCocidoPedido === true,
+              reservaClave: row._reservaPedida || ''
+            });
+          }
+          return row;
+        },
+
+        listaProductosPropios() {
+          return (this.rows || []).filter((r) => r && r._propio).map((r) => ({
+            clave: this.claveDeFila[r.id] || String(r.id || '').replace(/_/g, '-'),
+            nombre: r.nombre,
+            unidad: r.unidad || 'unid',
+            grupo: r.grupo || 'suelto',
+            detalle: r.detalle || '',
+            tieneCocido: r._tieneCocidoPedido === true,
+            reservaClave: r._reservaPedida || '',
+            materiaPrima: r._materiaPrima === true
+          }));
+        },
+
+        persistirProductosLocal() {
+          try {
+            localStorage.setItem('inventario-productos-propios', JSON.stringify(this.listaProductosPropios()));
+          } catch (e) {}
+        },
+
+        rehidratarProductosLocal() {
+          let lista = [];
+          try {
+            const raw = localStorage.getItem('inventario-productos-propios');
+            lista = raw ? JSON.parse(raw) : [];
+          } catch (e) {
+            lista = [];
+          }
+          if (!Array.isArray(lista)) return;
+          lista.forEach((p) => this.incorporarProductoPropio(p));
+        },
+
+        async guardarProductosEnServidor() {
+          return this.api('/inventario/productos', {
+            method: 'PUT',
+            body: JSON.stringify({ productos: this.listaProductosPropios() })
+          });
+        },
+
+        async cargarProductosServidor() {
+          this.rehidratarProductosLocal();
+          try {
+            const data = await this.api('/inventario/productos');
+            (data.productos || []).forEach((p) => this.incorporarProductoPropio(p));
+            this.persistirProductosLocal();
+          } catch (e) {}
+          this.aplicarOpcionesCocido(this.cocidoOpciones);
+          this.tocarHoja();
+        },
+
         guardarProductoDesdeRelacion() {
+          this.crearProductoError = '';
           const f = this.nuevoProductoForm;
           const nombre = String(f.nombre || '').trim();
           const clave = String(f.clave || '').trim();
           if (!nombre || !clave) {
             this.crearProductoError = 'Completa el nombre y la clave del producto.';
+            return;
+          }
+          if (!/^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/.test(clave)) {
+            this.crearProductoError = 'La clave solo puede usar minúsculas, números y guiones. Ej. mariscos.';
             return;
           }
           if (this.esRubroRetirado(clave) || this.esRubroRetirado(nombre)) {
@@ -25506,47 +25709,22 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             return;
           }
           const id = clave.replace(/-/g, '_');
-          const grupoTabla = f.grupo === 'suelto' ? null : f.grupo;
           const tieneCocido = f.materiaPrima ? false : Boolean(f.tieneCocido);
           const reservaClave = f.materiaPrima ? '' : (f.reservaClave || '');
-
-          this.claveDeFila[id] = clave;
-          const nuevaFila = {
-            id,
-            grupo: grupoTabla,
-            nombre,
-            detalle: f.materiaPrima ? 'Solo se transforma' : '',
+          const nuevaFila = this.incorporarProductoPropio({
+            clave: clave,
+            nombre: nombre,
             unidad: f.unidad || 'unid',
-            saldoAnterior: 0,
-            ingreso: 0,
-            correccion: 0,
-            venta: 0,
-            cubierta: 0,
-            ritmoVentaDiario: 0,
-            transformacion: 0,
-            destinoTrans: '',
-            inventario: null,
-            saldoAnteriorCocido: 0,
-            ingresoCocido: 0,
-            correccionCocido: 0,
-            ventaCocido: 0,
-            cubiertaCocido: 0,
-            transformacionCocido: 0,
-            inventarioCocido: null,
-            crudo: 0,
-            cocido: 0,
-            tieneCocido,
-            reservaClave,
-            _materiaPrima: Boolean(f.materiaPrima)
-          };
-          this.rows.push(nuevaFila);
-          this.cocidoOpciones.push({
-            clave,
-            nombre,
-            materia: Boolean(f.materiaPrima),
-            tieneCocido,
-            reservaClave
+            grupo: f.grupo,
+            detalle: f.materiaPrima ? 'Solo se transforma' : 'Creado en Relación de platos. Listo para vincular platos.',
+            tieneCocido: tieneCocido,
+            reservaClave: reservaClave,
+            materiaPrima: Boolean(f.materiaPrima)
           });
+          if (!nuevaFila) {
+            this.crearProductoError = 'No se pudo crear el producto en Inventario Tabla.';
+            return;
+          }
 
           if (!this.mapas || !this.mapas.length) {
             this.mapas = JSON.parse(JSON.stringify(this.mapasRespaldo()));
@@ -25579,7 +25757,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               .filter((c) => c && String(c.nombre || '').trim())
               .map((c) => {
                 const cClave = String(c.clave || c.nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                this.asegurarFila(cClave, c.nombre, grupoTabla);
+                if (cClave && cClave !== clave) {
+                  this.incorporarProductoPropio({
+                    clave: cClave,
+                    nombre: String(c.nombre || '').trim(),
+                    unidad: f.unidad || 'unid',
+                    grupo: f.grupo,
+                    detalle: 'Corte de ' + nombre,
+                    tieneCocido: false,
+                    reservaClave: '',
+                    materiaPrima: false
+                  });
+                }
                 return { clave: cClave, nombre: c.nombre, factor: Number(c.factor) || 1, factorDesde: '' };
               });
             const platosLimpios = (f.platos || [])
@@ -25607,11 +25796,28 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.forzarSinMapaRelacion = true;
           }
 
+          this.persistirProductosLocal();
+          if (typeof this.api === 'function') {
+            this.guardarProductosEnServidor().catch((e) => {
+              this.toastMessage = (e && e.message) || 'El producto quedó en la tabla de esta pantalla. No se pudo guardar en el servidor.';
+            });
+            if ((f.modoTransformacion === 'nuevo' || f.modoTransformacion === 'existente') && this.mapasCargados) {
+              this.guardarMapasEnServidor().catch((e) => {
+                this.toastMessage = (e && e.message) || 'No se guardó el mapa de despiece.';
+              });
+            }
+          }
+          this.aplicarOpcionesCocido(this.cocidoOpciones);
+          this.tocarHoja();
+          this.invalidarCachesRelacion();
+          const fam = this.familiaDeProducto(nuevaFila);
+          if (fam && fam.id) this.familiaFiltroRelacion = fam.id;
           this.productoRelacionId = id;
           this.nuevaRelacion.rubro = nombre;
+          this.seleccionarProductoRelacion(id);
           this.showCrearProductoModal = false;
           this.playUiSound();
-          this.toastMessage = 'Producto «' + nombre + '» creado en Inventario Tabla y listo para vincular.';
+          this.toastMessage = 'Producto «' + nombre + '» quedó en Inventario Tabla, familia ' + (fam && fam.nombre ? fam.nombre : 'de la hoja') + ', listo para vincular.';
         },
 
         abrirModalVincularPlato() {

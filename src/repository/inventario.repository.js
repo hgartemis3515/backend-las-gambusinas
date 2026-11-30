@@ -342,13 +342,17 @@ async function opcionesCocido() {
     const porClave = {};
     (docs || []).forEach((d) => { porClave[d.clave] = d; });
     const mapas = await leerGuardados().catch(() => []);
-    const defs = clavesGuardables().concat(clavesExtra(mapas).filter((e) => !claveDe(e.clave)));
+    const productos = await leerProductos().catch(() => []);
+    const defs = clavesGuardables().concat(extrasConProductos(mapas, productos).filter((e) => !claveDe(e.clave)));
+    const propioPorClave = {};
+    productos.forEach((p) => { if (p && p.clave) propioPorClave[p.clave] = p; });
     return defs.map((d) => {
         const sem = semillaCocido(d.clave);
         const doc = porClave[d.clave];
         const guardado = doc && typeof doc.tieneCocido === 'boolean';
-        let tieneCocido = guardado ? doc.tieneCocido : sem.tieneCocido;
-        let reservaClave = guardado ? (doc.reservaClave || '') : sem.reservaClave;
+        const propio = propioPorClave[d.clave];
+        let tieneCocido = guardado ? doc.tieneCocido : (propio && !propio.materiaPrima ? propio.tieneCocido === true : sem.tieneCocido);
+        let reservaClave = guardado ? (doc.reservaClave || '') : ((propio && propio.reservaClave) || sem.reservaClave);
         if (!reservaClave && sem.reservaClave) reservaClave = sem.reservaClave;
         const soloCrudo = ['milanesa', 'filete-junior', 'milanesa-junior', 'salt-pollo', 'chaufa-pollo', 'chicharron-pollo', 'chi-pollo-bbq', 'chi-pollo-acevichada'];
         const conCocido = ['pechuga-pato', 'pierna-pato', 'pollo-baby', 'pierna-lena', 'carnero', 'seco-cordero', 'pachamanca-pollo', 'pachamanca-pollo-pecho', 'tamal-chancho', 'tamal-pollo', 'pollada'];
@@ -389,6 +393,7 @@ function porClave(lista) {
 // Una sola cuenta para toda la hoja: ver src/utils/inventarioLibro.js.
 async function filasCartaEn(desde, hasta) {
     const mapas = await leerGuardados().catch(() => []);
+    const productos = await leerProductos().catch(() => []);
     const [guardados, ventasPack, umbrales, opciones] = await Promise.all([
         movimientosLibro(hasta),
         egresosVentaHasta(hasta),
@@ -400,7 +405,7 @@ async function filasCartaEn(desde, hasta) {
         ventas: ventasPack.ventas,
         opciones: porClave(opciones),
         umbrales,
-        extras: clavesExtra(mapas),
+        extras: extrasConProductos(mapas, productos),
         desde,
         hasta
     });
@@ -563,6 +568,64 @@ async function guardarRelaciones(body) {
     );
     invalidarCacheVentas();
     return guardado;
+}
+
+function sanearProductoPropio(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const clave = String(raw.clave || '').trim().toLowerCase();
+    const nombre = String(raw.nombre || '').trim().slice(0, 80);
+    if (!nombre || !/^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/.test(clave) || esRubroRetirado(clave) || esRubroRetirado(nombre)) return null;
+    const grupo = String(raw.grupo || '').trim().slice(0, 40);
+    return {
+        clave,
+        nombre,
+        unidad: String(raw.unidad || 'unid').trim().slice(0, 20) || 'unid',
+        grupo: grupo || 'suelto',
+        detalle: String(raw.detalle || '').trim().slice(0, 160),
+        tieneCocido: raw.materiaPrima === true ? false : raw.tieneCocido === true,
+        reservaClave: raw.materiaPrima === true ? '' : String(raw.reservaClave || '').trim().slice(0, 80),
+        materiaPrima: raw.materiaPrima === true
+    };
+}
+
+async function leerProductos() {
+    const doc = await MapaSemantico.findOne({ clave: 'productos' }).select('mapas').lean();
+    const lista = doc && Array.isArray(doc.mapas) ? doc.mapas : [];
+    const vistos = new Set();
+    return lista.map(sanearProductoPropio).filter((p) => {
+        if (!p || vistos.has(p.clave)) return false;
+        vistos.add(p.clave);
+        return true;
+    });
+}
+
+async function guardarProductos(lista) {
+    const vistos = new Set();
+    const limpia = [];
+    (lista || []).forEach((raw) => {
+        const p = sanearProductoPropio(raw);
+        if (!p || vistos.has(p.clave)) return;
+        vistos.add(p.clave);
+        limpia.push(p);
+    });
+    await MapaSemantico.findOneAndUpdate(
+        { clave: 'productos' },
+        { $set: { mapas: limpia } },
+        { upsert: true, new: true }
+    );
+    invalidarCacheVentas();
+    return limpia;
+}
+
+function extrasConProductos(mapas, productos) {
+    const lista = clavesExtra(mapas || []);
+    const ya = new Set(lista.map((e) => e && e.clave));
+    (productos || []).forEach((p) => {
+        if (!p || !p.clave || ya.has(p.clave) || claveDe(p.clave)) return;
+        ya.add(p.clave);
+        lista.push({ clave: p.clave, nombre: p.nombre || p.clave });
+    });
+    return lista;
 }
 
 // Pollo fresco no se reserva. Pecho, Pierna y Octavo se reservan y bloquean por plato, no como pieza.
@@ -732,21 +795,22 @@ async function guardarUmbralRubro(clave, body) {
 
 async function alertasRubro() {
     const hasta = new Date();
-    const [guardados, ventasPack, umbrales, opciones, mapas] = await Promise.all([
+    const [guardados, ventasPack, umbrales, opciones, mapas, productos] = await Promise.all([
         Movimiento.find({ rubro: { $nin: [null, ''] } })
             .select(SELECT_LIBRO)
             .lean(),
         egresosVentaHasta(hasta),
         umbralesRubro(),
         opcionesCocido(),
-        leerGuardados().catch(() => [])
+        leerGuardados().catch(() => []),
+        leerProductos().catch(() => [])
     ]);
     const { filas } = armarLibro({
         movimientos: guardados,
         ventas: ventasPack.ventas,
         opciones: porClave(opciones),
         umbrales,
-        extras: clavesExtra(mapas),
+        extras: extrasConProductos(mapas, productos),
         desde: hasta,
         hasta
     });
@@ -923,6 +987,8 @@ module.exports = {
     guardarMapas,
     leerRelaciones,
     guardarRelaciones,
+    leerProductos,
+    guardarProductos,
     leerBloqueo,
     guardarBloqueo,
     filtrarCartaBloqueada,

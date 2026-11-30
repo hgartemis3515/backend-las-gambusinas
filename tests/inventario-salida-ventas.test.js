@@ -686,3 +686,27 @@ test('chancho a la leña BBQ solo gasta 6 piezas y no su fila cruda', () => {
     expect(conArroz.porRubro['trozo-panceta']).toBe(10);
     expect(conArroz.porRubro['arroz-blanco']).toBe(2);
 });
+
+test('un plato vinculado a Mariscos descuenta ese producto', () => {
+    const partido = partirSalida(
+        [{ nombre: 'Ceviche de mariscos', cantidad: 3 }],
+        'Comanda 12',
+        null,
+        { relaciones: [{ plato: 'Ceviche de mariscos', rubro: 'Mariscos', cantidad: 1 }] }
+    );
+    expect(partido.porRubro.mariscos).toBe(3);
+    expect(partido.porRubro['pieza-pescado']).toBeUndefined();
+});
+
+test('un producto creado en relación descuenta la clave guardada', () => {
+    const partido = partirSalida(
+        [{ nombre: 'Pavo a la leña', cantidad: 2 }],
+        'Comanda 13',
+        null,
+        {
+            relaciones: [{ plato: 'Pavo a la leña', rubro: 'Pavo criollo', cantidad: 1 }],
+            productos: [{ clave: 'pavo-criollo', nombre: 'Pavo criollo' }]
+        }
+    );
+    expect(partido.porRubro['pavo-criollo']).toBe(2);
+});

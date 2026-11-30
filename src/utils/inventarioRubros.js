@@ -35,6 +35,7 @@ const KARDEX = [
     { clave: 'trozo-panceta', nombre: 'Pieza de panceta' },
     { clave: 'tira-panceta', nombre: 'Tira de panceta' },
     { clave: 'pieza-pescado', nombre: 'Pieza de pescado' },
+    { clave: 'mariscos', nombre: 'Mariscos' },
     { clave: 'pieza-pota', nombre: 'Pieza de pota' },
     { clave: 'cuy', nombre: 'Cuy' },
     { clave: 'carne-guiso', nombre: 'Seco de Res' },
