@@ -119,6 +119,42 @@ test('el saldo anterior de hoy es lo que quedó ayer', () => {
     expect(hoy).toMatchObject({ saldoInicial: 7, cierreAnterior: 7, ajusteApertura: 0, queda: 7 });
 });
 
+test('el saldo real no mueve el queda de hoy y abre el día siguiente', () => {
+    const { ymdOperativo } = require('../src/utils/diaOperativoRestaurante');
+    const hoy = ymdOperativo();
+    const manana = ymdOperativo(new Date(boundsDiaOperativo(hoy).fin.getTime() + 1000));
+    const movs = [
+        mov('helados', 'ingreso', 12, hora(hoy, '09:00')),
+        mov('helados', 'inventario', 8, hora(hoy, '22:00'), 'Saldo real crudo')
+    ];
+    const ventas = [
+        venta('helados', 5, hora(hoy, '13:00'), 'Helado de fresa'),
+        venta('helados', 1, hora(hoy, '23:00'), 'Helado de vainilla')
+    ];
+    expect(fila(dia(hoy, movs, ventas), 'helados')).toMatchObject({
+        saldoInicial: 0, ingresoBruto: 12, venta: 6, queda: 6, sinTope: 6, saldoReal: 8, tieneSaldoReal: true
+    });
+    expect(fila(dia(manana, movs, ventas), 'helados')).toMatchObject({ saldoInicial: 8, venta: 0, queda: 8 });
+});
+
+test('hoy abre debiendo lo vendido ayer sin stock y lo resta del ingreso total', () => {
+    const hoy = require('../src/utils/diaOperativoRestaurante').ymdOperativo();
+    const ayer = require('../src/utils/diaOperativoRestaurante').ymdOperativo(new Date(boundsDiaOperativo(hoy).inicio.getTime() - 1000));
+    const movs = [mov('helados', 'ingreso', 12, hora(hoy, '09:00'))];
+    const ventas = [
+        venta('helados', 2, hora(ayer, '12:00'), 'Helado de lúcuma'),
+        venta('helados', 5, hora(hoy, '13:00'), 'Helado de fresa')
+    ];
+    expect(fila(dia(ayer, movs, ventas), 'helados')).toMatchObject({ saldoInicial: 0, venta: 2, sinTope: -2 });
+    // El 29 de noviembre queda antes del 30/11/2026: esa deuda no abre el día de hoy.
+    expect(fila(dia(hoy, movs, ventas), 'helados')).toMatchObject({
+        saldoInicial: 0, ingresoBruto: 12, total: 12, venta: 5, sinTope: 7, queda: 7, deudaPlatos: []
+    });
+    expect(fila(dia('2026-11-11', [
+        mov('helados', 'ingreso', 12, hora('2026-11-11', '09:00'))
+    ], [venta('helados', 2, hora('2026-11-10', '12:00'), 'Helado de lúcuma')]), 'helados').saldoInicial).toBe(0);
+});
+
 test('un faltante no se arrastra aunque hayan pasado varios días', () => {
     // Antes solo se miraba un día atrás: el 12 abría con 10, pero el 13 volvía a perder el faltante viejo.
     const movs = [

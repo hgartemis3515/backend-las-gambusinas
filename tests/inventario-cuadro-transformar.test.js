@@ -380,6 +380,36 @@ describe('Teclado calculadora', () => {
     };
     const abrir = (app, el) => app.abrirTecladoTransformar({ defaultPrevented: false, target: el, preventDefault() {} });
 
+    test('el teclado de Sandwich convierte 1 pecho en 4 sándwiches y el ingreso no', async () => {
+        const { app } = escenario([['pechuga-pollo', 10]]);
+        conTeclado(app);
+        const transformar = campo({ formula: 'hijo|pechuga|sandwich' }, 0, (c) => { c.aplicado = c.value; });
+        abrir(app, transformar);
+        expect(app.tecladoTransformar.formula.conversion).toBe(4);
+        expect(app.tecladoTransformar.etiquetaMonto).toBe('Pechos');
+        app.tecladoTransformar.cantidad = '1';
+        expect(app.totalTecladoTransformar()).toBe(4);
+        app.aplicarTecladoTransformar();
+        expect(transformar.value).toBe('4');
+        const ingreso = campo({ ingreso: 'directo|sandwich|cocido' }, 0);
+        abrir(app, ingreso);
+        expect(app.tecladoTransformar.formula.conversion).toBeUndefined();
+        expect(app.tecladoTransformar.formula.tipo).toBe('Ingreso');
+    });
+
+    test('el ingreso de la tabla abre el teclado con motivo', () => {
+        const { app } = escenario([['pechuga-pollo', 4]]);
+        conTeclado(app);
+        const el = campo({ ingresoTabla: 'pechuga|crudo' }, 0, (c) => { c.nota = app.motivoIngresoPendiente; });
+        abrir(app, el);
+        expect(app.tecladoTransformar.formula.tipo).toBe('Ingreso');
+        app.tecladoTransformar.motivo = 'Compra del mercado';
+        app.tecladoTransformar.cantidad = '3';
+        app.aplicarTecladoTransformar();
+        expect(el.value).toBe('3');
+        expect(el.nota).toBe('Compra del mercado');
+    });
+
     test('en Transformar: Stock que había + lo transformado = Total', async () => {
         const { app, recargar } = escenario([['pechuga', 10], ['pollo_lena', 3]]);
         conTeclado(app);

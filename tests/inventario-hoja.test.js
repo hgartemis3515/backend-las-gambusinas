@@ -581,7 +581,8 @@ test('la impresión respeta las columnas, los indicadores y las filas ocultas de
     pintar(app, [mov('pierna-pollo', 'ingreso', 40, hora('09:00'))]);
     const apertura = ['Producto', 'Saldo anterior', 'Ingreso'];
     const ingresoVenta = ['Ingreso total', 'Venta comandas'];
-    const queda = 'Queda (saldo real)';
+    const queda = 'Saldo';
+    const saldoReal = 'Saldo real';
     const revisar = (esperadas, anchos) => {
         const impreso = app.documentoImpresionHoja();
         const titulos = impreso.match(/<tr class="sub">(.*?)<\/tr>/)[1];
@@ -598,7 +599,7 @@ test('la impresión respeta las columnas, los indicadores y las filas ocultas de
         return impreso;
     };
 
-    const ocultas = revisar([...apertura, ...ingresoVenta, queda], [2, 2, 1, 1]);
+    const ocultas = revisar([...apertura, ...ingresoVenta, queda, saldoReal], [2, 2, 1, 2]);
     expect(ocultas).not.toContain('Transformación');
     expect(ocultas).not.toContain('↑+40');
     expect(ocultas).not.toMatch(/>(Pollo|Pato) fresco</i);
@@ -608,7 +609,7 @@ test('la impresión respeta las columnas, los indicadores y las filas ocultas de
     app.setOcultarMasMenosIngreso(false);
     app.setOcultarPolloFresco(false);
     app.cargarVistaTablaLocal();
-    const mixtas = revisar([...apertura, ...ingresoVenta, 'Saldo', 'Conteo', queda, 'Estado'], [2, 2, 1, 4]);
+    const mixtas = revisar([...apertura, ...ingresoVenta, 'Saldo', 'Conteo', queda, saldoReal, 'Estado'], [2, 2, 1, 5]);
     expect(mixtas).toContain('↑+40');
     expect(mixtas).toMatch(/>Pollo fresco</i);
     expect(mixtas).not.toMatch(/>Pato fresco</i);
@@ -616,7 +617,7 @@ test('la impresión respeta las columnas, los indicadores y las filas ocultas de
     app.setOcultarCorreccion(false);
     app.setOcultarTransformacion(false);
     app.setOcultarDiferencia(false);
-    revisar([...apertura, 'Corrección', ...ingresoVenta, 'Transformación', 'Saldo', 'Conteo', queda, 'Diferencia', 'Estado'], [2, 3, 2, 5]);
+    revisar([...apertura, 'Corrección', ...ingresoVenta, 'Transformación', 'Saldo', 'Conteo', queda, saldoReal, 'Diferencia', 'Estado'], [2, 3, 2, 6]);
 });
 
 test('la impresión incluye el stock propio y los platos con stock debajo de su grupo', () => {
@@ -797,6 +798,85 @@ test('el reporte resta el origen de un pase antiguo de crudo a cocido', () => {
     expect(app.filasReporteIngreso().flatMap((f) => f.lineas)).toMatchObject([
         { clave: 'pollada', tipo: 'Cocido', cantidad: 4 }
     ]);
+});
+
+test('el saldo real de la tabla queda en guion y el día siguiente lo usa como saldo anterior', () => {
+    const { ymdOperativo, boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
+    const hoy = ymdOperativo();
+    const manana = ymdOperativo(new Date(boundsDiaOperativo(hoy).fin.getTime() + 1000));
+    const app = crearApp();
+    const horaD = (ymd, h) => ymd + 'T' + h + ':00-05:00';
+    const movs = [
+        mov('helados', 'ingreso', 12, horaD(hoy, '09:00')),
+        mov('helados', 'inventario', 8, horaD(hoy, '22:00'), 'Saldo real crudo · Motivo: Conteo de cámara')
+    ];
+    const ventas = [{ rubro: 'helados', cantidad: 5, fecha: horaD(hoy, '13:00'), nombre: 'Helado de fresa', motivo: 'Venta (reportes)', detalle: [] }];
+    pintar(app, movs, ventas, hoy);
+    const row = app.filaReal('helados');
+    expect(app.saldoRealTipo(row, 'crudo')).toBe(8);
+    expect(app.calcSaldoTipo(row, 'crudo')).toBe(7);
+    pintar(app, movs, ventas, manana);
+    expect(app.cifraGrupo(app.filaReal('helados'), 'saldoAnterior')).toBe(8);
+    expect(app.saldoRealTipo(app.filaReal('helados'), 'crudo')).toBe(null);
+});
+
+test('hoy muestra Debes en saldo anterior y lo resta del ingreso total', () => {
+    const { ymdOperativo, boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
+    const hoy = ymdOperativo();
+    const ayer = ymdOperativo(new Date(boundsDiaOperativo(hoy).inicio.getTime() - 1000));
+    const app = crearApp();
+    const horaD = (ymd, h) => ymd + 'T' + h + ':00-05:00';
+    pintar(app, [
+        mov('helados', 'ingreso', 12, horaD(hoy, '09:00'))
+    ], [
+        { rubro: 'helados', cantidad: 2, fecha: horaD(ayer, '12:00'), nombre: 'Helado de lúcuma', motivo: 'Venta (reportes)', detalle: [] },
+        { rubro: 'helados', cantidad: 5, fecha: horaD(hoy, '13:00'), nombre: 'Helado de fresa', motivo: 'Venta (reportes)', detalle: [] }
+    ], hoy);
+    const row = app.filaReal('helados');
+    expect(String(app.textoSaldoAnteriorCelda(row))).toBe('0');
+    expect(app.deudaSaldoAnteriorCelda(row)).toBe(0);
+    expect(app.cifraIngresoTabla(row, 'ingresoTotal')).toBe(12);
+    expect(app.calcSaldoTipo(row, 'crudo')).toBe(7);
+});
+
+test('Debes del 30/11/2026 dice la comanda y el día, y omite el 26 de noviembre', () => {
+    const { ymdOperativo } = require('../src/utils/diaOperativoRestaurante');
+    const hoy = ymdOperativo();
+    const app = crearApp();
+    const horaD = (ymd, h) => ymd + 'T' + h + ':00-05:00';
+    const venta = (fecha, nombre, comanda, id) => ({
+        rubro: 'delicias', cantidad: 2, fecha, nombre, motivo: 'Venta (reportes)',
+        detalle: [{ nombre, cantidad: 2, comanda, comandaId: id, hora: fecha }]
+    });
+    app.rangoVista = () => ({ desde: '2026-11-26', hasta: '2026-11-26' });
+    pintar(app, [], [venta(horaD('2026-11-26', '12:00'), 'Delicia antigua', 'Comanda 4', 'vieja')], '2026-11-26');
+    expect(app.deudaSaldoAnteriorCelda(app.filaReal('delicias'))).toBe(0);
+    app.rangoVista = () => ({ desde: hoy, hasta: hoy });
+    pintar(app, [], [venta(horaD(hoy, '13:00'), 'Delicia de chocolate', 'Comanda 18', 'hoy-18')], hoy);
+    const row = app.filaReal('delicias');
+    expect(app.textoSaldoAnteriorCelda(row)).toBe('Debes 2');
+    app.abrirDeudaVenta(row);
+    expect(app.deudaLupa.lineas).toEqual([expect.objectContaining({
+        nombre: 'Delicia de chocolate', comanda: 'Comanda 18', comandaId: 'hoy-18', cantidad: 2
+    })]);
+    expect(app.ymdOperativo(app.deudaLupa.lineas[0].hora)).toBe(hoy);
+});
+
+test('sandwich cubierto muestra Debes en cuadro normal y la lupa dice el plato', () => {
+    const app = crearApp();
+    const hoy = app.ymdOperativo();
+    app.rangoVista = () => ({ desde: hoy, hasta: hoy });
+    const row = app.filaReal('sandwich');
+    row.saldoAnteriorCocido = -1;
+    row.ingresoCocido = 1;
+    row.ventaCocido = 0;
+    expect(app.deudaCubierta(row)).toBe(true);
+    expect(app.claseSaldoAnterior(row)).toBe('debes-saldado');
+    expect(app.textoSaldoAnteriorCelda(row)).toBe('Debes 1');
+    app.ventasPeriodo = [];
+    app.abrirDeudaVenta(row);
+    expect(app.deudaLupa.lineas[0].nombre).toBe('Pan con pollo');
+    expect(app.deudaLupa.lineas[0].cantidad).toBe(1);
 });
 
 test('Queda y su detalle muestran el mismo faltante de una venta manual', () => {

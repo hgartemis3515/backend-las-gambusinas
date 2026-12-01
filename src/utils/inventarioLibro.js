@@ -18,12 +18,15 @@ const {
  * Reglas:
  * - Cada producto lleva una cubeta por tipo. Un producto sin cocido tiene una sola cubeta.
  * - Al cerrar el día operativo (04:00), lo que queda pasa entero al día siguiente.
- *   Un saldo negativo no se arrastra: abre en 0 y el faltante se ve en el día que ocurrió.
+ *   Un saldo negativo no se arrastra a los días ya cerrados: abre en 0 y el faltante se ve en el día que ocurrió.
+ *   Solo la hoja de hoy abre con ese faltante en el saldo anterior (Debes) y lo resta del ingreso total.
  * - Saldo anterior de hoy = lo que quedó ayer + los ajustes de apertura de hoy.
  * - Un conteo deja el stock en ese número y lo que venga después sigue restando.
  */
 
 const r3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+// Lo vendido antes de esta fecha no se arrastra como deuda. Desde aquí, sí.
+const CORTE_DEBES = '2026-11-30';
 
 const CLAVE_OCTAVO = 'octavo-pollo';
 
@@ -64,6 +67,10 @@ function corteDeMotivo(motivo) {
 
 function esConteo(motivo) {
     return String(motivo || '').indexOf('Conteo') === 0;
+}
+
+function esSaldoReal(motivo) {
+    return String(motivo || '').indexOf('Saldo real') === 0;
 }
 
 function esPaseEntreTipos(motivo) {
@@ -164,7 +171,8 @@ function ventanaVacia() {
         octavoPecho: 0,
         octavoPierna: 0,
         conteo: null,
-        difConteo: 0
+        difConteo: 0,
+        saldoReal: null
     };
 }
 
@@ -283,10 +291,20 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
     };
 
     const cerrarDia = () => {
+        const ymdCierre = ymdOperativo(new Date(inicioDia));
         cubetas.forEach((c) => {
-            const cierre = saldoDe(c);
-            c.credito += Math.max(0, -c.abre) + Math.max(0, -cierre);
-            if (enVentana) c.w.ajuste += Math.max(0, -cierre);
+            const calculado = saldoDe(c);
+            const declarado = c.saldoRealDeclarado;
+            c.saldoRealDeclarado = undefined;
+            // El saldo real anotado es el cierre con el que abre el día siguiente. No mueve el saldo de hoy.
+            const cierre = declarado == null ? calculado : Math.max(0, r3(declarado));
+            const faltante = declarado == null ? Math.max(0, -r3(calculado)) : 0;
+            c.credito += Math.max(0, -c.abre) + faltante;
+            if (enVentana) c.w.ajuste += faltante;
+            c.faltanteCierre = faltante;
+            c.ymdFaltante = ymdCierre;
+            c.platosDeuda = faltante > 0.0004 ? (c.ventasDia || []).map((p) => ({ ...p })) : [];
+            c.ventasDia = [];
             c.cierreAnterior = Math.max(0, cierre);
             c.abre = c.cierreAnterior;
             c.mov = 0;
@@ -307,9 +325,16 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
         enVentana = true;
         abreAlInicioDelDia = Math.abs(desdeMs - inicioDia) < 1500;
         finPrimerDia = finDia;
+        const ymdVentana = ymdOperativo(new Date(inicioDia));
+        const ayer = ymdOperativo(new Date(boundsDiaOperativo(ymdVentana).inicio.getTime() - 1000));
+        // El faltante solo entra en la hoja de hoy, y solo si ese día anterior ya es del 30 de noviembre de 2026 en adelante.
+        const arrastrarDeuda = abreAlInicioDelDia && ymdVentana === ymdOperativo(new Date()) && ayer >= CORTE_DEBES;
         cubetas.forEach((c) => {
+            const deuda = arrastrarDeuda && c.ymdFaltante === ayer ? r3(c.faltanteCierre || 0) : 0;
+            if (deuda > 0.0004) c.mov = r3(c.mov - deuda);
             c.w.inicial = saldoDe(c);
             c.w.cierreAnterior = c.cierreAnterior;
+            c.w.platosDeuda = deuda > 0.0004 ? (c.platosDeuda || []) : [];
         });
         cortesIniciales = { ...cortes };
     };
@@ -349,6 +374,11 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
     };
 
     const aplicarMovimiento = (c, m, n, t) => {
+        if (m.clase === 'inventario' && esSaldoReal(m.motivo)) {
+            c.saldoRealDeclarado = n;
+            if (enVentana) c.w.saldoReal = n;
+            return;
+        }
         if (m.clase === 'inventario') {
             const antes = saldoDe(c);
             c.abre = 0;
@@ -464,6 +494,22 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
         });
     };
 
+    const anotarVentaDia = (c, v, n) => {
+        if (!c || !(n > 0) || !v) return;
+        if (ymdOperativo(v.fecha) < CORTE_DEBES) return;
+        const d0 = (Array.isArray(v.detalle) && v.detalle[0]) || {};
+        const nombre = String(d0.nombre || v.nombre || v.plato || '').trim();
+        if (!nombre) return;
+        const comanda = String(d0.comanda || v.comanda || '').trim();
+        const comandaId = String(d0.comandaId || v.comandaId || '').trim();
+        const fecha = v.fecha || d0.hora || null;
+        if (!c.ventasDia) c.ventasDia = [];
+        const clave = (comandaId || comanda || 'sin') + '|' + nombre;
+        const ya = c.ventasDia.find((p) => p.clave === clave);
+        if (ya) ya.cantidad = r3(ya.cantidad + n);
+        else c.ventasDia.push({ clave, nombre, cantidad: r3(n), comanda, comandaId, fecha });
+    };
+
     const aplicarVenta = (v, t) => {
         const rubro = v.rubro || v.plato;
         const op = ops[rubro] || semillaCocido(rubro);
@@ -493,6 +539,7 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
                 descontarOctavo(nv.rubro, nv.tipo, nv.n, '', (c, n) => {
                     c.mov -= n;
                     if (enVentana) c.w.venta += n;
+                    anotarVentaDia(c, v, n);
                 });
             } else if (nv) {
                 const c = cubeta(nv.rubro, nv.tipo);
@@ -500,6 +547,7 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
                     const antes = Math.max(0, saldoDe(c));
                     c.mov -= nv.n;
                     if (c.pecho !== undefined) ajustarPecho(c, antes, '');
+                    anotarVentaDia(c, v, nv.n);
                 }
                 if (enVentana) {
                     c.w.venta += nv.n;
@@ -532,6 +580,10 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
             (cubetaFuente, monto) => aplicar(cubetaFuente, monto * signo), apertura ? (c) => c.abre : saldoDe);
         const claveTransferencia = rubro + '|' + corte;
         const transferidos = tiposTransferidosOctavo.get(claveTransferencia) || { crudo: 0, cocido: 0 };
+        if (m.clase === 'inventario' && esSaldoReal(m.motivo)) {
+            aplicarMovimiento(c, m, n, t);
+            return;
+        }
         const contar = m.clase === 'inventario' && esConteo(m.motivo);
         const antesConteo = contar ? saldoTotal() : 0;
 
@@ -625,8 +677,10 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
                 combinado.mov += saldoDe(c);
                 combinado.pecho += c.pecho;
                 for (const campo of Object.keys(combinado.w)) {
-                    if (campo !== 'conteo' && campo !== 'difConteo') combinado.w[campo] += c.w[campo];
+                    if (campo !== 'conteo' && campo !== 'difConteo' && campo !== 'saldoReal') combinado.w[campo] += c.w[campo];
                 }
+                if (c.w.saldoReal != null) combinado.w.saldoReal = c.w.saldoReal;
+                if (c.w.platosDeuda) combinado.w.platosDeuda = (combinado.w.platosDeuda || []).concat(c.w.platosDeuda);
             }
             Object.assign(combinado.w, conteosOctavo.get(def.clave));
         }
@@ -636,8 +690,9 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
             const w = c ? c.w : ventanaVacia();
             const transformacion = Math.max(0, r3(w.pase));
             const ingresoBruto = w.ingresos + transformacion;
-            const inicial = Math.max(0, w.inicial);
-            const ajuste = w.ajuste + (w.inicial < 0 ? w.inicial : 0);
+            const deudaApertura = w.inicial < -0.0004;
+            const inicial = deudaApertura ? r3(w.inicial) : Math.max(0, w.inicial);
+            const ajuste = w.ajuste + (deudaApertura ? 0 : (w.inicial < 0 ? w.inicial : 0));
             const sinTope = c ? saldoDe(c) : 0;
             const queda = Math.max(0, sinTope);
             const umbral = crudoOculto ? 0 : (Number(minimo[tipo]) || 0);
@@ -656,6 +711,7 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
                 nombre: def.nombre,
                 tipoProducto: tipo,
                 saldoInicial: r3(inicial),
+                deudaPlatos: deudaApertura ? (w.platosDeuda || []) : [],
                 cierreAnterior: r3(w.cierreAnterior),
                 ajusteApertura: r3(w.ajusteApertura),
                 ingresos: r3(w.ingresos),
@@ -667,6 +723,8 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
                 cubierta: r3(w.cubierta),
                 regulacion: r3(w.regulacion),
                 ajuste: r3(ajuste),
+                saldoReal: w.saldoReal == null ? null : r3(w.saldoReal),
+                tieneSaldoReal: w.saldoReal != null,
                 conteo: w.conteo === null ? null : r3(w.conteo),
                 tieneConteo: w.conteo !== null,
                 difConteo: w.conteo === null ? null : r3(w.difConteo),
@@ -683,4 +741,4 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
     return { filas, ventas: salida };
 }
 
-module.exports = { armarLibro, esApertura, esConteo, esPaseTransformacion, esDescargaSector, indexarPases, otroTipo };
+module.exports = { armarLibro, esApertura, esConteo, esSaldoReal, esPaseTransformacion, esDescargaSector, indexarPases, otroTipo };

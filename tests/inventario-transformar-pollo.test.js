@@ -150,7 +150,8 @@ test.each([['pechugas', 'pechuga'], ['piernas', 'pierna']])('cada plato de %s re
     expect(platos.length).toBeGreaterThan(0);
     for (const ad of platos) expect(await app.cuadroHijo(padre, ad.id, 'crudo', input(1))).toBe(true);
     recargar();
-    expect(app.stockCuadro(padre, 'crudo')).toBe(10 - platos.length);
+    const consumo = platos.reduce((suma, ad) => suma + (ad.id === 'sandwich' ? 1 / 4 : 1), 0);
+    expect(app.stockCuadro(padre, 'crudo')).toBe(10 - consumo);
     platos.forEach((ad) => {
         const tipo = app.filaReal(ad.id).soloCocido ? 'cocido' : 'crudo';
         expect(app.stockCuadro(ad.id, tipo)).toBe(1);
@@ -166,11 +167,11 @@ test('el transformado de Pecho incluye el sandwich aunque el pase haya quedado s
     ]);
     const pecho = app.filaReal('pechuga');
     expect(app.valorTipo(pecho, 'ingreso', 'crudo')).toBe(22);
-    expect(app.valorTipo(pecho, 'transformacion', 'crudo')).toBe(22);
-    expect(app.stockCuadro('pechuga', 'crudo')).toBe(0);
+    expect(app.valorTipo(pecho, 'transformacion', 'crudo')).toBe(20.5);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(1.5);
     const salida = app.resumenSalidaProducto('pechuga');
-    expect(salida.total).toBe(22);
-    expect(salida.grupos.map((g) => [g.destino, g.total])).toEqual(expect.arrayContaining([['Sandwich', 2]]));
+    expect(salida.total).toBe(20.5);
+    expect(salida.grupos.map((g) => [g.destino, g.total])).toEqual(expect.arrayContaining([['Sandwich', 0.5]]));
 });
 
 test('un pase de filete ya anotado en el pecho no se vuelve a sumar', () => {
@@ -217,7 +218,7 @@ test('transformar Pecho de Pollo en Sandwich alimenta la única caja de cocido',
     expect(app.formulaTransformar(clave)).toMatchObject({ stock: 0, transformado: 3 });
     expect(app.stockCuadro('sandwich', 'crudo')).toBe(0);
     expect(app.stockCuadro('sandwich', 'cocido')).toBe(3);
-    expect(app.stockCuadro('pechuga', 'crudo')).toBe(7);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(9.25);
 });
 
 test('bajar el cuadro devuelve la pieza a su origen', async () => {

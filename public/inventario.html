@@ -24,6 +24,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    - El + del cuadro de pollo fresco suma y convierte ese mismo delta. El + chico del factor solo convierte.
    - El lápiz (guardarModalStock) deja el stock que queda (Saldo real y el cuadro de Transformar) en el número escrito. Ajusta el saldo anterior por la diferencia, así la venta y el ingreso del día no se borran ni se aplican dos veces. En octavo, pecho y pierna son el mismo número del cuadro de Transformar.
    - El saldo de cada día lo calcula el servidor en src/utils/inventarioLibro.js. Ver docs/LOGICA_INVENTARIO.md.
+   - Solo hoy: si ayer se vendió sin stock, el saldo anterior dice «Debes N» y ese N se resta en el ingreso total. Los días ya cerrados no cambian sus ventas.
    - Los avisos de la hoja (toastMessage) van fijos abajo a la izquierda y se cierran a los 7 s. No empujan la hoja. La flecha de abajo a la derecha mueve la ventana de la página y no la tabla.
    - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete.
    - Bloqueo: PUT /api/inventario/bloqueo. Un producto bloqueado no se transforma ni se vende en manual; la reserva resta el tope del pase. Un plato bloqueado no sale en la carta del mozo (filtrarCartaBloqueada).
@@ -741,6 +742,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       -webkit-text-fill-color: #ffffff !important;
       border-color: #991b1b !important;
     }
+    /* Ya se ingresó lo que se debía: el cuadro vuelve al estilo normal. */
+    main table.tabla-hoja td.col-texto-blanco .caja-saldo-ant.debes-saldado {
+      background-color: #ffffff !important;
+      color: #111111 !important;
+      -webkit-text-fill-color: #111111 !important;
+      border-color: #d4d4d8 !important;
+      animation: none;
+      width: auto !important;
+      min-width: 3.4rem !important;
+    }
     main table.tabla-hoja td.col-texto-blanco .par-tipo-num {
       width: 3.4rem !important;
       min-width: 3.4rem !important;
@@ -767,6 +778,27 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     }
     .queda-saldo.par-tipo-con-accion {
       justify-content: flex-start;
+    }
+    /* El título queda encima del scroll. Los cuadros van a la izquierda, como Saldo. */
+    .tabla-scroll-fija thead th.th-saldo-real {
+      z-index: 26 !important;
+      text-align: left !important;
+      background-color: #14302a !important;
+      color: #d1fae5 !important;
+      min-width: 8.5rem;
+      white-space: nowrap;
+    }
+    main table.tabla-hoja td.col-saldo-real {
+      text-align: left !important;
+      vertical-align: middle;
+    }
+    main table.tabla-hoja td.col-saldo-real .cuadros-saldo-real {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 0.25rem;
+      width: 100%;
     }
     main table.tabla-hoja td.col-texto-blanco .queda-saldo .par-tipo-num {
       width: auto !important;
@@ -1098,6 +1130,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     }
     .teclado-transformar .teclado-transformar-motivo input::placeholder { color: #6d6d88; font-weight: 500; }
     .teclado-transformar .teclado-transformar-error { color: #fda4af; font-size: 0.8rem; margin-top: 0.5rem; }
+    .teclado-transformar-conversion { margin: -0.15rem 0 0.75rem; font-size: 0.75rem; font-weight: 800; color: #f4d87a; text-align: center; }
     @keyframes teclado-transformar-entrada {
       from { opacity: 0; transform: translateY(0.4rem) scale(0.97); }
       to { opacity: 1; transform: none; }
@@ -2878,7 +2911,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <th colspan="2" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-[#26263a] text-[#d4af37]">1. Apertura</th>
                 <th :colspan="mostrarCorreccion ? 3 : 2" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-l border-[#26263a] text-emerald-300">2. Entró hoy</th>
                 <th :colspan="mostrarTransformacion ? 2 : 1" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-l border-[#26263a] text-amber-300">3. Salió hoy</th>
-                <th :colspan="columnasCierre()" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-l border-[#26263a] text-sky-300">4. Queda (cierre y auditoría)</th>
+                <th :colspan="columnasCierre()" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-l border-[#26263a] text-sky-300">4. Saldo</th>
               </tr>
               <tr class="font-semibold">
                 <th class="sticky top-[32px] left-0 z-40 bg-[#1e2436] text-white text-left px-3 py-2">Producto</th>
@@ -2890,7 +2923,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <th x-show="mostrarTransformacion" class="sticky top-[32px] z-30 bg-[#2f2416] text-orange-200 text-left px-2.5 py-2">Transformación</th>
                 <th x-show="mostrarSaldoYConteo" class="sticky top-[32px] z-30 bg-[#1a2740] text-sky-200 text-right px-2.5 py-2">Saldo</th>
                 <th x-show="mostrarSaldoYConteo" class="sticky top-[32px] z-30 bg-[#1d2b3a] text-blue-200 text-center px-2.5 py-2">Conteo</th>
-                <th class="sticky top-[32px] z-30 th-cifra-blanca text-right px-2.5 py-2 font-extrabold">Queda (Saldo real)</th>
+                <th class="sticky top-[32px] z-30 th-cifra-blanca text-right px-2.5 py-2 font-extrabold">Saldo</th>
+                <th class="sticky top-[32px] th-saldo-real px-2.5 py-2" title="Lo que anotas aquí es el saldo anterior del día siguiente.">Saldo real</th>
                 <th x-show="mostrarDiferencia" class="sticky top-[32px] z-30 bg-[#2b1f33] text-pink-200 text-center px-2.5 py-2">Diferencia</th>
                 <th x-show="mostrarEstado" class="sticky top-[32px] z-30 bg-[#1a1a28] text-white text-left px-3 py-2">Estado</th>
               </tr>
@@ -3031,26 +3065,27 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                           <div class="par-tipo">
                             <div class="par-tipo-linea">
                               <span class="par-tipo-etiq es-crudo" x-text="etiquetaTipo('crudo', row)"></span>
-                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="ajusteAperturaCelda(row, 'crudo') ? 'text-amber-300' : 'text-purple-200'" :title="tituloSaldoAnteriorCelda(row, 'crudo')" x-text="formatNum(cifraGrupo(row, 'saldoAnterior', 'crudo'))"></span>
+                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="claseSaldoAnterior(row, 'crudo')" :title="tituloSaldoAnteriorCelda(row, 'crudo')" x-text="textoSaldoAnteriorCelda(row, 'crudo')"></span>
                             </div>
                             <div class="par-tipo-linea">
                               <span class="par-tipo-etiq es-cocido">Cocido</span>
-                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="ajusteAperturaCelda(row, 'cocido') ? 'text-amber-300' : 'text-amber-200'" :title="tituloSaldoAnteriorCelda(row, 'cocido')" x-text="formatNum(cifraGrupo(row, 'saldoAnterior', 'cocido'))"></span>
+                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="claseSaldoAnterior(row, 'cocido')" :title="tituloSaldoAnteriorCelda(row, 'cocido')" x-text="textoSaldoAnteriorCelda(row, 'cocido')"></span>
                             </div>
                             <div class="par-tipo-linea">
                               <span class="par-tipo-etiq es-total">Total</span>
-                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="ajusteAperturaCelda(row) ? 'text-amber-300' : 'text-purple-200'" :title="tituloSaldoAnteriorCelda(row)" x-text="formatNum(cifraGrupo(row, 'saldoAnterior'))"></span>
+                              <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="claseSaldoAnterior(row)" :title="tituloSaldoAnteriorCelda(row)" x-text="textoSaldoAnteriorCelda(row)"></span>
                             </div>
                           </div>
                         </template>
                         <template x-if="!row.tieneCocido">
                           <div class="text-center">
-                            <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="ajusteAperturaCelda(row) ? 'text-amber-300' : 'text-purple-200'" :title="tituloSaldoAnteriorCelda(row)" x-text="formatNum(cifraGrupo(row, 'saldoAnterior'))"></span>
+                            <span class="par-tipo-num caja-saldo-ant num-mono font-medium" :class="claseSaldoAnterior(row)" :title="tituloSaldoAnteriorCelda(row)" x-text="textoSaldoAnteriorCelda(row)"></span>
                           </div>
                         </template>
                         <template x-if="tieneGrupo(row)">
                           <button type="button" class="lupa-cuadro w-7 h-7 rounded-lg border border-purple-700/60 text-purple-200 bg-[#1c1c2b] inline-flex items-center justify-center cursor-pointer hover:bg-[#26263a] shrink-0" :aria-label="'Ver el saldo anterior de cada producto del grupo ' + row.nombre" :title="'Cuánto trae cada producto o plato del grupo'" @click="abrirDesgloseGrupo(row, 'saldoAnterior')"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
                         </template>
+                        <button type="button" x-show="deudaSaldoAnteriorCelda(row)" class="btn-lupa-roja w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer shrink-0" :aria-label="'Ver el plato que se debe en ' + row.nombre" title="Ver qué plato se debe de esa venta" @click="abrirDeudaVenta(row)"><svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
                       </div>
                     </td>
 
@@ -3062,7 +3097,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             <span x-show="row.tieneCocido || row.soloCocido" class="etiq-ingreso" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
                             <div class="caja-clara inline-flex items-center gap-1 border rounded-lg p-0.5">
                               <template x-if="!tieneGrupo(row)">
-                                <input type="number" min="0" step="any" class="num-claro caja-digitos text-center num-mono font-bold text-sm focus:outline-none" :style="'--digitos:' + digitosDe(ingresoVisibleTipo(row, tipo))" :value="ingresoVisibleTipo(row, tipo)" :aria-label="'Ingreso ' + tipo + ' de ' + row.nombre" @input="ajustarCajaDigitos($el)" @change="fijarIngresoTabla(row, tipo, $el)">
+                                <input type="number" min="0" step="any" class="num-claro caja-digitos text-center num-mono font-bold text-sm focus:outline-none" :style="'--digitos:' + digitosDe(ingresoVisibleTipo(row, tipo))" :value="ingresoVisibleTipo(row, tipo)" :aria-label="'Ingreso ' + tipo + ' de ' + row.nombre" :data-ingreso-tabla="row.id + '|' + tipo" @input="ajustarCajaDigitos($el)" @change="fijarIngresoTabla(row, tipo, $el)">
                               </template>
                               <template x-if="tieneGrupo(row)">
                                 <button type="button" class="btn-ingreso-grupo num-claro num-mono font-bold text-sm" :aria-label="'Ingresar stock en el grupo ' + row.nombre" title="Ingresar stock de este producto y sus platos" @click="abrirIngresoGrupo(row)">
@@ -3251,6 +3286,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             <path d="M20 20l-3.5-3.5"></path>
                           </svg>
                         </button>
+                      </div>
+                    </td>
+
+                    <!-- Saldo real: queda en «-» hasta anotarlo. Ese número abre el saldo anterior del día siguiente. -->
+                    <td class="col-saldo-real px-3 py-2.5 py-fila">
+                      <div class="cuadros-saldo-real">
+                        <template x-for="tipo in tiposDe(row)" :key="row.id + '-sr-' + tipo">
+                          <button type="button" @click="abrirSaldoReal(row, tipo)" class="caja-clara px-2.5 py-1 rounded-lg border num-mono text-xs font-bold text-[#111111] transition cursor-pointer" :aria-label="'Registrar saldo real ' + tipo + ' de ' + row.nombre" title="Anotar el saldo con el que cierra este día. Mañana abre como saldo anterior.">
+                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[10px] font-sans font-bold mr-1" :class="tipo === 'cocido' ? 'text-amber-800' : 'text-emerald-700'" x-text="etiquetaTipo(tipo, row)"></span>
+                            <span x-text="saldoRealTipo(row, tipo) === null ? '-' : formatNum(saldoRealTipo(row, tipo))"></span>
+                          </button>
+                        </template>
                       </div>
                     </td>
 
@@ -8075,24 +8122,28 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       <h2 id="titulo-teclado-transformar" x-text="tecladoTransformar.etiqueta"></h2>
       <!-- Transformar o Ingreso: Stock + monto = Total. El monto es lo que se escribe. -->
       <div class="teclado-transformar-pantalla" id="cuenta-teclado-transformar"
-        :class="{ 'con-formula': tecladoTransformar.formula, 'es-ingreso': tecladoTransformar.formula && tecladoTransformar.formula.tipo === 'Ingreso' }">
-        <div class="teclado-formula-campo" x-show="tecladoTransformar.formula">
+        :class="{ 'con-formula': tecladoTransformar.formula && !tecladoTransformar.formula.cierre, 'es-ingreso': tecladoTransformar.formula && (tecladoTransformar.formula.tipo === 'Ingreso' || tecladoTransformar.formula.cierre) }">
+        <div class="teclado-formula-campo" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">
           <span class="teclado-formula-etiq">Stock</span>
           <span class="teclado-formula-num" x-text="formatNum(tecladoTransformar.formula ? tecladoTransformar.formula.stock : 0)"></span>
         </div>
-        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula">+</span>
+        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">+</span>
         <label class="teclado-formula-campo teclado-formula-monto">
           <span class="teclado-formula-etiq" x-show="tecladoTransformar.formula" x-text="tecladoTransformar.etiquetaMonto"></span>
           <input type="text" class="teclado-transformar-valor" x-ref="valorTecladoTransformar"
             inputmode="none" autocomplete="off" autofocus :aria-label="tecladoTransformar.etiquetaMonto" x-model="tecladoTransformar.cantidad"
             @input="tecladoTransformar.error = ''" :aria-describedby="tecladoTransformar.formula ? 'cuenta-teclado-transformar error-teclado-transformar' : 'error-teclado-transformar'">
         </label>
-        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula">=</span>
-        <div class="teclado-formula-campo" x-show="tecladoTransformar.formula">
+        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">=</span>
+        <div class="teclado-formula-campo" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">
           <span class="teclado-formula-etiq">Total</span>
           <span class="teclado-formula-num teclado-formula-total" x-text="formatNum(totalTecladoTransformar())"></span>
         </div>
-      </div>      <div class="teclado-transformar-teclas">
+      </div>
+      <p class="teclado-transformar-conversion" x-show="tecladoTransformar.formula && tecladoTransformar.formula.conversion" x-cloak>
+        1 pecho = <span x-text="tecladoTransformar.formula.conversion"></span> sándwiches. El ingreso no usa esta conversión.
+      </p>
+      <div class="teclado-transformar-teclas">
         <template x-for="tecla in ['7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '⌫', '0', ',']" :key="tecla">
           <button type="button" x-text="tecla" :disabled="tecla === ',' && !tecladoTransformar.decimales"
             :class="{ 'teclado-transformar-operacion': ['−', '+', '⌫', ','].includes(tecla) }"
@@ -8106,12 +8157,39 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <button type="button" @click="cerrarTecladoTransformar()">Cancelar</button>
         <button type="submit" class="teclado-transformar-aplicar">Aplicar</button>
       </div>
-      <label class="teclado-transformar-motivo" x-show="tecladoTransformar.formula && tecladoTransformar.formula.tipo === 'Ingreso'" x-cloak>
+      <label class="teclado-transformar-motivo" x-show="tecladoTransformar.formula && (tecladoTransformar.formula.tipo === 'Ingreso' || tecladoTransformar.formula.cierre)" x-cloak>
         <span>Motivo <em>opcional</em></span>
         <input type="text" maxlength="120" autocomplete="off" placeholder="Puedes dejarlo vacío" aria-label="Motivo del ingreso" x-model="tecladoTransformar.motivo">
       </label>
     </form>
   </dialog>
+
+  <div x-show="deudaLupa" x-cloak class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" @click.self="deudaLupa = null" @keydown.escape.window="deudaLupa = null">
+    <div class="bg-[#14141f] border-2 border-red-500 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="titulo-deuda-venta">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="titulo-deuda-venta" class="text-sm font-extrabold text-white">Debes <span class="text-red-300" x-text="deudaLupa ? formatNum(deudaLupa.cantidad) : ''"></span></h2>
+        <button type="button" class="text-[#a0a0b8] hover:text-white text-sm font-bold cursor-pointer" @click="deudaLupa = null" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="text-xs text-[#a0a0b8]">Comandas desde el 30/11/2026 a las que se debe inventario de <span class="text-white" x-text="deudaLupa ? deudaLupa.nombre : ''"></span>. Lo anterior a esa fecha no entra.</p>
+      <ul class="space-y-1.5 max-h-72 overflow-y-auto">
+        <template x-for="(linea, i) in (deudaLupa ? deudaLupa.lineas : [])" :key="'debes-' + i">
+          <li class="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-white truncate" x-text="nombreVisibleVenta(linea.nombre)"></p>
+              <p class="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-[#a0a0b8]">
+                <span class="font-mono text-[#d4af37]" x-text="linea.comanda || '—'"></span>
+                <span class="font-mono" x-text="horaVenta(linea.hora)"></span>
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="num-mono font-extrabold text-red-200" x-text="'Debes ' + formatNum(linea.cantidad)"></span>
+              <button type="button" x-show="linea.comandaId" class="px-2.5 py-1 rounded-lg bg-[#d4af37] text-[#1a1200] text-[11px] font-extrabold cursor-pointer" @click="verComandaVenta(linea)">Ver</button>
+            </div>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </div>
 
   <!-- ===================================================================== -->
   <!-- MODAL 1: «CONTAR CÁMARA» (CONTEO FÍSICO EN COLUMNA INVENTARIO)        -->
@@ -11382,6 +11460,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         // Estado del cuadro Transformar
         tecladoTransformar: { etiqueta: '', etiquetaMonto: 'Cantidad', cantidad: '', decimales: false, error: '', formula: null, motivo: '' },
+        deudaLupa: null,
         motivoIngresoPendiente: '',
         despiece: {
           frescos: 10,
@@ -13044,10 +13123,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               { titulo: 'Venta comandas', clase: 'n ven', ancho: 6, celda: (row) => num(this.ventaComandasCocido(row)) },
               this.mostrarTransformacion && { titulo: 'Transformación', clase: 'n tra', ancho: 7, celda: transformacion }
             ] },
-            { titulo: '4 · Queda (cierre y auditoría)', columnas: [
+            { titulo: '4 · Saldo', columnas: [
               this.mostrarSaldoYConteo && { titulo: 'Saldo', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraCelda(row, 'saldo', t)), false) },
               this.mostrarSaldoYConteo && { titulo: 'Conteo', ancho: 6.5, celda: (row) => porTipo(row, (t) => conteo(row, t), false) },
-              { titulo: 'Queda (saldo real)', clase: 'n q', ancho: 8.5, celda: (row) => porTipo(row, (t) => queda(row, t), true) },
+              { titulo: 'Saldo', clase: 'n q', ancho: 8.5, celda: (row) => porTipo(row, (t) => queda(row, t), true) },
+              { titulo: 'Saldo real', ancho: 6.5, celda: (row) => porTipo(row, (t) => this.saldoRealTipo(row, t) === null ? '-' : esc(this.formatNum(this.saldoRealTipo(row, t))), false) },
               this.mostrarDiferencia && { titulo: 'Diferencia', ancho: 7, celda: (row) => porTipo(row, (t) => diferencia(row, t), false) },
               this.mostrarEstado && { titulo: 'Estado', clase: 'c-est', ancho: 9, celda: (row) => esc(this.estadoFila(row) || '') }
             ] }
@@ -14836,6 +14916,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const carga = (p, tipo) => {
             const poner = (base, valor) => { v[this.campoTipo(base, tipo)] = valor; };
             poner('saldoAnterior', Number(p.saldoInicial) || 0);
+            v[tipo === 'cocido' ? 'deudaPlatosCocido' : 'deudaPlatos'] = Array.isArray(p.deudaPlatos) ? p.deudaPlatos : [];
             poner('cierreAnterior', Number(p.cierreAnterior) || 0);
             poner('ajusteApertura', Number(p.ajusteApertura) || 0);
             poner('ingreso', Number(p.ingresoBruto) || 0);
@@ -14845,6 +14926,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             poner('transformacion', Number(p.transformacion) || 0);
             poner('inventario', p.tieneConteo ? (Number(p.conteo) || 0) : null);
             poner('difConteo', p.tieneConteo ? (Number(p.difConteo) || 0) : null);
+            v[this.campoTipo('saldoReal', tipo)] = p.tieneSaldoReal ? (Number(p.saldoReal) || 0) : null;
           };
           carga(crudo, 'crudo');
           carga(cocido, 'cocido');
@@ -14859,7 +14941,24 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               v[b + de] = null;
             });
           };
-          if (!row.tieneCocido) mover('Cocido', '');
+          const unirPlatos = (a, b) => {
+            const acc = [];
+            (a || []).concat(b || []).forEach((p) => {
+              const nombre = String(p && p.nombre || '').trim();
+              if (!nombre) return;
+              const ya = acc.find((x) => x.nombre === nombre);
+              if (ya) ya.cantidad = this.redondear3(ya.cantidad + (Number(p.cantidad) || 0));
+              else acc.push({ nombre, cantidad: Number(p.cantidad) || 0 });
+            });
+            return acc;
+          };
+          if (!row.tieneCocido) {
+            mover('Cocido', '');
+            if (v.saldoReal == null && v.saldoRealCocido != null) v.saldoReal = v.saldoRealCocido;
+            v.saldoRealCocido = null;
+            v.deudaPlatos = unirPlatos(v.deudaPlatos, v.deudaPlatosCocido);
+            v.deudaPlatosCocido = [];
+          }
           v.crudo = Number(crudo.queda) || 0;
           v.cocido = Number(cocido.queda) || 0;
           v.cortesOctavo = crudo.cortes || null;
@@ -14874,6 +14973,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           } : null;
           if (row.soloCocido) {
             mover('', 'Cocido');
+            if (v.saldoRealCocido == null && v.saldoReal != null) v.saldoRealCocido = v.saldoReal;
+            v.saldoReal = null;
+            v.deudaPlatosCocido = unirPlatos(v.deudaPlatos, v.deudaPlatosCocido);
+            v.deudaPlatos = [];
             v.cocido = v.crudo + v.cocido;
             v.crudo = 0;
             if (v.octavoTransformado) {
@@ -17779,9 +17882,17 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return v === null || v === undefined || v === '' ? null : Number(v);
         },
 
+        // null = todavía no se anotó. El 0 es un saldo real vacío, no un guion.
+        saldoRealTipo(row, tipo) {
+          if (!row) return null;
+          const v = row[this.campoTipo('saldoReal', tipo)];
+          return v === null || v === undefined || v === '' ? null : Number(v);
+        },
+
         // Ingreso bruto para calcular el stock antes de descontar movimientos de salida.
+        // Un saldo anterior negativo (Debes) se resta: 12 de ingreso − 2 que se deben = 10.
         calcIngresoTotalTipo(row, tipo) {
-          return this.redondear3(Math.max(0, this.valorTipo(row, 'saldoAnterior', tipo)) + this.valorTipo(row, 'ingreso', tipo));
+          return this.redondear3(this.valorTipo(row, 'saldoAnterior', tipo) + this.valorTipo(row, 'ingreso', tipo));
         },
 
         // Queda = ingreso bruto − venta − transformación + cubierta + corrección. Es el stock de la fila,
@@ -17903,7 +18014,148 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         saldoAnteriorColumnaTipo(row, tipo) {
-          return this.redondear3(Math.max(0, this.valorTipo(row, 'saldoAnterior', tipo)));
+          return this.redondear3(this.valorTipo(row, 'saldoAnterior', tipo));
+        },
+
+        // La hoja en pantalla es el día de hoy (no un turno ni un rango).
+        vistaEsHoy() {
+          const r = this.rangoVista() || {};
+          const hoy = this.ymdOperativo();
+          const dia = (v) => String(v || '').slice(0, 10);
+          return dia(r.desde) === hoy && dia(r.hasta) === hoy;
+        },
+
+        // Las ventas anteriores al 30 de noviembre de 2026 no generan deuda.
+        corteDebes() {
+          return '2026-11-30';
+        },
+
+        diaEnCorteDebes(fecha) {
+          if (!fecha) return false;
+          return this.ymdOperativo(fecha) >= this.corteDebes();
+        },
+
+        periodoEnCorteDebes() {
+          const hasta = String((this.rangoVista() || {}).hasta || this.ymdOperativo()).slice(0, 10);
+          return hasta >= this.corteDebes();
+        },
+
+        // Lo que se debe desde el 30/11/2026: apertura negativa de un día ya incluido, o la venta de ese día que dejó el stock en negativo.
+        deudaSaldoAnteriorCelda(row, tipo) {
+          if (!this.periodoEnCorteDebes()) return 0;
+          const n = this.cifraGrupo(row, 'saldoAnterior', tipo);
+          if (n < -0.0004) return this.redondear3(-n);
+          const falta = -this.faltanteCelda(row, tipo);
+          return falta > 0.0004 ? this.redondear3(falta) : 0;
+        },
+
+        textoSaldoAnteriorCelda(row, tipo) {
+          const n = this.cifraGrupo(row, 'saldoAnterior', tipo);
+          const deuda = this.deudaSaldoAnteriorCelda(row, tipo);
+          if (!(deuda > 0)) return this.formatNum(n);
+          if (n < -0.0004 || Math.abs(n) < 0.0005) return 'Debes ' + this.formatNum(deuda);
+          return this.formatNum(n) + ' · Debes ' + this.formatNum(deuda);
+        },
+
+        // El ingreso ya cubrió la venta: el cuadro deja el rojo y vuelve al estilo normal.
+        deudaCubierta(row, tipo) {
+          if (!(this.deudaSaldoAnteriorCelda(row, tipo) > 0)) return false;
+          return !(this.faltanteCelda(row, tipo) < -0.0004);
+        },
+
+        claseSaldoAnterior(row, tipo) {
+          if (this.deudaCubierta(row, tipo)) return 'debes-saldado';
+          if (this.deudaSaldoAnteriorCelda(row, tipo)) return 'saldo-anterior-alarma';
+          return this.ajusteAperturaCelda(row, tipo) ? 'text-amber-300' : (tipo === 'cocido' ? 'text-amber-200' : 'text-purple-200');
+        },
+
+        platosDeudaDe(row) {
+          const acc = [];
+          const unir = (lista) => {
+            (lista || []).forEach((p) => {
+              if (!p || !this.diaEnCorteDebes(p.fecha)) return;
+              const nombre = String(p.nombre || '').trim();
+              if (!nombre) return;
+              acc.push({
+                nombre,
+                cantidad: Number(p.cantidad) || 0,
+                comanda: p.comanda || '—',
+                comandaId: p.comandaId || '',
+                hora: p.fecha,
+                manual: false
+              });
+            });
+          };
+          this.filasDelGrupo(row).forEach((fila) => {
+            unir(fila.deudaPlatos);
+            unir(fila.deudaPlatosCocido);
+          });
+          return acc;
+        },
+
+        // Ventas del producto desde el 30/11/2026, aunque el detalle no traiga hora.
+        ventasDeuda(row) {
+          const claves = new Set(this.clavesVentaDe(row));
+          const out = [];
+          (this.ventasPeriodo || []).forEach((v) => {
+            const rubro = v && (v.rubro || v.plato);
+            if (!v || !claves.has(rubro)) return;
+            if (v.fecha && !this.diaEnCorteDebes(v.fecha)) return;
+            const partes = Array.isArray(v.detalle) && v.detalle.length
+              ? v.detalle
+              : [{ nombre: v.nombre || row.nombre, cantidad: v.cantidad, comanda: '', comandaId: '', hora: v.fecha }];
+            partes.forEach((p) => {
+              const cantidad = Number(p && p.cantidad) || 0;
+              if (!(cantidad > 0)) return;
+              const hora = (p && (p.hora || p.fecha)) || v.fecha;
+              if (hora && !this.diaEnCorteDebes(hora) && v.fecha && !this.diaEnCorteDebes(v.fecha)) return;
+              out.push({
+                nombre: (p && p.nombre) || v.nombre || row.nombre,
+                cantidad,
+                comanda: (p && p.comanda) || '—',
+                comandaId: (p && p.comandaId) || '',
+                hora,
+                manual: false
+              });
+            });
+          });
+          return out.sort((a, b) => new Date(a.hora) - new Date(b.hora));
+        },
+
+        platoDeudaPorDefecto(row) {
+          if (row && row.id === 'sandwich') return 'Pan con pollo';
+          const declarados = this.platosDeclaradosEnTabla(row);
+          return (declarados[0] && declarados[0].nombre) || (row && row.nombre) || 'Plato';
+        },
+
+        // Las comandas que cubren lo que se debe. Si no hay comanda, igual dice el plato.
+        lineasDeuda(row) {
+          const deuda = this.deudaSaldoAnteriorCelda(row);
+          if (!(deuda > 0) || !row) return [];
+          const ventas = this.ventasDeuda(row);
+          const llevadas = this.platosDeudaDe(row);
+          const pool = (ventas.length ? ventas : llevadas).slice();
+          let falta = deuda;
+          const out = [];
+          for (let i = pool.length - 1; i >= 0 && falta > 0.0004; i--) {
+            const linea = pool[i];
+            const n = Math.min(Number(linea.cantidad) || 0, falta);
+            if (n > 0.0004) out.push(Object.assign({}, linea, { cantidad: this.redondear3(n) }));
+            falta = this.redondear3(falta - n);
+          }
+          if (!out.length) {
+            out.push({ nombre: this.platoDeudaPorDefecto(row), cantidad: deuda, comanda: '—', comandaId: '', hora: null, manual: false });
+          }
+          return out.reverse();
+        },
+
+        abrirDeudaVenta(row) {
+          if (!row) return;
+          this.deudaLupa = {
+            nombre: row.nombre,
+            cantidad: this.deudaSaldoAnteriorCelda(row),
+            lineas: this.lineasDeuda(row)
+          };
         },
 
         esFilaPapas(row) {
@@ -18249,6 +18501,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         tituloSaldoAnteriorCelda(row, tipo) {
+          const deuda = this.deudaSaldoAnteriorCelda(row, tipo);
+          if (deuda > 0) return 'Debes ' + this.formatNum(deuda) + '. Se resta en el ingreso total. La lupa muestra el plato de esa venta.';
           if (!this.tieneGrupo(row)) return this.tituloSaldoAnterior(row, tipo);
           const ajuste = this.ajusteAperturaCelda(row, tipo);
           const texto = 'Saldo anterior de ' + row.nombre + ' y su grupo.';
@@ -20184,7 +20438,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         columnasCierre() {
-          return (this.mostrarSaldoYConteo ? 2 : 0) + 1 + (this.mostrarDiferencia ? 1 : 0) + (this.mostrarEstado ? 1 : 0);
+          return (this.mostrarSaldoYConteo ? 2 : 0) + 2 + (this.mostrarDiferencia ? 1 : 0) + (this.mostrarEstado ? 1 : 0);
         },
 
         columnasRestoGrupo() {
@@ -20349,10 +20603,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
 
+        factorSandwichPorPecho() {
+          return 4;
+        },
+
         factorUsoPlato(padreId, platoId) {
           if (padreId === 'carnero' && platoId === 'carnero_pachamanca') {
             return 1 / (Number(this.config.factorCarneroPachamanca) || 1);
           }
+          if (padreId === 'pechuga' && platoId === 'sandwich') return 1 / this.factorSandwichPorPecho();
           if (padreId !== 'filete') return 1;
           if (platoId === 'filete_junior' || platoId === 'filete-junior') return 0.5;
           const lista = this.platosDelFilete();
@@ -23495,11 +23754,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const el = ev.target;
           campoTecladoTransformar = el;
           const formula = this.formulaTeclado(el);
+          const escrito = el.value || el.dataset.ceroAntesDeEditar || '';
           this.tecladoTransformar = {
             etiqueta: el.getAttribute('aria-label') || el.labels?.[0]?.textContent.trim() || el.title || 'Editar cantidad',
-            etiquetaMonto: formula ? el.dataset.etiquetaMonto || formula.tipo : 'Cantidad',
-            cantidad: formula?.ingresoStock ? String(formula.cantidad) : (el.value || el.dataset.ceroAntesDeEditar || ''),
-            decimales: el.step !== '1',
+            etiquetaMonto: formula?.conversion ? 'Pechos' : (formula ? el.dataset.etiquetaMonto || formula.tipo : 'Cantidad'),
+            cantidad: formula?.conversion
+              ? String(this.redondear3((Number(escrito) || 0) / formula.conversion))
+              : (formula?.ingresoStock ? String(formula.cantidad) : escrito),
+            decimales: !!(formula?.conversion) || el.step !== '1',
             error: '',
             formula,
             motivo: ''
@@ -23522,11 +23784,20 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           }
           if (datos.formula) {
             const f = this.formulaTransformar(datos.formula);
-            return f.fijar ? { tipo: 'Transformar', stock: f.stock } : null;
+            if (!f.fijar) return null;
+            // 1 pecho escrito en el teclado son 4 sándwiches. El cuadro de ingreso no convierte.
+            if (datos.formula === 'hijo|pechuga|sandwich') return { tipo: 'Transformar', stock: f.stock, conversion: this.factorSandwichPorPecho() };
+            return { tipo: 'Transformar', stock: f.stock };
           }
           if (datos.ingreso) {
             const f = this.formulaIngreso(datos.ingreso);
             return f ? { tipo: 'Ingreso', stock: f.stock } : null;
+          }
+          if (datos.ingresoTabla) {
+            const [id, tipo] = String(datos.ingresoTabla).split('|');
+            const row = this.filaReal(id);
+            const stock = row ? Math.max(0, this.valorTipo(row, 'saldoAnterior', tipo || 'crudo')) : 0;
+            return { tipo: 'Ingreso', stock, tabla: true };
           }
           return null;
         },
@@ -23535,7 +23806,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const f = this.tecladoTransformar.formula;
           if (!f) return 0;
           const n = Number(String(this.tecladoTransformar.cantidad || '').trim().replace(',', '.'));
-          return this.redondear3(f.stock + (Number.isFinite(n) ? n : 0));
+          const monto = (Number.isFinite(n) ? n : 0) * (f.conversion || 1);
+          return this.redondear3(f.stock + monto);
         },
 
         cerrarTecladoTransformar() {
@@ -23582,12 +23854,26 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const texto = this.tecladoTransformar.cantidad.trim().replace(',', '.');
           const valor = Number(texto);
           const formula = this.tecladoTransformar.formula;
-          const nota = formula?.tipo === 'Ingreso' ? this.limpiarNotaIngreso(this.tecladoTransformar.motivo) : '';
+          const nota = (formula?.tipo === 'Ingreso' || formula?.cierre) ? this.limpiarNotaIngreso(this.tecladoTransformar.motivo) : '';
+          if (formula?.saldoReal) {
+            if (!/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(texto) || !Number.isFinite(valor) || valor < 0) {
+              this.tecladoTransformar.error = 'Ingresa una cantidad válida.';
+              return;
+            }
+            const destino = formula.saldoReal;
+            this.cerrarTecladoTransformar();
+            this.registrarSaldoReal(destino.id, destino.tipo, valor, nota);
+            return;
+          }
+          const aplicado = formula?.conversion
+            ? (el.step === '1' ? Math.round(this.redondear3(valor * formula.conversion)) : this.redondear3(valor * formula.conversion))
+            : valor;
           const actual = formula?.ingresoStock ? formula.cantidad : (el.value || el.dataset.ceroAntesDeEditar);
-          if (texto !== '' && Number(actual) === valor) return this.cerrarTecladoTransformar();
+          if (texto !== '' && Number(actual) === aplicado) return this.cerrarTecladoTransformar();
           if (!/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(texto) || !Number.isFinite(valor)
-            || (el.min !== '' && valor < Number(el.min)) || (el.max !== '' && valor > Number(el.max))
-            || (el.step === '1' && !Number.isInteger(valor))) {
+            || (el.min !== '' && valor < Number(el.min)) || (el.max !== '' && aplicado > Number(el.max))
+            || (!formula?.conversion && el.step === '1' && !Number.isInteger(valor))
+            || (formula?.conversion && (valor < 0 || (el.step === '1' && !Number.isInteger(aplicado))))) {
             this.tecladoTransformar.error = 'Ingresa una cantidad válida.';
             return;
           }
@@ -23600,7 +23886,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               if (ctx) this.fijarIngresoDirectoPeriodo(ctx, valor);
               return;
             }
-            el.value = String(valor);
+            el.value = String(aplicado);
             el.dispatchEvent(new Event('input', { bubbles: true }));
             el.dispatchEvent(new Event('change', { bubbles: true }));
           } finally {
@@ -23924,6 +24210,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         factorDesdeOrigen(origenId, destinoId) {
+          if (origenId === 'pechuga' && destinoId === 'sandwich') return this.factorSandwichPorPecho();
           if (origenId === 'pechuga' && destinoId === 'filete') return Number(this.config.factorFiletesPorPechuga) || 1;
           if (origenId === 'pierna' && destinoId === 'filete') {
             const f = Number(this.config.factorFiletesPorPierna);
@@ -24196,6 +24483,41 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const tipo = this.countForm.tipo || 'crudo';
           const c = this.conteoTipo(row, tipo);
           this.countForm.valor = c !== null ? c : this.calcSaldoTipo(row, tipo);
+        },
+
+        abrirSaldoReal(row, tipo) {
+          if (!row) return;
+          const tipoFinal = row.soloCocido ? 'cocido' : (row.tieneCocido ? (tipo || 'crudo') : 'crudo');
+          const actual = this.saldoRealTipo(row, tipoFinal);
+          campoTecladoTransformar = { isConnected: true, value: actual == null ? '' : String(actual), min: '0', max: '', step: 'any', dataset: {}, dispatchEvent() {} };
+          this.tecladoTransformar = {
+            etiqueta: 'Saldo real de ' + row.nombre,
+            etiquetaMonto: 'Saldo real',
+            cantidad: actual == null ? '' : String(actual),
+            decimales: true,
+            error: '',
+            formula: { tipo: 'Saldo real', cierre: true, saldoReal: { id: row.id, tipo: tipoFinal } },
+            motivo: ''
+          };
+          const dialogo = this.$refs.dialogoTecladoTransformar;
+          const entrada = this.$refs.valorTecladoTransformar;
+          entrada.value = this.tecladoTransformar.cantidad;
+          dialogo.showModal();
+          entrada.select();
+        },
+
+        async registrarSaldoReal(id, tipo, valor, nota) {
+          const row = this.filaReal(id);
+          const clave = row && this.claveDeFila[row.id];
+          if (!row || !clave) return;
+          const n = Math.max(0, this.redondear3(Number(valor) || 0));
+          try {
+            await this.paso(clave, tipo, n, this.motivoConNota('Saldo real ' + tipo, nota), 'inventario', row.nombre, this.fechaCierreVista());
+            await this.cargarKardex();
+            this.toastMessage = row.nombre + ': saldo real ' + this.formatNum(n) + '. El día siguiente abre con ese saldo anterior.';
+          } catch (e) {
+            this.toastMessage = (e && e.message) || 'No se guardó el saldo real';
+          }
         },
 
         async guardarConteoCamara() {
