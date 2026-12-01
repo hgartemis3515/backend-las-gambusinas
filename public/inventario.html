@@ -18411,7 +18411,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         ingresoTotalColumnaTipo(row, tipo) {
           const sectores = tipo === 'crudo' && this.esFilaOctavo(row) ? this.resumenSectoresOctavoPeriodo().salida : 0;
-          return this.redondear3(this.calcIngresoTotalTipo(row, tipo) - this.valorTipo(row, 'transformacion', tipo) - sectores);
+          const neto = this.calcIngresoTotalTipo(row, tipo) - this.valorTipo(row, 'transformacion', tipo) - sectores;
+          // Debes 2 con ingreso 0 no se muestra como −2. El faltante sigue en Debes y en Queda.
+          return this.redondear3(Math.max(0, neto));
         },
 
         ingresoTotalColumna(row) {

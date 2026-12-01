@@ -862,6 +862,20 @@ test('Debes del 30/11/2026 dice la comanda y el día, y omite el 26 de noviembre
     expect(app.ymdOperativo(app.deudaLupa.lineas[0].hora)).toBe(hoy);
 });
 
+test('ingreso total no baja de 0 cuando Debes supera al ingreso', () => {
+    const app = crearApp();
+    const row = app.filaReal('delicias');
+    row.saldoAnterior = -2;
+    row.ingreso = 0;
+    row.venta = 0;
+    expect(app.cifraIngresoTabla(row, 'ingresoTotal')).toBe(0);
+    expect(app.textoSaldoAnteriorCelda(row)).toBe('Debes 2');
+    row.ingreso = 12;
+    row.venta = 5;
+    expect(app.cifraIngresoTabla(row, 'ingresoTotal')).toBe(10);
+    expect(app.calcSaldoTipo(row, 'crudo')).toBe(5);
+});
+
 test('sandwich cubierto muestra Debes en cuadro normal y la lupa dice el plato', () => {
     const app = crearApp();
     const hoy = app.ymdOperativo();
