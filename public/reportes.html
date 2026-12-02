@@ -2529,6 +2529,16 @@ function reportesApp() {
       return 'hover:bg-[rgba(212,175,55,0.03)]';
     },
 
+    nombrePlatoModal(seccion, row) {
+      const nombre = String((row && row.nombre) || '');
+      if (seccion !== 'Carnes') return nombre;
+      if (!/del mixto/i.test(String((row && row.detalle) || ''))) return nombre;
+      return nombre
+        .replace(/pa[cn]enta de chancho a la leña/ig, 'Mix de chancho a la leña')
+        .replace(/pa[cn]enta de chancho leña/ig, 'Mix de chancho a la leña')
+        .replace(/pa[cn]enta de chancho lena/ig, 'Mix de chancho a la leña');
+    },
+
     filasModalPlatos() {
       if (!this.contadorPlatosActivo) {
         return (this.platosTablaModal() || []).map((p) => ({
@@ -2542,7 +2552,7 @@ function reportesApp() {
       }
       const c = this.contadorPlatos || {};
       const q = this.textoBusquedaPlato(this.busquedaTablaPlatos);
-      const pasa = (row) => !q || this.textoBusquedaPlato(`${row.nombre || ''} ${row.detalle || ''}`).includes(q);
+      const pasa = (titulo, row) => !q || this.textoBusquedaPlato(`${row.nombre || ''} ${this.nombrePlatoModal(titulo, row)} ${row.detalle || ''}`).includes(q);
       const bloques = [
         ['Pollos', c.pollos || []],
         ['Carnes', c.carnes || []],
@@ -2550,7 +2560,7 @@ function reportesApp() {
       ];
       const out = [];
       for (const [titulo, rows] of bloques) {
-        const visibles = rows.filter(pasa);
+        const visibles = rows.filter((row) => pasa(titulo, row));
         if (!visibles.length) continue;
         out.push({
           tipo: 'seccion',
@@ -2558,7 +2568,7 @@ function reportesApp() {
           cantidad: visibles.reduce((s, r) => s + (r.cantidad || 0), 0),
           soles: visibles.reduce((s, r) => s + (Number(r.soles) || 0), 0),
         });
-        visibles.forEach((r) => out.push({ tipo: 'fila', ...r }));
+        visibles.forEach((r) => out.push({ tipo: 'fila', ...r, nombre: this.nombrePlatoModal(titulo, r) }));
       }
       return out;
     },

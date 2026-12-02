@@ -50,6 +50,21 @@ function escenario(iniciales, window = {}, opciones = {}) {
 
 const base = [['pechuga-pollo', 10], ['pierna-pollo', 10]];
 
+test('el desglose de movimientos de octavos reconoce el corte de una descarga con nota', () => {
+    const { app } = escenario([]);
+    const rubro = 'octavo-pollo';
+    const movimientos = [
+        { rubro, clase: 'regulacion', cantidad: 30, motivo: 'Separado · Beata · pecho' },
+        { rubro, clase: 'egreso', cantidad: 30, motivo: app.motivoDescargaOctavo('Beata', 'pechugas', 'Arroz con pollo · pierna') },
+        { rubro, clase: 'regulacion', cantidad: 100, motivo: 'Separado · Beata · pierna' },
+        { rubro, clase: 'egreso', cantidad: 100, motivo: app.motivoDescargaOctavo('Beata', 'piernas', 'Arroz con pollo · pecho') }
+    ];
+
+    expect(app.netoOctavoEn(movimientos, 'pechugas')).toBe(0);
+    expect(app.netoOctavoEn(movimientos, 'piernas')).toBe(0);
+    expect(app.motivoEsCorte('Ingreso independiente crudo · pierna · Motivo: ajuste · pecho', 'piernas')).toBe(true);
+});
+
 test('el historial de salida de Pecho conserva sus pases por destino y descuenta la devolución', () => {
     const { app, nuevos } = escenario([
         ['pechuga-pollo', 120, 'Ingreso inicial'],

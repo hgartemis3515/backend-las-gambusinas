@@ -26,7 +26,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    - El saldo de cada día lo calcula el servidor en src/utils/inventarioLibro.js. Ver docs/LOGICA_INVENTARIO.md.
    - Solo hoy: si ayer se vendió sin stock, el saldo anterior dice «Debes N» y ese N se resta en el ingreso total. Los días ya cerrados no cambian sus ventas.
    - Los avisos de la hoja (toastMessage) van fijos abajo a la izquierda y se cierran a los 7 s. No empujan la hoja. La flecha de abajo a la derecha mueve la ventana de la página y no la tabla.
-   - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete.
+   - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete. En stock marca filas para que no se vean en Inventario Tabla; el saldo no cambia.
    - Bloqueo: PUT /api/inventario/bloqueo. Un producto bloqueado no se transforma ni se vende en manual; la reserva resta el tope del pase. Un plato bloqueado no sale en la carta del mozo (filtrarCartaBloqueada).
 -->
 <!DOCTYPE html>
@@ -8811,6 +8811,42 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </label>
           </div>
+          <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3" data-testid="config-en-stock">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="sec-title text-sm">En stock</h3>
+                <p class="text-xs text-[#a0a0b8] mt-0.5">Marca un producto para ocultar su fila en Inventario Tabla. El saldo no cambia. Se guarda en este equipo.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input
+                  type="search"
+                  x-model="filtroEnStock"
+                  placeholder="Buscar producto..."
+                  aria-label="Buscar producto para ocultar"
+                  class="bg-[#0a0a0f] border border-[#26263a] focus:border-[#d4af37] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#5a5a7a] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  x-show="totalFilasOcultasTabla() > 0"
+                  @click="mostrarTodasFilasTabla()"
+                  class="px-3 py-1.5 rounded-lg bg-[#1c1c2b] hover:bg-[#26263a] text-xs font-semibold text-white cursor-pointer"
+                >Mostrar todas</button>
+              </div>
+            </div>
+            <p class="text-[11px] text-[#a0a0b8] border-t border-[#26263a] pt-2" x-text="totalFilasOcultasTabla() ? (totalFilasOcultasTabla() + ' filas ocultas') : 'Todas las filas se ven'"></p>
+            <p x-show="filasConfigEnStock().length === 0" class="text-xs text-[#a0a0b8]">No hay productos con ese nombre.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-80 overflow-y-auto pr-1">
+              <template x-for="r in filasConfigEnStock()" :key="'en-stock-' + r.id">
+                <label class="flex items-start gap-2 text-sm text-white cursor-pointer rounded-lg px-2 py-1.5 hover:bg-[#1c1c2b]" :class="filaOcultaPorUsuario(r) ? 'opacity-60' : ''">
+                  <input type="checkbox" class="accent-[#d4af37] w-4 h-4 mt-0.5" :checked="filaOcultaPorUsuario(r)" @change="setOcultarFilaTabla(r.id, $event.target.checked)" :aria-label="'Ocultar ' + r.nombre" :data-testid="'config-en-stock-' + r.id">
+                  <span class="min-w-0">
+                    <span class="block truncate" x-text="r.nombre"></span>
+                    <span class="block text-[11px] text-[#a0a0b8] font-normal truncate" x-text="getGroupName(r.grupo)"></span>
+                  </span>
+                </label>
+              </template>
+            </div>
+          </div>
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
             <h3 class="sec-title text-sm">Cuadros de Transformar</h3>
             <p class="text-xs text-[#a0a0b8]">El cuadro de resumen de Transformar queda oculto al entrar. La opción se guarda en este equipo.</p>
@@ -11161,6 +11197,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         mostrarTransformacion: false,
         mostrarPatoFresco: false,
         mostrarPolloFresco: false,
+        filasOcultasTabla: {},
+        filtroEnStock: '',
         // false: el ingreso del filete de pollo no muestra los otros productos y platos del grupo.
         mostrarOtrosFileteIngreso: false,
         mostrarEncabezadoMapa: false,
@@ -16805,7 +16843,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const visible = vistaPacha ? true : Boolean(ancestorsOpen || q);
             const hijosVisibles = (node.children || []).filter((ch) => !ch.plato);
 
-            if (mostrar && this.filaTablaVisible(row)) {
+            const enTabla = this.filaTablaVisible(row);
+            if (mostrar && enTabla) {
               out.push({
                 key: key,
                 row: row,
@@ -16825,7 +16864,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               });
             }
 
-            const nextOpen = mostrar ? (ancestorsOpen && Boolean(node.open)) : true;
+            const nextOpen = mostrar ? (ancestorsOpen && (Boolean(node.open) || !enTabla)) : true;
             let hijos = node.children || [];
             if (this.ordenHoja === 'cantidad' || this.ordenHoja === 'nombre' || this.ordenHoja === 'personalizado') {
               hijos = hijos.slice().sort((a, b) => {
@@ -17704,7 +17743,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         getFilteredRowsByGroup(groupId) {
           return this.ordenarFilas(this.rows.filter((r) => {
-            if (r.grupo !== groupId || !this.matchesSearch(r)) return false;
+            if (r.grupo !== groupId || !this.matchesSearch(r) || !this.filaTablaVisible(r)) return false;
             if (this.filtroCategoria === 'todos' && this.filaPachamanca(r)) return false;
             return true;
           }));
@@ -17716,7 +17755,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         getFilteredLooseRows() {
           return this.ordenarFilas(this.rows.filter((r) => {
-            if (r.grupo !== null || !this.matchesSearch(r)) return false;
+            if (r.grupo !== null || !this.matchesSearch(r) || !this.filaTablaVisible(r)) return false;
             // Cerdo y humita ya van en el grupo Pachamancas. Pintarlos otra vez como sueltos duplicaba la fila.
             if (this.filtroCategoria === 'todos' && this.filaPachamanca(r)) return false;
             return true;
@@ -17756,7 +17795,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const ids = this.idsPachamanca();
           for (let i = 0; i < ids.length; i++) {
             const row = porId.get(ids[i]);
-            if (row && this.matchesSearch(row)) rows.push(row);
+            if (row && this.matchesSearch(row) && this.filaTablaVisible(row)) rows.push(row);
           }
           const lista = this.ordenHoja === 'hoja' ? rows : this.ordenarFilas(rows);
           return lista.map((row) => this.filaSuelta(row));
@@ -20331,6 +20370,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.mostrarIngresosTransformar = localStorage.getItem('inventario-transformar-ingresos') !== '0';
             this.arrozEnKg = localStorage.getItem('inventario-transformar-arroz-kg') !== '0';
             this.frescoTransformadoEnCero = localStorage.getItem('inventario-tabla-fresco-en-cero') !== '0';
+            const rawOcultas = localStorage.getItem('inventario-tabla-filas-ocultas');
+            if (rawOcultas) {
+              const ids = JSON.parse(rawOcultas);
+              const map = {};
+              if (Array.isArray(ids)) ids.forEach((id) => { if (id) map[String(id)] = 1; });
+              this.filasOcultasTabla = map;
+            }
           } catch (e) {}
         },
 
@@ -20425,11 +20471,71 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           } catch (e) {}
         },
 
+        filaOcultaPorUsuario(row) {
+          if (!row) return false;
+          if (this.filasOcultasTabla && this.filasOcultasTabla[row.id]) return true;
+          if (!this.mostrarPatoFresco && (row.id === 'pato_fresco' || this.norm(row.nombre) === 'pato fresco')) return true;
+          if (!this.mostrarPolloFresco && (row.id === 'pollo_fresco' || this.norm(row.nombre) === 'pollo fresco')) return true;
+          return false;
+        },
+
         filaTablaVisible(row) {
           if (!row || row.id === this.filaReveladaTabla) return true;
-          if (!this.mostrarPatoFresco && (row.id === 'pato_fresco' || this.norm(row.nombre) === 'pato fresco')) return false;
-          if (!this.mostrarPolloFresco && (row.id === 'pollo_fresco' || this.norm(row.nombre) === 'pollo fresco')) return false;
-          return true;
+          return !this.filaOcultaPorUsuario(row);
+        },
+
+        filasConfigEnStock() {
+          const q = this.norm(this.filtroEnStock || '');
+          const orden = new Map((this.tableGroups || []).map((g, i) => [g.id, i]));
+          const vistos = new Set();
+          return (this.rows || []).filter((r) => {
+            if (!r || !r.id || vistos.has(r.id) || this.filaFueraDeTabla(r)) return false;
+            vistos.add(r.id);
+            if (!q) return true;
+            return this.norm(r.nombre).includes(q) || this.norm(this.getGroupName(r.grupo)).includes(q);
+          }).sort((a, b) => {
+            const ga = orden.has(a.grupo) ? orden.get(a.grupo) : 999;
+            const gb = orden.has(b.grupo) ? orden.get(b.grupo) : 999;
+            return ga - gb || String(a.nombre).localeCompare(String(b.nombre), 'es');
+          });
+        },
+
+        totalFilasOcultasTabla() {
+          const vistos = new Set();
+          return (this.rows || []).filter((r) => {
+            if (!r || !r.id || vistos.has(r.id) || this.filaFueraDeTabla(r)) return false;
+            vistos.add(r.id);
+            return this.filaOcultaPorUsuario(r);
+          }).length;
+        },
+
+        setOcultarFilaTabla(id, ocultar) {
+          if (!id) return;
+          const row = this.filaReal(id);
+          const nombre = row ? this.norm(row.nombre) : '';
+          if (id === 'pollo_fresco' || nombre === 'pollo fresco') return this.setOcultarPolloFresco(!!ocultar);
+          if (id === 'pato_fresco' || nombre === 'pato fresco') return this.setOcultarPatoFresco(!!ocultar);
+          const next = Object.assign({}, this.filasOcultasTabla);
+          if (ocultar) next[id] = 1;
+          else delete next[id];
+          if (ocultar && this.filaReveladaTabla === id) this.filaReveladaTabla = '';
+          this.filasOcultasTabla = next;
+          try {
+            const ids = Object.keys(next);
+            if (ids.length) localStorage.setItem('inventario-tabla-filas-ocultas', JSON.stringify(ids));
+            else localStorage.removeItem('inventario-tabla-filas-ocultas');
+          } catch (e) {}
+          this.tocarHoja();
+        },
+
+        mostrarTodasFilasTabla() {
+          this.filasOcultasTabla = {};
+          try { localStorage.removeItem('inventario-tabla-filas-ocultas'); } catch (e) {}
+          const pollo = !this.mostrarPolloFresco;
+          const pato = !this.mostrarPatoFresco;
+          if (pollo) this.setOcultarPolloFresco(false);
+          if (pato) this.setOcultarPatoFresco(false);
+          if (!pollo && !pato) this.tocarHoja();
         },
 
         setOcultarEncabezadoMapa(ocultar) {
@@ -22053,11 +22159,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         motivoEsCorte(motivo, corte) {
+          const corteBuscado = this.marcaCorte(corte);
+          const descarga = this.detalleDescargaSector(String(motivo || ''));
+          if (descarga && /^(?:Beata|Personal|Eventos?|R[ií]o Lindo)$/i.test(descarga.nombre)) return descarga.corte === corteBuscado;
           const m = this.norm(this.motivoSinNota(motivo));
           // La última marca explícita manda: el motivo libre puede mencionar ambos cortes.
           if (/(?:^|·)\s*sin separar\s*$/.test(m)) return false;
           const marca = m.match(/(?:^|·)\s*(pecho|pierna)\s*$/);
-          if (marca) return marca[1] === (corte === 'piernas' || corte === 'pierna' ? 'pierna' : 'pecho');
+          if (marca) return marca[1] === corteBuscado;
           const pecho = m.includes('pecho') || m.includes('pechuga');
           const pierna = m.includes('pierna');
           if (corte === 'piernas' || corte === 'pierna') return pierna && !pecho;

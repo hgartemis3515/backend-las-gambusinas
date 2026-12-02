@@ -384,6 +384,29 @@ describe('cortes del octavo de pollo', () => {
         expect(hoy.cortes.inicial).toEqual({ pierna: 30, pecho: 15 });
     });
 
+    test('la descarga con motivo conserva el corte al cerrar y al abrir el día siguiente', () => {
+        const rubro = 'octavo-pollo';
+        const ayer = '2026-11-30';
+        const movimientos = [
+            mov(rubro, 'ingreso', 130, hora(ayer, '10:00'), 'Ingreso independiente crudo · pierna'),
+            mov(rubro, 'ingreso', 30, hora(ayer, '10:01'), 'Ingreso independiente crudo · pecho'),
+            mov(rubro, 'regulacion', -100, hora(ayer, '11:00'), 'Separado · Beata · pierna'),
+            mov(rubro, 'regulacion', -30, hora(ayer, '11:01'), 'Separado · Beata · pecho'),
+            mov(rubro, 'ingreso', -20, hora(ayer, '12:00'), 'Ingreso independiente crudo · pierna · Motivo: ajuste · pecho'),
+            mov(rubro, 'regulacion', 30, hora(ayer, '19:46'), 'Separado · Beata · pecho'),
+            mov(rubro, 'egreso', 30, hora(ayer, '19:46'), 'Venta manual · Beata · Motivo: Descarga arroz con pollo · pecho'),
+            mov(rubro, 'regulacion', 100, hora(ayer, '19:46'), 'Separado · Beata · pierna'),
+            mov(rubro, 'egreso', 100, hora(ayer, '19:46'), 'Venta manual · Beata · Motivo: Descarga arroz con pollo · pierna')
+        ];
+
+        expect(fila(dia(ayer, movimientos), rubro)).toMatchObject({
+            queda: 10, egreso: 130, cortes: { queda: { pierna: 10, pecho: 0 } }
+        });
+        expect(fila(dia('2026-12-01', movimientos), rubro)).toMatchObject({
+            saldoInicial: 10, queda: 10, cortes: { inicial: { pierna: 10, pecho: 0 }, queda: { pierna: 10, pecho: 0 } }
+        });
+    });
+
     test('solo el octavo lleva cortes', () => {
         expect(fila(dia('2026-11-11', marcas), 'bisteck').cortes).toBeUndefined();
     });

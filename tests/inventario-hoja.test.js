@@ -1999,3 +1999,35 @@ describe('modales del grupo de Octavo de pollo', () => {
         expect(plato.hayCortes).toHaveLength(2);
     });
 });
+
+test('En stock oculta la fila elegida en Inventario Tabla y la recuerda en este equipo', () => {
+    const store = {};
+    const app = crearApp(store);
+    const grupo = app.tableGroups.find((g) => g.id === 'pollo');
+    const crudo = app.filaReal('filete').crudo;
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'filete')).toBe(true);
+    expect(app.filasSueltas().some((it) => it.row.id === 'papas')).toBe(true);
+
+    app.setOcultarFilaTabla('filete', true);
+    app.setOcultarFilaTabla('papas', true);
+    expect(app.filaTablaVisible(app.filaReal('filete'))).toBe(false);
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'filete')).toBe(false);
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'pechuga')).toBe(true);
+    expect(app.filasSueltas().some((it) => it.row.id === 'papas')).toBe(false);
+    expect(app.filaReal('filete').crudo).toBe(crudo);
+
+    app.setOcultarPolloFresco(false);
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'pollo_fresco')).toBe(true);
+    app.setOcultarFilaTabla('pollo_fresco', true);
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'pollo_fresco')).toBe(false);
+    expect(app.filasDeGrupo(grupo).some((it) => it.row.id === 'pechuga')).toBe(true);
+
+    const otra = crearApp(store);
+    otra.cargarVistaTablaLocal();
+    expect(otra.filaTablaVisible(otra.filaReal('filete'))).toBe(false);
+    expect(otra.filaTablaVisible(otra.filaReal('papas'))).toBe(false);
+    otra.mostrarTodasFilasTabla();
+    expect(otra.filaTablaVisible(otra.filaReal('filete'))).toBe(true);
+    expect(otra.filaTablaVisible(otra.filaReal('papas'))).toBe(true);
+    expect(store['inventario-tabla-filas-ocultas']).toBeUndefined();
+});

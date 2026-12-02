@@ -55,6 +55,9 @@ function motivoSinNota(motivo) {
 
 /** Corte que indica un motivo. Misma regla que motivoEsCorte en inventario.html. */
 function corteDeMotivo(motivo) {
+    // En las descargas por sector la marca del corte se guarda después de la nota.
+    const descarga = /^Venta manual · (?:Beata|Personal|Eventos?|R[ií]o Lindo)(?: · Motivo: .+)? · (pecho|pierna)$/is.exec(motivo || '');
+    if (descarga) return descarga[1].toLowerCase();
     const m = motivoSinNota(motivo).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     if (/(?:^|·)\s*sin separar\s*$/.test(m)) return '';
     const marca = m.match(/(?:^|·)\s*(pecho|pierna)\s*$/);
