@@ -22,7 +22,7 @@ function ipDe(req) {
   return req?.ip || req?.socket?.remoteAddress || null;
 }
 
-function armarRegistroInicioSesion(req, { usuarioId, nombre, rol, app } = {}) {
+function armarRegistroInicioSesion(req, { usuarioId, nombre, rol, app, accion } = {}) {
   const ua = req?.headers?.['user-agent'] || null;
   const deviceId = String(req?.body?.deviceId || req?.headers?.['x-device-id'] || '').trim().slice(0, 120) || null;
   const dispositivo = String(req?.body?.deviceName || req?.body?.dispositivo || '').trim().slice(0, 160)
@@ -31,7 +31,7 @@ function armarRegistroInicioSesion(req, { usuarioId, nombre, rol, app } = {}) {
   const appNombre = APPS[app] || String(app || 'App');
   const hora = new Date();
   return {
-    accion: 'usuario_autenticado',
+    accion: accion === 'usuario_desconectado' ? 'usuario_desconectado' : 'usuario_autenticado',
     entidadTipo: 'mozo',
     entidadId: usuarioId || null,
     usuario: usuarioId || null,
@@ -51,18 +51,27 @@ function armarRegistroInicioSesion(req, { usuarioId, nombre, rol, app } = {}) {
   };
 }
 
-async function registrarInicioSesion(req, datos) {
+async function guardarRegistroSesion(req, datos, fallo) {
   try {
     if (!datos?.usuarioId) return;
     const AuditoriaAcciones = require('../database/models/auditoriaAcciones.model');
     await AuditoriaAcciones.create(armarRegistroInicioSesion(req, datos));
   } catch (error) {
-    console.error('No se pudo registrar el inicio de sesión:', error.message);
+    console.error(fallo, error.message);
   }
+}
+
+async function registrarInicioSesion(req, datos) {
+  return guardarRegistroSesion(req, { ...datos, accion: 'usuario_autenticado' }, 'No se pudo registrar el inicio de sesión:');
+}
+
+async function registrarCierreSesion(req, datos) {
+  return guardarRegistroSesion(req, { ...datos, accion: 'usuario_desconectado' }, 'No se pudo registrar el cierre de sesión:');
 }
 
 module.exports = {
   resumirAgente,
   armarRegistroInicioSesion,
   registrarInicioSesion,
+  registrarCierreSesion,
 };

@@ -85,6 +85,7 @@ tailwind.config = {
         </optgroup>
         <optgroup label="🔐 Sesión">
           <option value="usuario_autenticado">Inicio de sesión</option>
+          <option value="usuario_desconectado">Cierre de sesión</option>
         </optgroup>
         <optgroup label="📦 Inventario">
           <option value="INVENTARIO">Inventario (todas)</option>
@@ -189,7 +190,7 @@ tailwind.config = {
                 <span x-show="marcaInventario(a)" class="text-gold font-semibold" x-text="marcaInventario(a)"></span>
                 <span x-show="idComandaAuditoria(a)" class="text-txt-muted font-mono block text-[10px]" x-text="idComandaAuditoria(a)"></span>
                 <span x-show="a.metadata?.resumen" class="text-txt-secondary block" x-text="a.metadata.resumen"></span>
-                <span x-show="a.accion === 'usuario_autenticado' && a.deviceId" class="text-txt-muted block text-[10px] font-mono" x-text="a.deviceId"></span>
+                <span x-show="esAccionSesion(a.accion) && a.deviceId" class="text-txt-muted block text-[10px] font-mono" x-text="a.deviceId"></span>
                 <span x-show="a.metadata?.platoNombre" class="text-txt-secondary" x-text="a.metadata.platoNombre"></span>
                 <span x-show="a.motivo" class="text-txt-muted block text-[10px]" x-text="textoMotivoLista(a)"></span>
                 <span x-show="notaIngresoAuditoria(a)" class="text-[#d4af37] block text-[10px]" x-text="'Motivo: ' + notaIngresoAuditoria(a)"></span>
@@ -273,9 +274,9 @@ tailwind.config = {
         </div>
       </div>
 
-      <template x-if="selectedRegistro?.accion === 'usuario_autenticado'">
+      <template x-if="esAccionSesion(selectedRegistro?.accion)">
         <div class="bg-[#0a0a0f] border border-[rgba(212,175,55,0.25)] rounded-xl p-4">
-          <h3 class="text-[#d4af37] font-bold mb-3">Inicio de sesión</h3>
+          <h3 class="text-[#d4af37] font-bold mb-3" x-text="selectedRegistro?.accion === 'usuario_desconectado' ? 'Cierre de sesión' : 'Inicio de sesión'"></h3>
           <div class="grid grid-cols-2 gap-4 text-sm">
             <div>
               <p class="text-[10px] text-[#5a5a7a] mb-0.5">Hora</p>
@@ -305,7 +306,7 @@ tailwind.config = {
         </div>
       </template>
 
-      <template x-if="selectedRegistro?.accion !== 'usuario_autenticado' && (selectedRegistro?.metadata?.resumen || selectedRegistro?.metadata?.clienteNombre || selectedRegistro?.metadata?.aprobadoPor)">
+      <template x-if="!esAccionSesion(selectedRegistro?.accion) && (selectedRegistro?.metadata?.resumen || selectedRegistro?.metadata?.clienteNombre || selectedRegistro?.metadata?.aprobadoPor)">
         <div class="bg-[#0a0a0f] border border-[rgba(212,175,55,0.25)] rounded-xl p-4">
           <h3 class="text-[#d4af37] font-bold mb-3">Datos</h3>
           <div class="grid grid-cols-2 gap-4 text-sm">
@@ -792,7 +793,7 @@ function auditoriaApp() {
 
     idComandaAuditoria(a) {
       const accion = String(a?.accion || '');
-      if (accion === 'usuario_autenticado' || a?.entidadTipo === 'inventario' || a?.modulo === 'Inventario' || accion.startsWith('INVENTARIO_')) return '';
+      if (this.esAccionSesion(accion) || a?.entidadTipo === 'inventario' || a?.modulo === 'Inventario' || accion.startsWith('INVENTARIO_')) return '';
       const id = a?.comandaVista?.id || a?.entidadId || a?.metadata?.comandaId;
       return id ? String(id) : '';
     },
@@ -901,7 +902,7 @@ function auditoriaApp() {
         hora: a.timestamp || a.createdAt,
         usuario: a.usuario?.name || a.usuario?.nombre || a.usuarioNombre || a.usuario || 'Sistema',
         accion: a.accion,
-        modulo: a.accion === 'usuario_autenticado'
+        modulo: (a.accion === 'usuario_autenticado' || a.accion === 'usuario_desconectado')
           ? (a.metadata?.appNombre || 'Sesión')
           : (a.entidadTipo === 'inventario' ? 'Inventario' : (a.entidadTipo || a.modulo || '—')),
         ip: a.ip || '—',
@@ -1045,6 +1046,10 @@ function auditoriaApp() {
       return accionesLiberacion.includes(accion) || accion.toLowerCase().includes('dejad') || accion.toLowerCase().includes('liberad');
     },
 
+    esAccionSesion(accion) {
+      return accion === 'usuario_autenticado' || accion === 'usuario_desconectado';
+    },
+
     esAccionInventario(accion) {
       return String(accion || '').startsWith('INVENTARIO_');
     },
@@ -1089,6 +1094,7 @@ function auditoriaApp() {
       if (this.esAccionReversion(reg.accion)) return 'Detalle de Reversión';
       if (this.esAccionLiberacion(reg.accion)) return 'Detalle de Liberación';
       if (reg.accion === 'usuario_autenticado') return 'Inicio de sesión';
+      if (reg.accion === 'usuario_desconectado') return 'Cierre de sesión';
       if (reg.accion === 'INVENTARIO_EDICION_STOCK') return 'Edición de stock';
       if (reg.accion === 'INVENTARIO_CORRECCION') return 'Detalle de Corrección (opcional)';
       if (reg.accion === 'INVENTARIO_CONTEO') return 'Detalle de Inventario';
@@ -1133,7 +1139,7 @@ function auditoriaApp() {
         'mesa_modificada': '✏️ Mesa Modificada',
         'mesa_estado_cambiado': '🔄 Mesa Cambiada',
         'usuario_autenticado': '🔐 Inicio de sesión',
-        'usuario_desconectado': '🚪 Logout',
+        'usuario_desconectado': '🚪 Cierre de sesión',
         'pago_procesado': '💳 Pago Procesado',
         'CIERRE_CAJA_EJECUTADO': '💰 Cierre de Caja',
         'CIERRE_CAJA_REVERTIDO': '↩️ Cierre Revertido',
@@ -1159,6 +1165,7 @@ function auditoriaApp() {
       if (this.esAccionLiberacion(accion)) return 'bg-[rgba(156,136,255,0.2)] text-[#9c88ff]';
       if (this.esAccionInventario(accion)) return 'bg-[rgba(212,175,55,0.2)] text-[#d4af37]';
       if (accion === 'usuario_autenticado') return 'bg-[rgba(212,175,55,0.2)] text-[#d4af37]';
+      if (accion === 'usuario_desconectado') return 'bg-[rgba(160,160,184,0.2)] text-[#a0a0b8]';
       if (accion.includes('APROBADA') || accion.includes('aprobada')) return 'bg-[rgba(46,204,113,0.2)] text-[#2ecc71]';
       if (accion.includes('crear') || accion.includes('nuevo') || accion.includes('agregado')) return 'bg-[rgba(46,204,113,0.2)] text-[#2ecc71]';
       if (accion.includes('editar') || accion.includes('modificar')) return 'bg-[rgba(255,165,2,0.2)] text-[#ffa502]';

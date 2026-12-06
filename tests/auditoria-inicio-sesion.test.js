@@ -30,5 +30,15 @@ describe('inicio de sesión en auditoría', () => {
     expect(b.metadata.appNombre).toBe('App Mozos');
     expect(a.timestamp).toBeInstanceOf(Date);
     expect(a.ip).toBe('192.168.1.20');
+    const cierre = armarRegistroInicioSesion(req, {
+      usuarioId: '507f1f77bcf86cd799439011',
+      nombre: 'Martha',
+      rol: 'martha',
+      app: 'backend',
+      accion: 'usuario_desconectado',
+    });
+    expect(cierre.accion).toBe('usuario_desconectado');
+    expect(cierre.metadata.appNombre).toBe('Backend');
+    expect(cierre.deviceId).toBe('tab-cocina-2');
   });
 });

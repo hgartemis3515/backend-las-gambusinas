@@ -846,7 +846,34 @@ function clearAuthAndRedirect() {
 }
 
 // Función de logout para el menú del usuario
+function nombreDispositivoDashboard() {
+  const ua = navigator.userAgent || '';
+  let nav = 'Navegador';
+  if (/Edg\//.test(ua)) nav = 'Edge';
+  else if (/Chrome\//.test(ua)) nav = 'Chrome';
+  else if (/Firefox\//.test(ua)) nav = 'Firefox';
+  else if (/Safari\//.test(ua)) nav = 'Safari';
+  return nav;
+}
+
 function logout() {
+  const token = getToken();
+  if (token) {
+    fetch('/api/admin/auth/logout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify({
+        app: 'backend',
+        deviceId: localStorage.getItem('backendDeviceId'),
+        deviceName: nombreDispositivoDashboard(),
+        plataforma: 'web'
+      }),
+      keepalive: true
+    }).catch(function () {});
+  }
   clearAuthAndRedirect();
 }
 

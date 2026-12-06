@@ -407,6 +407,23 @@ async function handleLogin(event) {
 // LOGOUT (para usar desde cualquier página)
 // ============================================
 function logout() {
+    const token = getStoredToken();
+    if (token) {
+        fetch(API_BASE + '/admin/auth/logout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + token
+            },
+            body: JSON.stringify({
+                app: 'backend',
+                deviceId: idDispositivoBackend(),
+                deviceName: nombreDispositivoBackend(),
+                plataforma: 'web'
+            }),
+            keepalive: true
+        }).catch(function () {});
+    }
     clearAuthStorage();
     
     // Animación de salida

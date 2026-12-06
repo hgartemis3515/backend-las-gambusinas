@@ -12,7 +12,7 @@ const { JWT_SECRET, adminAuth } = require('../middleware/adminAuth');
 const logger = require('../utils/logger');
 const { esPinCocinaValido, normalizarPinCocina, PIN_COCINA_MIN, PIN_COCINA_MAX } = require('../utils/pinCocina');
 const { resolverExpiryJwtMozos } = require('../utils/jwtMozosExpiry');
-const { registrarInicioSesion } = require('../utils/auditoriaInicioSesion');
+const { registrarInicioSesion, registrarCierreSesion } = require('../utils/auditoriaInicioSesion');
 
 function urlPublicaAppCocina() {
     const envUrl = process.env.APP_COCINA_PUBLIC_URL;
@@ -73,6 +73,36 @@ function emitirSesionCocina(mozoConRol, fallback = {}) {
         hubAuthHash: encodeHubAuthHash(token, usuario)
     };
 }
+
+/**
+ * POST /api/admin/auth/logout
+ * Cierre de sesión de App Cocina, App Mozos o el backend. Una fila por dispositivo.
+ */
+router.post('/admin/auth/logout', async (req, res) => {
+    try {
+        const authHeader = req.headers.authorization || '';
+        let decoded = null;
+        if (authHeader.startsWith('Bearer ')) {
+            try {
+                decoded = jwt.verify(authHeader.substring(7), JWT_SECRET);
+            } catch (e) {
+                decoded = null;
+            }
+        }
+        const app = ['cocina', 'mozos', 'backend'].includes(req.body?.app) ? req.body.app : 'backend';
+        if (decoded?.id) {
+            await registrarCierreSesion(req, {
+                usuarioId: decoded.id,
+                nombre: decoded.name,
+                rol: decoded.rol,
+                app,
+            });
+        }
+        res.json({ ok: true });
+    } catch (error) {
+        res.json({ ok: true });
+    }
+});
 
 /**
  * POST /api/admin/auth
