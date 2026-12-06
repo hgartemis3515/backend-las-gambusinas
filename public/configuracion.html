@@ -1034,6 +1034,23 @@ tailwind.config = {
         <div x-show="cfgTab==='pagos'" class="p-6 space-y-6">
           <h3 class="text-sm font-semibold text-txt-secondary uppercase mb-4">Pagos y Facturación</h3>
           <div>
+            <p class="text-xs text-gold font-semibold uppercase tracking-wide mb-2">Impresoras</p>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-txt-secondary mb-1 block">IP impresora cocina</label>
+                <input type="text" x-model="config.impresoraCocinaIp" placeholder="192.168.50.228" maxlength="15" class="w-full bg-bg-sidebar border border-[rgba(212,175,55,0.25)] rounded-lg px-4 py-2.5 text-sm focus:border-gold focus:outline-none">
+              </div>
+              <div>
+                <label class="text-xs text-txt-secondary mb-1 block">IP impresora caja</label>
+                <input type="text" x-model="config.impresoraCajaIp" placeholder="192.168.50.150" maxlength="15" class="w-full bg-bg-sidebar border border-[rgba(212,175,55,0.25)] rounded-lg px-4 py-2.5 text-sm focus:border-gold focus:outline-none">
+              </div>
+            </div>
+            <p class="text-xs text-txt-muted mt-2">
+              Cocina imprime el ticket de preparación. Caja imprime el de precios. Vacío omite ese papel.
+              Lo usan la app de cocina, el panel y la app de mozos al enviar, al eliminar un plato, al eliminar la comanda y al poner descuento.
+            </p>
+          </div>
+          <div>
             <label class="text-xs text-txt-secondary mb-2 block">Métodos de pago habilitados</label>
             <div class="grid grid-cols-2 gap-2">
               <label class="flex items-center gap-2 cursor-pointer bg-bg-sidebar p-3 rounded-lg">
@@ -2034,6 +2051,8 @@ function configApp() {
       emailReportes: '',
       desgloseComplementos: false,
       imprimirSoloNombreComercial: true,
+      impresoraCocinaIp: '192.168.50.228',
+      impresoraCajaIp: '192.168.50.150',
       cocinaDeshabilitarOrdenSecuencialGuarniciones: true,
       cocinaDeshabilitarAgrupacionGuarniciones: false,
       cocinaVistaCocinaGuarnicionComoPlato: true,
@@ -2482,6 +2501,8 @@ function configApp() {
             this.config.imprimirSoloNombreComercial = cfg.tickets.imprimirSoloNombreComercial !== false;
             this.config.desgloseComplementos = this.config.imprimirSoloNombreComercial ? false : (cfg.tickets.mostrarComplementos ?? false);
           }
+          this.config.impresoraCocinaIp = cfg.impresoras?.cocinaIp != null ? String(cfg.impresoras.cocinaIp) : '192.168.50.228';
+          this.config.impresoraCajaIp = cfg.impresoras?.cajaIp != null ? String(cfg.impresoras.cajaIp) : '192.168.50.150';
           
           // Mapear horarios
           if (cfg.horarios) {
@@ -2727,6 +2748,10 @@ function configApp() {
             mensajePie: 'Gracias por su visita',
             imprimirSoloNombreComercial: this.config.imprimirSoloNombreComercial !== false,
             mostrarComplementos: this.config.imprimirSoloNombreComercial === false
+          },
+          impresoras: {
+            cocinaIp: String(this.config.impresoraCocinaIp || '').trim(),
+            cajaIp: String(this.config.impresoraCajaIp || '').trim()
           },
           
           // Horarios

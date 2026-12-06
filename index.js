@@ -298,11 +298,17 @@ app.get('/api/configuracion/impresion-automatica', async (req, res) => {
     const configuracionRepository = require('./src/repository/configuracion.repository');
     const cfg = await configuracionRepository.obtenerConfiguracionSinCache();
     const c = cfg?.cocina || {};
+    const imp = cfg?.impresoras || {};
+    const ipGuardada = (valor, fallback) => (
+      valor === undefined || valor === null ? fallback : String(valor).trim()
+    );
     res.set('Cache-Control', 'no-store');
     res.json({
       success: true,
       detenerImpresionCocina: c.detenerImpresionCocina === true,
       detenerImpresionCaja: c.detenerImpresionCaja === true,
+      ipCocina: ipGuardada(imp.cocinaIp, '192.168.50.228'),
+      ipCaja: ipGuardada(imp.cajaIp, '192.168.50.150'),
     });
   } catch (error) {
     logger.error('Error al leer parada de impresión', { error: error.message });

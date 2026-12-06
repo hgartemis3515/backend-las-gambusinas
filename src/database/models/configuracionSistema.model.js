@@ -108,6 +108,13 @@ const CONFIGURACION_DEFAULT = {
         // Default ON: imprimir nombre de carta, sin guarniciones ni alias de cocina.
         imprimirSoloNombreComercial: true
     },
+
+    // IP de las Epson. Vacío = no sale ese papel.
+    // Cocina, panel y mozos leen esto al enviar, eliminar, anular y poner descuento.
+    impresoras: {
+        cocinaIp: '192.168.50.228',
+        cajaIp: '192.168.50.150'
+    },
     
     // Horarios de operación
     horarios: {
@@ -560,6 +567,19 @@ const configuracionSistemaSchema = new mongoose.Schema({
         imprimirSoloNombreComercial: {
             type: Boolean,
             default: CONFIGURACION_DEFAULT.tickets.imprimirSoloNombreComercial
+        }
+    },
+
+    impresoras: {
+        cocinaIp: {
+            type: String,
+            default: CONFIGURACION_DEFAULT.impresoras.cocinaIp,
+            trim: true
+        },
+        cajaIp: {
+            type: String,
+            default: CONFIGURACION_DEFAULT.impresoras.cajaIp,
+            trim: true
         }
     },
     

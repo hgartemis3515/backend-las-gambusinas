@@ -276,11 +276,15 @@ async function enviarDatosTicket(datos) {
   if (!datos || (!(datos.productos || []).length && !datos.anulacion)) return;
   let detenerCocina = false;
   let detenerCaja = false;
+  let ipCocina = IP_COCINA;
+  let ipCaja = IP_CAJA;
   try {
     const resCfg = await fetch('/api/configuracion/impresion-automatica');
     const cfg = await resCfg.json();
     detenerCocina = cfg?.detenerImpresionCocina === true;
     detenerCaja = cfg?.detenerImpresionCaja === true;
+    if (typeof cfg?.ipCocina === 'string') ipCocina = cfg.ipCocina.trim();
+    if (typeof cfg?.ipCaja === 'string') ipCaja = cfg.ipCaja.trim();
   } catch {
     detenerCocina = false;
     detenerCaja = false;
@@ -289,15 +293,15 @@ async function enviarDatosTicket(datos) {
     detenerCocina = false;
     detenerCaja = false;
   }
-  if (detenerCocina && detenerCaja) return;
+  if ((detenerCocina || !ipCocina) && (detenerCaja || !ipCaja)) return;
   const trabajos = [];
-  if (!detenerCocina) {
+  if (!detenerCocina && ipCocina) {
     trabajos.push(rasterizarHtmlTicket(generarHtmlTicketCocina({ datos, cocina: true }).htmlInner)
-      .then((img) => postEpos(IP_COCINA, xmlImagenEpos(img), 'cocina')));
+      .then((img) => postEpos(ipCocina, xmlImagenEpos(img), 'cocina')));
   }
-  if (!detenerCaja) {
+  if (!detenerCaja && ipCaja) {
     trabajos.push(rasterizarHtmlTicket(generarHtmlTicketCocina({ datos, cocina: false }).htmlInner)
-      .then((img) => postEpos(IP_CAJA, xmlImagenEpos(img), 'caja')));
+      .then((img) => postEpos(ipCaja, xmlImagenEpos(img), 'caja')));
   }
   const fallos = [];
   const jobs = await Promise.allSettled(trabajos);

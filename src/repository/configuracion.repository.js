@@ -27,6 +27,17 @@ const CAMPOS_MONEDA = new Set([
     'tipoCambioUsd'
 ]);
 
+function normalizarIpImpresora(valor, etiqueta) {
+    const s = String(valor ?? '').trim();
+    if (!s) return '';
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+    const partes = m ? m.slice(1).map(Number) : [];
+    if (!m || partes.some((n) => n > 255)) {
+        throw new Error(`La IP de la impresora de ${etiqueta} debe ser IPv4 o quedar vacía.`);
+    }
+    return partes.join('.');
+}
+
 const hayCambioMoneda = (datos) => {
     if (!datos || typeof datos !== 'object') return false;
     return Object.keys(datos).some((k) => CAMPOS_MONEDA.has(k));
@@ -286,6 +297,17 @@ const actualizarConfiguracion = async (nuevosDatos, modificadoPor = null) => {
             }
         }
 
+        if (datosFiltrados.impresoras && typeof datosFiltrados.impresoras === 'object') {
+            const next = {};
+            if (datosFiltrados.impresoras.cocinaIp !== undefined) {
+                next.cocinaIp = normalizarIpImpresora(datosFiltrados.impresoras.cocinaIp, 'cocina');
+            }
+            if (datosFiltrados.impresoras.cajaIp !== undefined) {
+                next.cajaIp = normalizarIpImpresora(datosFiltrados.impresoras.cajaIp, 'caja');
+            }
+            datosFiltrados.impresoras = next;
+        }
+
         if (datosFiltrados.apariencia && typeof datosFiltrados.apariencia === 'object') {
             const patch = extraerAparienciaNormalizada(datosFiltrados.apariencia);
             datosFiltrados.apariencia = {
@@ -350,6 +372,19 @@ const actualizarConfiguracion = async (nuevosDatos, modificadoPor = null) => {
             }
             if (Object.keys(parada).length) {
                 await ConfiguracionSistema.updateOne({ _id: 'configuracion_unica' }, { $set: parada });
+            }
+        }
+
+        if (datosFiltrados.impresoras && typeof datosFiltrados.impresoras === 'object') {
+            const ips = {};
+            if (datosFiltrados.impresoras.cocinaIp !== undefined) {
+                ips['impresoras.cocinaIp'] = datosFiltrados.impresoras.cocinaIp;
+            }
+            if (datosFiltrados.impresoras.cajaIp !== undefined) {
+                ips['impresoras.cajaIp'] = datosFiltrados.impresoras.cajaIp;
+            }
+            if (Object.keys(ips).length) {
+                await ConfiguracionSistema.updateOne({ _id: 'configuracion_unica' }, { $set: ips });
             }
         }
 
