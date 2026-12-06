@@ -18091,9 +18091,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         textoSaldoAnteriorCelda(row, tipo) {
           const n = this.cifraGrupo(row, 'saldoAnterior', tipo);
           const deuda = this.deudaSaldoAnteriorCelda(row, tipo);
-          if (!(deuda > 0)) return this.formatNum(n);
-          if (n < -0.0004 || Math.abs(n) < 0.0005) return 'Debes ' + this.formatNum(deuda);
-          return this.formatNum(n) + ' · Debes ' + this.formatNum(deuda);
+          if (deuda > 0) return 'Debes ' + this.formatNum(deuda);
+          return this.formatNum(n);
         },
 
         // El ingreso ya cubrió la venta: el cuadro deja el rojo y vuelve al estilo normal.

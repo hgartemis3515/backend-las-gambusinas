@@ -351,6 +351,7 @@ app.use('/api', asignacionAutomaticaGuarnicionesRoutes);
 // Rutas siempre montadas. Si no, la consola recibe 404 en /api/facturacion/*.
 // FACTURACION_HABILITADA solo enciende la emisión del boucher y los workers.
 require('./src/facturacion').montarFacturacion(app, logger);
+app.use('/api', require('./src/tienda/controller'));
 
 // Proxy al Gambusinas Monitor Hub (Electron en la PC de monitores, PC independiente).
 // La App Cocina POSTea a /api/hub/import (con auth) y el backend emite el layout
@@ -398,6 +399,12 @@ const cacheDia = (res) => { res.setHeader('Cache-Control', 'public, max-age=8640
 app.use('/uploads/mensajes', express.static(path.join(__dirname, 'uploads', 'mensajes'), { setHeaders: cacheDia }));
 app.use('/uploads/categorias', express.static(path.join(__dirname, 'uploads', 'categorias'), { setHeaders: cacheDia }));
 app.use('/uploads/noticias', express.static(path.join(__dirname, 'uploads', 'noticias'), {
+  setHeaders(res) {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
+}));
+app.use('/uploads/tienda', express.static(path.join(__dirname, 'uploads', 'tienda'), {
   setHeaders(res) {
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
