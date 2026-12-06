@@ -136,7 +136,9 @@ const CONFIGURACION_DEFAULT = {
         entregaAutomaticaMinutos: 15,
         // true (default): no mostrar ni contar T. entrega de mozos en comandas.html.
         // T. mozo = solo planificación (armado). La entrega no entra al total del plato.
-        ocultarTiempoEntrega: true
+        ocultarTiempoEntrega: true,
+        // true (default): el mozo no elimina plato ni comanda de un para llevar sin pago.
+        bloquearEliminarParaLlevarSinPago: true
     },
 
     // Cocina (App de Cocina + Dashboard)
@@ -621,6 +623,10 @@ const configuracionSistemaSchema = new mongoose.Schema({
         ocultarTiempoEntrega: {
             type: Boolean,
             default: CONFIGURACION_DEFAULT.mozos.ocultarTiempoEntrega
+        },
+        bloquearEliminarParaLlevarSinPago: {
+            type: Boolean,
+            default: CONFIGURACION_DEFAULT.mozos.bloquearEliminarParaLlevarSinPago
         }
     },
 

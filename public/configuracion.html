@@ -629,6 +629,22 @@ tailwind.config = {
                 ? 'Mozos pueden editar/eliminar comandas tomadas por cocina'
                 : 'Protección activa: mozos bloqueados si cocina tomó la comanda o platos'"></p>
           </div>
+          <div class="space-y-3 border-t border-[rgba(212,175,55,0.15)] pt-4">
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" x-model="config.mozosBloquearEliminarParaLlevarSinPago" class="w-4 h-4 rounded border-[rgba(212,175,55,0.25)] bg-bg-sidebar text-gold focus:ring-gold">
+              <span class="text-sm text-txt-secondary">Para llevar sin pago: solo el backend elimina</span>
+            </label>
+            <p class="text-xs text-txt-muted ml-7">
+              Si está <strong class="text-txt-secondary font-medium">marcado</strong> (predeterminado), en Comanda Detalle el mozo no puede
+              eliminar platos ni la comanda de un pedido para llevar que aún no se pagó. Esa comanda no entra a cocina;
+              el backend sí la ve y es quien puede eliminarla. Desmárquela solo si el local quiere que el mozo borre ese pedido.
+            </p>
+            <p class="text-xs ml-7"
+              :class="config.mozosBloquearEliminarParaLlevarSinPago ? 'text-st-libre' : 'text-st-esperando'"
+              x-text="config.mozosBloquearEliminarParaLlevarSinPago
+                ? 'Activo: el mozo no elimina el para llevar sin pago'
+                : 'El mozo puede eliminar el para llevar antes del pago'"></p>
+          </div>
 
           <div class="space-y-3 border-t border-[rgba(212,175,55,0.15)] pt-4">
             <h4 class="text-sm font-semibold text-txt-secondary">Entrega automática al salir de cocina</h4>
@@ -1998,6 +2014,7 @@ function configApp() {
       mozosEntregaAlInstante: false,
       mozosEntregaAutomaticaMinutos: 15,
       mozosOcultarTiempoEntrega: true,
+      mozosBloquearEliminarParaLlevarSinPago: true,
       // Seguridad
       seguridad: {
         timeoutInactividadMin: 30,
@@ -2521,12 +2538,14 @@ function configApp() {
             this.config.mozosEntregaAlInstante = minsOk === 0;
             this.config.mozosEntregaAutomaticaMinutos = minsOk === 0 ? 15 : minsOk;
             this.config.mozosOcultarTiempoEntrega = cfg.mozos.ocultarTiempoEntrega !== false;
+            this.config.mozosBloquearEliminarParaLlevarSinPago = cfg.mozos.bloquearEliminarParaLlevarSinPago !== false;
           } else {
             this.config.mozosBotonImprimirComanda = false;
             this.config.mozosPermitirEditarEliminarTomadasPorCocina = false;
             this.config.mozosEntregaAlInstante = false;
             this.config.mozosEntregaAutomaticaMinutos = 15;
             this.config.mozosOcultarTiempoEntrega = true;
+            this.config.mozosBloquearEliminarParaLlevarSinPago = true;
           }
 
           // Mapear Cocina (Obligar orden + Solicitar Orden)
@@ -2767,7 +2786,8 @@ function configApp() {
             entregaAutomaticaMinutos: this.config.mozosEntregaAlInstante
               ? 0
               : Math.min(180, Math.max(1, Number(this.config.mozosEntregaAutomaticaMinutos) || 15)),
-            ocultarTiempoEntrega: this.config.mozosOcultarTiempoEntrega !== false
+            ocultarTiempoEntrega: this.config.mozosOcultarTiempoEntrega !== false,
+            bloquearEliminarParaLlevarSinPago: this.config.mozosBloquearEliminarParaLlevarSinPago !== false
           },
 
           // Cocina (Obligar orden + Solicitar Orden) — PLAN OBLIGAR_ORDEN_ASIGNACION_KDS_SUPERVISOR

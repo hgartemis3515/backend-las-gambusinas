@@ -5,6 +5,36 @@
  */
 
 const API_BASE = '/api';
+const DEVICE_ID_KEY = 'backendDeviceId';
+
+function idDispositivoBackend() {
+    try {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id) {
+            id = (window.crypto && crypto.randomUUID && crypto.randomUUID())
+                || ('back-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+            localStorage.setItem(DEVICE_ID_KEY, id);
+        }
+        return id;
+    } catch (e) {
+        return null;
+    }
+}
+
+function nombreDispositivoBackend() {
+    const ua = navigator.userAgent || '';
+    let nav = 'Navegador';
+    if (/Edg\//.test(ua)) nav = 'Edge';
+    else if (/Chrome\//.test(ua)) nav = 'Chrome';
+    else if (/Firefox\//.test(ua)) nav = 'Firefox';
+    else if (/Safari\//.test(ua)) nav = 'Safari';
+    const so = /Android/i.test(ua) ? 'Android'
+        : /iPhone|iPad/i.test(ua) ? 'iOS'
+        : /Windows/i.test(ua) ? 'Windows'
+        : /Mac/i.test(ua) ? 'Mac'
+        : '';
+    return [so, nav].filter(Boolean).join(' ') || nav;
+}
 
 // ============================================
 // VERIFICACIÓN INICIAL DE TOKEN
@@ -318,7 +348,13 @@ async function handleLogin(event) {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ username, password })
+            body: JSON.stringify({
+                username,
+                password,
+                deviceId: idDispositivoBackend(),
+                deviceName: nombreDispositivoBackend(),
+                plataforma: 'web'
+            })
         });
         
         const contentType = response.headers.get('content-type') || '';

@@ -39,6 +39,11 @@ const { listarBouchersActivosPorMesa } = require('../repository/boucher.reposito
 const { obtenerCicloServicioMesa } = require('../services/mesaCicloServicio.service');
 
 const { objectIdUsuarioOrNull } = require('../utils/objectIdUsuario');
+const {
+    comandaParaLlevarAntesDePagar,
+    mozosBloqueanEliminarParaLlevarSinPago,
+    MENSAJE: MENSAJE_PARA_LLEVAR_SIN_PAGO,
+} = require('../utils/paraLlevarSinPago');
 const { registrarAuditoria } = require('../middleware/auditoria');
 const HistorialComandas = require('../database/models/historialComandas.model');
 const comandaModel = require('../database/models/comanda.model');
@@ -1255,6 +1260,12 @@ router.put('/comanda/:id/eliminar', async (req, res) => {
 
         if (!usuarioId && snapshotAntes.mozos) {
             usuarioId = objectIdUsuarioOrNull(snapshotAntes.mozos._id || snapshotAntes.mozos);
+        }
+
+        if (!resolverForzarAdmin(req)
+            && await mozosBloqueanEliminarParaLlevarSinPago()
+            && comandaParaLlevarAntesDePagar(snapshotAntes)) {
+            return res.status(403).json({ message: MENSAJE_PARA_LLEVAR_SIN_PAGO });
         }
 
         const validacionTomada = await validarEdicionMozoPermitida(snapshotAntes, {
@@ -3470,6 +3481,12 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
 
+        if (!resolverForzarAdmin(req)
+            && await mozosBloqueanEliminarParaLlevarSinPago()
+            && comandaParaLlevarAntesDePagar(comandaCheck)) {
+            return res.status(403).json({ message: MENSAJE_PARA_LLEVAR_SIN_PAGO });
+        }
+
         const indicesValidosPre = platosAEliminar
             .map((idx) => parseInt(idx, 10))
             .filter((index) => !Number.isNaN(index) && index >= 0 && index < comandaCheck.platos.length);
@@ -3502,9 +3519,14 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
             cantidadLinea: comandaCheck.cantidades?.[index] || 1,
             cantidadQuitar: qtyAEliminar.has(index) ? qtyAEliminar.get(index) : null,
         });
+        const sigueEnCocina = (p) => {
+            if (!p || p.eliminado === true || p.anulado === true) return false;
+            const estado = String(p.estado || 'en_espera').toLowerCase();
+            return estado !== 'entregado' && estado !== 'salio' && estado !== 'pagado';
+        };
         const activosParaEliminar = (comandaCheck.platos || [])
             .map((p, i) => ({ p, i }))
-            .filter(({ p }) => p && p.eliminado !== true && p.anulado !== true)
+            .filter(({ p }) => sigueEnCocina(p))
             .map(({ i }) => i);
         const selEliminar = new Set(indicesNumEliminar);
         const eliminaComanda = activosParaEliminar.length > 0 && activosParaEliminar.every((i) => (

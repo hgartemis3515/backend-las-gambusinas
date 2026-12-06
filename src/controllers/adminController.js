@@ -12,6 +12,7 @@ const { JWT_SECRET, adminAuth } = require('../middleware/adminAuth');
 const logger = require('../utils/logger');
 const { esPinCocinaValido, normalizarPinCocina, PIN_COCINA_MIN, PIN_COCINA_MAX } = require('../utils/pinCocina');
 const { resolverExpiryJwtMozos } = require('../utils/jwtMozosExpiry');
+const { registrarInicioSesion } = require('../utils/auditoriaInicioSesion');
 
 function urlPublicaAppCocina() {
     const envUrl = process.env.APP_COCINA_PUBLIC_URL;
@@ -145,6 +146,13 @@ router.post('/admin/auth', async (req, res) => {
             mozoId: mozo._id,
             name: mozo.name,
             rol: rol
+        });
+
+        await registrarInicioSesion(req, {
+            usuarioId: mozo._id,
+            nombre: mozo.name,
+            rol,
+            app: 'backend',
         });
         
         res.json({
@@ -381,6 +389,13 @@ router.post('/admin/mozos/auth', async (req, res) => {
             expiresIn,
             rememberMe
         });
+
+        await registrarInicioSesion(req, {
+            usuarioId: mozo._id,
+            nombre: mozo.name,
+            rol,
+            app: 'mozos',
+        });
         
         res.json({
             token,
@@ -498,6 +513,13 @@ router.post('/admin/cocina/auth', async (req, res) => {
             mozoId: mozo._id,
             name: mozo.name,
             rol: rolUsuario
+        });
+
+        await registrarInicioSesion(req, {
+            usuarioId: mozo._id,
+            nombre: mozo.name,
+            rol: rolUsuario,
+            app: 'cocina',
         });
 
         res.json({
