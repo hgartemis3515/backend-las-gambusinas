@@ -20,7 +20,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    El acento oro (#d4af37) tiene alta luminancia relativa (~0.45). Colocar texto blanco (#ffffff) sobre #d4af37 da un contraste insuficiente (~2.1:1, ilegible en monitores de mostrador con reflejos). Por eso, todo botón, insignia, celda destellando o encabezado con fondo oro brillante (#d4af37) usa texto oscuro (#1a1200), mientras que los nombres de sección y pestañas usan texto blanco puro (#ffffff) sobre el fondo oscuro (#0a0a0f / #14141f).
 
 7. Cómo queda el inventario después de los ajustes de noviembre de 2026:
-   - Pollo fresco: 1 ave = 2 pechos + 2 piernas. En la tabla, fijarCampo solo convierte el delta del ingreso (setPollosFrescosConvertir). No se vuelve a cortar el stock ya convertido.
+   - Pollo fresco: 1 ave = 2 pechos + 2 piernas. En la tabla, fijarCampo solo convierte el delta del ingreso (setPollosFrescosConvertir). No se vuelve a cortar el stock ya convertido. En Transformar, el cuadro pide cuántos convertir ahora y vuelve a 0. Revertir transformación (solo pollo fresco) devuelve esos pollos si el pecho y la pierna de esa conversión siguen enteros en stock.
+   - El orden Personalizado y la configuración de Tabla (columnas y productos ocultos) se guardan en el servidor. En Configuración → Tabla se pueden guardar y cargar perfiles con ese orden y esas ocultaciones.
    - El + del cuadro de pollo fresco suma y convierte ese mismo delta. El + chico del factor solo convierte.
    - El lápiz (guardarModalStock) deja el stock que queda (Saldo real y el cuadro de Transformar) en el número escrito. Ajusta el saldo anterior por la diferencia, así la venta y el ingreso del día no se borran ni se aplican dos veces. En octavo, pecho y pierna son el mismo número del cuadro de Transformar.
    - El saldo de cada día lo calcula el servidor en src/utils/inventarioLibro.js. Ver docs/LOGICA_INVENTARIO.md.
@@ -1319,6 +1320,32 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       margin: 0;
       padding-top: 0.5rem;
       border-top: 1px solid #26263a;
+    }
+    .origen-stock-flujo .origen-revertir {
+      margin-top: 6px;
+      width: 100%;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.25;
+      padding: 5px 6px;
+      border-radius: 6px;
+      border: 1px solid #d4af37;
+      color: #d4af37;
+      background: transparent;
+      cursor: pointer;
+    }
+    .origen-stock-flujo .origen-revertir:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: #3a3a4e;
+      color: #8a8aa0;
+    }
+    .origen-stock-flujo .origen-revertir-aviso {
+      margin: 4px 0 0;
+      font-size: 10px;
+      line-height: 1.3;
+      color: #f0b429;
+      text-align: center;
     }
     .caja-stock-corte { font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin: 8px 0 0; text-align: center; }
     .caja-stock-step {
@@ -3755,8 +3782,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <p class="origen-transformar-titulo caja-stock-etiq">Transformar</p>
                       <div class="origen-transformar-campo caja-stock-step caja-stock-origen">
                         <span class="origen-stock-flecha" aria-hidden="true">→</span>
-                        <input type="number" min="0" step="any" aria-label="Pollos frescos pasados a piezas" :value="frescosHoy()" :style="'--digitos:' + digitosDe(frescosHoy())" @change="setPollosFrescosConvertir($event.target.value)">
+                        <input type="number" min="0" step="any" aria-label="Pollos frescos a transformar" :value="entradaPolloFresco" :style="'--digitos:' + digitosDe(entradaPolloFresco)" @change="aplicarEntradaPolloFresco($event.target)">
                       </div>
+                      <button type="button" class="origen-revertir" data-testid="revertir-pollo-fresco" :disabled="!puedeRevertirPolloFresco()" :title="puedeRevertirPolloFresco() ? 'Devuelve los pollos frescos y quita el pecho y la pierna de esa transformación' : (frescosHoy() > 0 ? 'El pecho o la pierna ya se usaron' : 'No hay una transformación de pollo fresco para revertir')" @click="revertirTransformacionPolloFresco()">Revertir transformación</button>
+                      <p class="origen-revertir-aviso" x-show="frescosHoy() > 0 && !puedeRevertirPolloFresco()" x-cloak>El pecho o la pierna ya se usaron. No se puede revertir.</p>
                     </div>
                     <div class="origen-transformar-rendimiento space-y-1.5">
                       <div class="text-sky-200">1 → <strong x-text="config.factorPechugasPorFresco"></strong> pecho</div>
@@ -8757,6 +8786,28 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </div>
 
         <div x-show="tabConfig === 'tabla'" class="space-y-4">
+          <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3" data-testid="config-perfiles-orden">
+            <div>
+              <h3 class="sec-title text-sm">Perfiles del orden Personalizado</h3>
+              <p class="text-xs text-[#a0a0b8] mt-0.5">Guarda cómo dejaste la tabla (el orden Personalizado) y la configuración de esta pantalla, como los productos ocultos. Se guarda en el servidor y se puede volver a cargar.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#26263a]">
+              <input type="text" x-model="nombrePerfilOrden" maxlength="60" placeholder="Nombre del perfil" aria-label="Nombre del perfil de orden" data-testid="nombre-perfil-orden" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-[#5a5a7a] focus:outline-none focus:border-[#d4af37]" @keydown.enter.prevent="guardarPerfilOrden()">
+              <button type="button" @click="guardarPerfilOrden()" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold cursor-pointer">Guardar perfil</button>
+            </div>
+            <p x-show="!(perfilesOrden || []).length" class="text-xs text-[#a0a0b8]">Todavía no hay perfiles.</p>
+            <div class="space-y-1.5">
+              <template x-for="p in perfilesOrden" :key="'perfil-orden-' + p.id">
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0a0a0f] border border-[#26263a] px-3 py-2">
+                  <span class="text-sm font-semibold text-white" x-text="p.nombre"></span>
+                  <span class="flex items-center gap-2">
+                    <button type="button" class="px-2.5 py-1 rounded-lg bg-[#1c1c2b] hover:bg-[#26263a] text-xs font-semibold text-white cursor-pointer" @click="cargarPerfilOrden(p.id)" :data-testid="'cargar-perfil-' + p.id">Cargar</button>
+                    <button type="button" class="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-semibold cursor-pointer" @click="eliminarPerfilOrden(p.id)">Quitar</button>
+                  </span>
+                </div>
+              </template>
+            </div>
+          </div>
           <fieldset class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl" aria-labelledby="config-stock-solo-cocido" :disabled="guardandoConfig">
             <h3 id="config-stock-solo-cocido" class="sec-title text-sm">Stock solo cocido</h3>
             <p class="text-xs text-[#a0a0b8]">Los platos marcados reciben el octavo directamente en Cocido y descuentan las ventas de ese mismo saldo. Al desmarcarlos vuelven a mostrar Crudo y Cocido.</p>
@@ -8771,7 +8822,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           </fieldset>
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
             <h3 class="sec-title text-sm">Columnas de la hoja</h3>
-            <p class="text-xs text-[#a0a0b8]">Oculta columnas del cierre. Queda (saldo real) siempre se ve. Cada opción se guarda en este equipo.</p>
+            <p class="text-xs text-[#a0a0b8]">Oculta columnas del cierre. Queda (saldo real) siempre se ve. Cada opción se guarda en el servidor.</p>
             <label class="flex items-center gap-2 text-sm text-white cursor-pointer pt-2 border-t border-[#26263a]">
               <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :checked="!mostrarSaldoYConteo" @change="setOcultarSaldoYConteo($event.target.checked)">
               <span>Ocultar columnas Saldo y Conteo</span>
@@ -8815,7 +8866,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="sec-title text-sm">En stock</h3>
-                <p class="text-xs text-[#a0a0b8] mt-0.5">Marca un producto para ocultar su fila en Inventario Tabla. El saldo no cambia. Se guarda en este equipo.</p>
+                <p class="text-xs text-[#a0a0b8] mt-0.5">Marca un producto para ocultar su fila en Inventario Tabla. El saldo no cambia. Se guarda en el servidor.</p>
               </div>
               <div class="flex items-center gap-2">
                 <input
@@ -8849,7 +8900,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           </div>
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
             <h3 class="sec-title text-sm">Cuadros de Transformar</h3>
-            <p class="text-xs text-[#a0a0b8]">El cuadro de resumen de Transformar queda oculto al entrar. La opción se guarda en este equipo.</p>
+            <p class="text-xs text-[#a0a0b8]">El cuadro de resumen de Transformar queda oculto al entrar. La opción se guarda en el servidor.</p>
             <label class="flex items-start gap-2 text-sm text-white cursor-pointer pt-2 border-t border-[#26263a]">
               <input type="checkbox" class="accent-[#d4af37] w-4 h-4 mt-0.5" :checked="!mostrarEncabezadoMapa" @change="setOcultarEncabezadoMapa($event.target.checked)">
               <span>Ocultar cuadro de Mapa Semántico Horizontal de Transformación y Grupos</span>
@@ -11213,6 +11264,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         busquedaEscrita: '',
         ordenHoja: 'personalizado',
         ordenPersonal: [],
+        perfilesOrden: [],
+        nombrePerfilOrden: '',
+        entradaPolloFresco: 0,
         mensajeOrdenHoja: '',
         grupoPachamancas: { id: 'pachamancas', nombre: 'Pachamancas', open: true, staggerKey: 1, nota: 'Pollo, pecho, carne, carnero, cerdo y humita' },
         configMenuOpen: false,
@@ -11763,6 +11817,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.cargarVistaTablaLocal();
           this.cargarOrdenPersonal();
           await Promise.all([
+            this.cargarVistaServidor(),
             this.cargarMapas(),
             this.cargarRelacionesGuardadas().then(() => this.cargarPlatos()),
             this.refrescarTurnos(false),
@@ -17429,6 +17484,157 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-orden-personal', JSON.stringify(this.ordenPersonal || []));
           } catch (e) {}
+          if (!this._aplicandoVista && this._vistaServidorLista) this.guardarVistaServidor();
+        },
+
+        anotarVista() {
+          if (this._aplicandoVista || !this._vistaServidorLista) return;
+          clearTimeout(this._vistaTimer);
+          this._vistaTimer = setTimeout(() => {
+            this._vistaTimer = 0;
+            this.guardarVistaServidor();
+          }, 400);
+        },
+
+        snapshotVista() {
+          return {
+            orden: (this.ordenPersonal || []).slice(),
+            perfiles: (this.perfilesOrden || []).slice(),
+            vista: {
+              mostrarSaldoYConteo: !!this.mostrarSaldoYConteo,
+              mostrarDiferencia: !!this.mostrarDiferencia,
+              mostrarEstado: !!this.mostrarEstado,
+              mostrarCorreccion: !!this.mostrarCorreccion,
+              mostrarMasMenosIngreso: !!this.mostrarMasMenosIngreso,
+              mostrarTransformacion: !!this.mostrarTransformacion,
+              mostrarPatoFresco: !!this.mostrarPatoFresco,
+              mostrarPolloFresco: !!this.mostrarPolloFresco,
+              mostrarOtrosFileteIngreso: !!this.mostrarOtrosFileteIngreso,
+              mostrarEncabezadoMapa: !!this.mostrarEncabezadoMapa,
+              mostrarIngresosTransformar: !!this.mostrarIngresosTransformar,
+              arrozEnKg: !!this.arrozEnKg,
+              frescoTransformadoEnCero: !!this.frescoTransformadoEnCero,
+              filasOcultas: Object.keys(this.filasOcultasTabla || {})
+            }
+          };
+        },
+
+        aplicarVistaTabla(v) {
+          const o = v || {};
+          const antes = !!this._aplicandoVista;
+          this._aplicandoVista = true;
+          try {
+            this.setOcultarSaldoYConteo(!o.mostrarSaldoYConteo);
+            this.setOcultarDiferencia(!o.mostrarDiferencia);
+            this.setOcultarEstado(!o.mostrarEstado);
+            this.setOcultarCorreccion(!o.mostrarCorreccion);
+            this.setOcultarMasMenosIngreso(!o.mostrarMasMenosIngreso);
+            this.setOcultarTransformacion(!o.mostrarTransformacion);
+            this.setOcultarPatoFresco(!o.mostrarPatoFresco);
+            this.setOcultarPolloFresco(!o.mostrarPolloFresco);
+            this.setOcultarOtrosFileteIngreso(!o.mostrarOtrosFileteIngreso);
+            this.setOcultarEncabezadoMapa(!o.mostrarEncabezadoMapa);
+            this.setOcultarIngresosTransformar(o.mostrarIngresosTransformar === false);
+            this.setArrozEnKg(o.arrozEnKg !== false);
+            this.setFrescoTransformadoEnCero(o.frescoTransformadoEnCero !== false);
+            const next = {};
+            (Array.isArray(o.filasOcultas) ? o.filasOcultas : []).forEach((id) => {
+              if (id && id !== 'pollo_fresco' && id !== 'pato_fresco') next[String(id)] = 1;
+            });
+            this.filasOcultasTabla = next;
+            try {
+              const ids = Object.keys(next);
+              if (ids.length) localStorage.setItem('inventario-tabla-filas-ocultas', JSON.stringify(ids));
+              else localStorage.removeItem('inventario-tabla-filas-ocultas');
+            } catch (e) {}
+            this.tocarHoja();
+          } finally {
+            this._aplicandoVista = antes;
+          }
+        },
+
+        async cargarVistaServidor() {
+          let subirLocal = false;
+          try {
+            const data = await this.api('/inventario/vista');
+            if (data && data.guardado) {
+              const g = data.guardado;
+              this._aplicandoVista = true;
+              try {
+                if (Array.isArray(g.orden)) {
+                  this.ordenPersonal = g.orden.map((id) => id === 'bloque:g-trucha' ? 'bloque:g-pescados' : id);
+                  try { localStorage.setItem('inventario-orden-personal', JSON.stringify(this.ordenPersonal)); } catch (e) {}
+                }
+                this.perfilesOrden = Array.isArray(g.perfiles) ? g.perfiles : [];
+                if (g.vista) this.aplicarVistaTabla(g.vista);
+              } finally {
+                this._aplicandoVista = false;
+              }
+            } else if (data) {
+              subirLocal = true;
+            }
+          } catch (e) {}
+          this._vistaServidorLista = true;
+          if (subirLocal) this.guardarVistaServidor();
+        },
+
+        async guardarVistaServidor() {
+          clearTimeout(this._vistaTimer);
+          this._vistaTimer = 0;
+          if (typeof this.api !== 'function') return;
+          try {
+            await this.api('/inventario/vista', {
+              method: 'PUT',
+              body: JSON.stringify(this.snapshotVista())
+            });
+          } catch (e) {
+            const msg = (e && e.message) || 'No se guardó la configuración del inventario.';
+            if (this.toastMessage !== msg) this.toastMessage = msg;
+          }
+        },
+
+        async guardarPerfilOrden() {
+          const nombre = String(this.nombrePerfilOrden || '').trim().slice(0, 60);
+          if (!nombre) {
+            this.toastMessage = 'Ponle un nombre al perfil.';
+            return false;
+          }
+          const id = ('p' + Date.now().toString(36) + Math.floor(Math.random() * 36).toString(36)).slice(0, 40);
+          const vista = this.snapshotVista().vista;
+          const perfil = { id, nombre, orden: (this.ordenPersonal || []).slice(), vista };
+          const mismo = (p) => String(p && p.nombre || '').trim().toLowerCase() === nombre.toLowerCase();
+          this.perfilesOrden = (this.perfilesOrden || []).filter((p) => !mismo(p)).concat(perfil).slice(-30);
+          this.nombrePerfilOrden = '';
+          await this.guardarVistaServidor();
+          this.toastMessage = 'Perfil «' + nombre + '» guardado.';
+          return true;
+        },
+
+        async cargarPerfilOrden(id) {
+          const p = (this.perfilesOrden || []).find((x) => x.id === id);
+          if (!p) return false;
+          this.ordenHoja = 'personalizado';
+          this._aplicandoVista = true;
+          try {
+            this.ordenPersonal = (Array.isArray(p.orden) ? p.orden : []).map((k) => k === 'bloque:g-trucha' ? 'bloque:g-pescados' : k);
+            try { localStorage.setItem('inventario-orden-personal', JSON.stringify(this.ordenPersonal)); } catch (e) {}
+            this.aplicarVistaTabla(p.vista || {});
+          } finally {
+            this._aplicandoVista = false;
+          }
+          this.tocarHoja();
+          await this.guardarVistaServidor();
+          this.toastMessage = 'Perfil «' + p.nombre + '» cargado. La tabla quedó en Personalizado.';
+          return true;
+        },
+
+        async eliminarPerfilOrden(id) {
+          const antes = (this.perfilesOrden || []).length;
+          this.perfilesOrden = (this.perfilesOrden || []).filter((p) => p.id !== id);
+          if (this.perfilesOrden.length === antes) return false;
+          await this.guardarVistaServidor();
+          this.toastMessage = 'Perfil quitado.';
+          return true;
         },
 
         alCambiarOrdenHoja() {
@@ -20396,6 +20602,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-transformar-arroz-kg', this.arrozEnKg ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setFrescoTransformadoEnCero(activo) {
@@ -20406,6 +20613,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             localStorage.setItem('inventario-tabla-fresco-en-cero', this.frescoTransformadoEnCero ? '1' : '0');
           } catch (e) {}
           this.tocarHoja();
+          this.anotarVista();
         },
 
         setOcultarIngresosTransformar(ocultar) {
@@ -20413,6 +20621,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-transformar-ingresos', this.mostrarIngresosTransformar ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarSaldoYConteo(ocultar) {
@@ -20420,6 +20629,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-saldo-conteo', this.mostrarSaldoYConteo ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarDiferencia(ocultar) {
@@ -20427,6 +20637,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-diferencia', this.mostrarDiferencia ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarEstado(ocultar) {
@@ -20434,6 +20645,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-estado', this.mostrarEstado ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarCorreccion(ocultar) {
@@ -20441,6 +20653,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-correccion', this.mostrarCorreccion ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarMasMenosIngreso(ocultar) {
@@ -20448,6 +20661,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-mas-menos-ingreso', this.mostrarMasMenosIngreso ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarTransformacion(ocultar) {
@@ -20455,6 +20669,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-transformacion', this.mostrarTransformacion ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         setOcultarPatoFresco(ocultar) {
@@ -20464,6 +20679,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             localStorage.setItem('inventario-tabla-pato-fresco', this.mostrarPatoFresco ? '1' : '0');
           } catch (e) {}
           this.tocarHoja();
+          this.anotarVista();
         },
 
         setOcultarPolloFresco(ocultar) {
@@ -20473,6 +20689,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             localStorage.setItem('inventario-tabla-pollo-fresco', this.mostrarPolloFresco ? '1' : '0');
           } catch (e) {}
           this.tocarHoja();
+          this.anotarVista();
         },
 
         setOcultarOtrosFileteIngreso(ocultar) {
@@ -20480,6 +20697,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-tabla-filete-otros-ingreso', this.mostrarOtrosFileteIngreso ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         filaOcultaPorUsuario(row) {
@@ -20537,6 +20755,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             else localStorage.removeItem('inventario-tabla-filas-ocultas');
           } catch (e) {}
           this.tocarHoja();
+          this.anotarVista();
         },
 
         mostrarTodasFilasTabla() {
@@ -20547,6 +20766,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (pollo) this.setOcultarPolloFresco(false);
           if (pato) this.setOcultarPatoFresco(false);
           if (!pollo && !pato) this.tocarHoja();
+          this.anotarVista();
         },
 
         setOcultarEncabezadoMapa(ocultar) {
@@ -20554,6 +20774,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             localStorage.setItem('inventario-transformar-encabezado-mapa', this.mostrarEncabezadoMapa ? '1' : '0');
           } catch (e) {}
+          this.anotarVista();
         },
 
         columnasCierre() {
@@ -23437,6 +23658,41 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return this.quedanDe('pechuga');
         },
 
+
+        aplicarEntradaPolloFresco(el) {
+          const n = Math.max(0, this.redondear3(Number(el && el.value) || 0));
+          this.entradaPolloFresco = 0;
+          if (el) el.value = '0';
+          if (!(n > 0)) return false;
+          return this.setPollosFrescosConvertir(this.redondear3(this.frescosHoy() + n));
+        },
+
+        puedeRevertirPolloFresco() {
+          const n = this.frescosHoy();
+          if (!(n > 0)) return false;
+          const fp = Number(this.config.factorPechugasPorFresco) || 2;
+          const fl = Number(this.config.factorPiernasPorFresco) || 2;
+          const pecho = this.filaReal('pechuga');
+          const pierna = this.filaReal('pierna');
+          if (!pecho || !pierna) return false;
+          const stockPecho = this.redondear3(this.calcSaldoTipo(pecho, 'crudo'));
+          const stockPierna = this.redondear3(this.calcSaldoTipo(pierna, 'crudo'));
+          return stockPecho + 0.0001 >= this.redondear3(n * fp) && stockPierna + 0.0001 >= this.redondear3(n * fl);
+        },
+
+        revertirTransformacionPolloFresco() {
+          if (!this.puedeRevertirPolloFresco()) {
+            this.toastMessage = this.frescosHoy() > 0
+              ? 'No se puede revertir: el pecho o la pierna de esa transformación ya se usaron.'
+              : 'No hay una transformación de pollo fresco para revertir.';
+            return false;
+          }
+          const n = this.frescosHoy();
+          const ok = this.setPollosFrescosConvertir(0);
+          this.entradaPolloFresco = 0;
+          if (ok) this.toastMessage = 'Se revirtió la transformación de ' + this.formatNum(n) + ' pollos frescos.';
+          return !!ok;
+        },
 
         setPollosFrescosConvertir(val, opts) {
           const next = Math.max(0, this.redondear3(Number(val) || 0));

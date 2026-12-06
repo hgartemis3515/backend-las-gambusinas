@@ -2031,3 +2031,29 @@ test('En stock oculta la fila elegida en Inventario Tabla y la recuerda en este 
     expect(otra.filaTablaVisible(otra.filaReal('papas'))).toBe(true);
     expect(store['inventario-tabla-filas-ocultas']).toBeUndefined();
 });
+
+test('un perfil guarda en el servidor el orden Personalizado y los productos ocultos', async () => {
+    const app = crearApp();
+    const enviados = [];
+    app.api = jest.fn(async (_url, opt) => {
+        enviados.push(JSON.parse(opt.body));
+        return { success: true };
+    });
+    app.ordenPersonal = ['bloque:g-pollo', 'pierna', 'pechuga'];
+    app.setOcultarFilaTabla('filete', true);
+    app.nombrePerfilOrden = 'Cierre noche';
+    expect(await app.guardarPerfilOrden()).toBe(true);
+    const cuerpo = enviados.at(-1);
+    expect(cuerpo.orden).toEqual(['bloque:g-pollo', 'pierna', 'pechuga']);
+    expect(cuerpo.vista.filasOcultas).toContain('filete');
+    expect(cuerpo.perfiles).toEqual([expect.objectContaining({ nombre: 'Cierre noche', orden: cuerpo.orden })]);
+
+    app.ordenPersonal = [];
+    app.filasOcultasTabla = {};
+    app.ordenHoja = 'nombre';
+    expect(await app.cargarPerfilOrden(cuerpo.perfiles[0].id)).toBe(true);
+    expect(app.ordenHoja).toBe('personalizado');
+    expect(app.ordenPersonal).toEqual(['bloque:g-pollo', 'pierna', 'pechuga']);
+    expect(app.filasOcultasTabla.filete).toBe(1);
+    expect(app.filaTablaVisible(app.filaReal('filete'))).toBe(false);
+});

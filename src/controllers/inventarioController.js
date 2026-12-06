@@ -358,6 +358,24 @@ router.put('/inventario/mapas', adminAuth, checkPermission('ver-inventario'), as
     }
 });
 
+router.get('/inventario/vista', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const guardado = await inventario.leerVistaInventario();
+        res.json({ success: true, guardado });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/vista', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const guardado = await inventario.guardarVistaInventario(req.body || {});
+        res.json({ success: true, guardado });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.put('/inventario/rubros/:clave', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const data = await inventario.guardarUmbralRubro(req.params.clave, req.body || {});

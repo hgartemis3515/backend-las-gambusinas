@@ -976,6 +976,101 @@ async function eliminarHoy() {
     return { eliminados: docs.length, movimientos: docs };
 }
 
+const VISTA_BOOL = {
+    mostrarSaldoYConteo: false,
+    mostrarDiferencia: false,
+    mostrarEstado: false,
+    mostrarCorreccion: false,
+    mostrarMasMenosIngreso: false,
+    mostrarTransformacion: false,
+    mostrarPatoFresco: false,
+    mostrarPolloFresco: false,
+    mostrarOtrosFileteIngreso: false,
+    mostrarEncabezadoMapa: false,
+    mostrarIngresosTransformar: true,
+    arrozEnKg: true,
+    frescoTransformadoEnCero: true
+};
+
+function sanearOrdenInventario(lista) {
+    if (!Array.isArray(lista)) return [];
+    const vistos = new Set();
+    const out = [];
+    for (const id of lista) {
+        const s = String(id || '').trim().slice(0, 120);
+        if (!s || vistos.has(s) || /[\u0000-\u001f]/.test(s)) continue;
+        vistos.add(s);
+        out.push(s);
+        if (out.length >= 2000) break;
+    }
+    return out;
+}
+
+function sanearOpcionesVista(raw) {
+    const v = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const out = {};
+    for (const [k, def] of Object.entries(VISTA_BOOL)) out[k] = v[k] === undefined ? def : !!v[k];
+    const ocultas = [];
+    const vistos = new Set();
+    const lista = Array.isArray(v.filasOcultas) ? v.filasOcultas : [];
+    for (const id of lista) {
+        const s = String(id || '').trim().slice(0, 80);
+        if (!s || vistos.has(s)) continue;
+        vistos.add(s);
+        ocultas.push(s);
+        if (ocultas.length >= 500) break;
+    }
+    out.filasOcultas = ocultas;
+    return out;
+}
+
+function sanearPerfilVista(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const nombre = String(raw.nombre || '').trim().slice(0, 60);
+    const id = String(raw.id || '').trim().slice(0, 40);
+    if (!nombre || !/^[a-zA-Z0-9_-]{1,40}$/.test(id)) return null;
+    return {
+        id,
+        nombre,
+        orden: sanearOrdenInventario(raw.orden),
+        vista: sanearOpcionesVista(raw.vista)
+    };
+}
+
+function sanearVistaInventario(body) {
+    const src = body && typeof body === 'object' ? body : {};
+    const perfiles = [];
+    const vistos = new Set();
+    for (const raw of (Array.isArray(src.perfiles) ? src.perfiles : [])) {
+        const p = sanearPerfilVista(raw);
+        if (!p || vistos.has(p.id)) continue;
+        vistos.add(p.id);
+        perfiles.push(p);
+        if (perfiles.length >= 30) break;
+    }
+    return {
+        orden: sanearOrdenInventario(src.orden),
+        vista: sanearOpcionesVista(src.vista),
+        perfiles
+    };
+}
+
+async function leerVistaInventario() {
+    const doc = await MapaSemantico.findOne({ clave: 'vista' }).lean();
+    if (!doc || !doc.vista) return null;
+    return sanearVistaInventario(doc.vista);
+}
+
+async function guardarVistaInventario(body) {
+    const guardado = sanearVistaInventario(body);
+    await MapaSemantico.findOneAndUpdate(
+        { clave: 'vista' },
+        { $set: { vista: guardado } },
+        { upsert: true, new: true }
+    );
+    return guardado;
+}
+
 module.exports = {
     kardex,
     kardexCarta,
@@ -994,6 +1089,9 @@ module.exports = {
     guardarProductos,
     leerBloqueo,
     guardarBloqueo,
+    leerVistaInventario,
+    guardarVistaInventario,
+    sanearVistaInventario,
     filtrarCartaBloqueada,
     eliminarHoy,
     eliminarVentaManual,

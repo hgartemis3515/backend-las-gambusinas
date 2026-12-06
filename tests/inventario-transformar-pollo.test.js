@@ -456,3 +456,52 @@ test('los cuadros de Transformar llevan el botón DM junto al Kardex y abren la 
     expect(app.ventaManualAbierta).toBe(true);
     expect(app.ventaManualFila.id).toBe('pollo_lena');
 });
+
+test('transformar pollo fresco vuelve el cuadro a 0 y se revierte si pecho y pierna siguen enteros', () => {
+    const { app, recargar, nuevos } = escenario([['pollo-origen', 10, 'Ingreso inicial']]);
+    const el = input(4);
+    expect(app.puedeRevertirPolloFresco()).toBe(false);
+    expect(app.aplicarEntradaPolloFresco(el)).toBe(true);
+    expect(el.value).toBe('0');
+    expect(app.entradaPolloFresco).toBe(0);
+    expect(app.frescosHoy()).toBe(4);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(8);
+    expect(app.stockCuadro('pierna', 'crudo')).toBe(8);
+    expect(app.puedeRevertirPolloFresco()).toBe(true);
+    expect(nuevos()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ rubro: 'pollo-origen', cantidad: -4, motivo: 'Pasa a piezas' }),
+        expect.objectContaining({ rubro: 'pechuga-pollo', cantidad: 8, motivo: 'Sale de Pollo fresco' }),
+        expect.objectContaining({ rubro: 'pierna-pollo', cantidad: 8, motivo: 'Sale de Pollo fresco' })
+    ]));
+    expect(app.revertirTransformacionPolloFresco()).toBe(true);
+    expect(app.frescosHoy()).toBe(0);
+    expect(app.puedeRevertirPolloFresco()).toBe(false);
+    expect(app.stockCuadro('pollo_fresco', 'crudo')).toBe(10);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(0);
+    expect(app.stockCuadro('pierna', 'crudo')).toBe(0);
+    recargar();
+    expect(app.frescosHoy()).toBe(0);
+    expect(app.stockCuadro('pollo_fresco', 'crudo')).toBe(10);
+});
+
+test('no revierte el pollo fresco si el pecho o la pierna de esa transformación ya se usaron', () => {
+    const usado = (corte) => escenario([
+        ['pollo-origen', 10, 'Ingreso inicial'],
+        ['pollo-origen', -10, 'Pasa a piezas'],
+        ['pechuga-pollo', 20, 'Sale de Pollo fresco'],
+        ['pierna-pollo', 20, 'Sale de Pollo fresco'],
+        corte
+    ]);
+    for (const corte of [
+        ['pechuga-pollo', -4, 'Pasa a Filete de pollo'],
+        ['pierna-pollo', -2, 'Pasa a Pollo pachamanca pierna']
+    ]) {
+        const { app, nuevos } = usado(corte);
+        expect(app.frescosHoy()).toBe(10);
+        expect(app.puedeRevertirPolloFresco()).toBe(false);
+        expect(app.revertirTransformacionPolloFresco()).toBe(false);
+        expect(nuevos()).toHaveLength(0);
+        expect(app.frescosHoy()).toBe(10);
+        expect(app.toastMessage).toMatch(/ya se usaron/);
+    }
+});
