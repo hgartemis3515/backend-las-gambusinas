@@ -267,6 +267,9 @@ async function crearMovimiento(data, usuarioId) {
     }
     const paseTipo = data.paseTipo === true;
     const rubroClave = rubro?.clave;
+    if ((rubroClave === 'pechuga-pollo' || rubroClave === 'pierna-pollo') && Math.abs(cantidad - Math.round(cantidad)) > 0.001) {
+        throw Object.assign(new Error('Pecho y pierna solo se mueven en piezas enteras.'), { statusCode: 400 });
+    }
     const sandwich = rubroClave === 'sandwiches';
     if (esPlatoOctavoVenta(rubroClave)) await activarSoloCocidoOctavo();
     const unificado = !paseTipo && esPlatoOctavoVenta(rubroClave)

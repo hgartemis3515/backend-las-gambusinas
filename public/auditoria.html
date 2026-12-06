@@ -87,6 +87,7 @@ tailwind.config = {
           <option value="INVENTARIO">Inventario (todas)</option>
           <option value="INVENTARIO_CORRECCION">Corrección (opcional)</option>
           <option value="INVENTARIO_CONTEO">Inventario</option>
+          <option value="INVENTARIO_EDICION_STOCK">Editar stock</option>
           <option value="INVENTARIO_INGRESO">Ingreso</option>
           <option value="INVENTARIO_EGRESO">Salida</option>
           <option value="INVENTARIO_DIA_BORRADO">Borrar día</option>
@@ -740,10 +741,10 @@ function auditoriaApp() {
     },
 
     marcaInventario(a) {
-      if (!a || (a.accion !== 'INVENTARIO_CORRECCION' && a.accion !== 'INVENTARIO_CONTEO')) return '';
+      if (!a || (a.accion !== 'INVENTARIO_CORRECCION' && a.accion !== 'INVENTARIO_CONTEO' && a.accion !== 'INVENTARIO_EDICION_STOCK')) return '';
       const n = Number(a.metadata && a.metadata.cantidad);
       if (!Number.isFinite(n)) return '#';
-      if (a.accion === 'INVENTARIO_CORRECCION') return '#' + (n > 0 ? '+' : '') + n;
+      if (a.accion === 'INVENTARIO_CORRECCION' || a.accion === 'INVENTARIO_EDICION_STOCK') return '#' + (n > 0 ? '+' : '') + n;
       return '#' + n;
     },
 
@@ -1049,6 +1050,7 @@ function auditoriaApp() {
       if (this.esAccionAnulacion(reg.accion)) return 'Detalle de Anulación';
       if (this.esAccionReversion(reg.accion)) return 'Detalle de Reversión';
       if (this.esAccionLiberacion(reg.accion)) return 'Detalle de Liberación';
+      if (reg.accion === 'INVENTARIO_EDICION_STOCK') return 'Edición de stock';
       if (reg.accion === 'INVENTARIO_CORRECCION') return 'Detalle de Corrección (opcional)';
       if (reg.accion === 'INVENTARIO_CONTEO') return 'Detalle de Inventario';
       if (this.esAccionInventario(reg.accion)) return 'Detalle de movimiento';
@@ -1099,6 +1101,7 @@ function auditoriaApp() {
         'TICKET_VERIFICADO_CIERRE': '✅ Ticket Verificado',
         'TICKETS_VERIFICADOS_CIERRE_MASIVO': '✅ Tickets Verificados',
         'TICKET_ANULADO_COCINA': '🗑️ Ticket anulado (tabla cocina)',
+        'INVENTARIO_EDICION_STOCK': '✏️ Editar stock',
         'INVENTARIO_CORRECCION': '✏️ Corrección (opcional)',
         'INVENTARIO_CONTEO': '📦 Inventario',
         'INVENTARIO_INGRESO': '📥 Ingreso',

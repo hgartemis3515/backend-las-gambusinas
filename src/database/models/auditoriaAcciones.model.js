@@ -61,6 +61,7 @@ const auditoriaSchema = new mongoose.Schema({
       'MESA_ESPECIAL_BLOQUEADA',
       'INVENTARIO_CORRECCION',
       'INVENTARIO_CONTEO',
+      'INVENTARIO_EDICION_STOCK',
       'INVENTARIO_INGRESO',
       'INVENTARIO_EGRESO',
       'INVENTARIO_DIA_BORRADO',

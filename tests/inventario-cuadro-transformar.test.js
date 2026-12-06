@@ -147,17 +147,17 @@ describe('Octavo de pollo', () => {
         expect(app.octavosEnDestino('beata', 'piernas')).toBe(60);
     });
 
-    test('devuelve un saldo impar de octavos sin devolver lo que ya salió al sector', async () => {
+    test('un saldo impar de octavos no parte la pierna', async () => {
         const { app, recargar, formula } = escenario(octavoBase);
         await app.cuadroFormulaTransformar('octavo|piernas', input(60));
         app.fijarOctavoDestino('beata', 'piernas', 61);
         recargar();
         expect(formula('octavo|piernas')).toEqual({ stock: 0, transformado: 29 });
 
-        expect(await app.cuadroFormulaTransformar('octavo|piernas', input(0))).toBe(true);
+        expect(await app.cuadroFormulaTransformar('octavo|piernas', input(0))).toBe(false);
         recargar();
-        expect(formula('octavo|piernas')).toEqual({ stock: 0, transformado: 0 });
-        expect(app.stockCuadro('pierna', 'crudo')).toBe(24.5);
+        expect(formula('octavo|piernas')).toEqual({ stock: 0, transformado: 29 });
+        expect(app.stockCuadro('pierna', 'crudo')).toBe(10);
         expect(app.octavosEnDestino('beata', 'piernas')).toBe(61);
     });
 
@@ -387,6 +387,11 @@ describe('Teclado calculadora', () => {
         abrir(app, transformar);
         expect(app.tecladoTransformar.formula.conversion).toBe(4);
         expect(app.tecladoTransformar.etiquetaMonto).toBe('Pechos');
+        expect(app.tecladoTransformar.decimales).toBe(false);
+        app.tecladoTransformar.cantidad = '1.25';
+        app.aplicarTecladoTransformar();
+        expect(transformar.value).toBe('0');
+        expect(app.tecladoTransformar.error).toMatch(/pechos enteros/);
         app.tecladoTransformar.cantidad = '1';
         expect(app.totalTecladoTransformar()).toBe(4);
         app.aplicarTecladoTransformar();

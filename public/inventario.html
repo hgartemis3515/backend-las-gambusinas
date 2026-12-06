@@ -15054,7 +15054,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           });
         },
 
-        async paso(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo) {
+        async paso(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo, edicion) {
           const n = Number(cantidad) || 0;
           const claseFinal = clase || 'ingreso';
           if (!n && claseFinal !== 'inventario') return;
@@ -15065,6 +15065,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             cantidad: claseFinal === 'egreso' && !(n < 0 && String(motivo || '').indexOf('Venta manual') === 0) ? Math.abs(n) : n,
             motivo
           };
+          if (edicion && (edicion.modo === 'apertura' || edicion.modo === 'stock')) {
+            body.modoEdicion = edicion.modo;
+            body.origenEdicion = edicion.origen === 'tabla' ? 'tabla' : 'transformar';
+          }
           // Sin fecha, el servidor pone la hora real. Con las 12:00 fijas, un cocido cargado a las 9:00
           // quedaba después de una venta de las 10:00 y la venta restaba crudo.
           if (fecha) body.fecha = fecha;
@@ -17936,8 +17940,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         // Queda = ingreso bruto − venta − transformación + cubierta + corrección. Es el stock de la fila,
         // el mismo número en la tabla, en Transformar y en el lápiz. Lo calcula igual el servidor.
+        esPiezaPolloEntera(id) {
+          return id === 'pechuga' || id === 'pierna';
+        },
+
+        // Pecho y pierna son piezas. Un sándwich suelto o un octavo no los parte.
         calcSaldoTipo(row, tipo) {
-          return Math.max(0, this.quedaSinTopeTipo(row, tipo));
+          const saldo = Math.max(0, this.quedaSinTopeTipo(row, tipo));
+          if (row && this.esPiezaPolloEntera(row.id)) return Math.round(saldo);
+          return saldo;
         },
 
         calcSaldoRealTipo(row, tipo) {
@@ -20099,7 +20110,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             }
             if (movs.length) {
               if (this._cacheKardex) this._cacheKardex = { tabla: null, transformar: null };
-              for (const m of movs) await this.paso(m.rubro, m.tipoProducto, m.cantidad, m.motivo, m.clase, m.nombre, m.fecha, m.lote);
+              const edicion = { modo: editarApertura ? 'apertura' : 'stock', origen: f.desdeTabla ? 'tabla' : 'transformar' };
+              for (const m of movs) await this.paso(m.rubro, m.tipoProducto, m.cantidad, m.motivo, m.clase, m.nombre, m.fecha, m.lote, false, edicion);
               await this.cargarKardex();
               const ids = new Set(lineas.map((linea) => linea.id).concat(f.octavo ? ['octavo_pollo'] : []));
               ids.forEach((id) => this.pulseRowTotal(id));
@@ -20946,6 +20958,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const row = this.filaReal(rowId);
           if (!row) return this.avisoTransformar('Aviso ámbar: ' + platoId + ' no tiene fila en Inventario Tabla.');
           if (!this.filaReal(padreId)) return this.avisoTransformar('Aviso ámbar: ' + padreId + ' no tiene fila en Inventario Tabla.');
+          // 1 pecho = 4 sándwiches. 21 sándwiches restarían 5.25 y el pecho dejaría de ser piezas enteras.
+          if (row.id === 'sandwich' && n % this.factorSandwichPorPecho() !== 0) {
+            return this.avisoTransformar('Aviso ámbar: el sándwich solo sale de pechos enteros. 1 pecho = ' + this.factorSandwichPorPecho() + ' sándwiches, así que la cantidad tiene que ser de ' + this.factorSandwichPorPecho() + ' en ' + this.factorSandwichPorPecho() + '.');
+          }
           const come = this.factorUsoPlato(padreId, platoId);
           const ok = this.transferir({
             origenId: padreId,
@@ -22346,6 +22362,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             destinos.push({ row, clave, entran, tipo: soloCrudoPanceta ? 'crudo' : (soloCocidoPanceta ? 'cocido' : (d.tipo === 'cocido' && row.tieneCocido ? 'cocido' : 'crudo')) });
           }
           if (!salen && !destinos.length) return false;
+          if (this.esPiezaPolloEntera(op.origenId) && Math.abs(salen - Math.round(salen)) > 0.001) {
+            return this.avisoTransformar('Aviso ámbar: ' + origen.nombre + ' solo se mueve en piezas enteras. 1 pecho = 4 sándwiches y 2 octavos = 1 pieza.');
+          }
           if (salen > 0 && this.productoBloqueado(op.origenId)) {
             return this.avisoTransformar('Aviso ámbar: ' + origen.nombre + ' está bloqueado.');
           }
@@ -23871,7 +23890,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             cantidad: formula?.conversion
               ? String(this.redondear3((Number(escrito) || 0) / formula.conversion))
               : (formula?.ingresoStock ? String(formula.cantidad) : escrito),
-            decimales: !!(formula?.conversion) || el.step !== '1',
+            decimales: !formula?.conversion && el.step !== '1',
             error: '',
             formula,
             motivo: ''
@@ -23975,15 +23994,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.registrarSaldoReal(destino.id, destino.tipo, valor, nota);
             return;
           }
-          const aplicado = formula?.conversion
-            ? (el.step === '1' ? Math.round(this.redondear3(valor * formula.conversion)) : this.redondear3(valor * formula.conversion))
-            : valor;
+          if (formula?.conversion && (!Number.isInteger(valor) || valor < 0)) {
+            this.tecladoTransformar.error = 'Escribe pechos enteros. 1 pecho = ' + formula.conversion + ' sándwiches.';
+            return;
+          }
+          const aplicado = formula?.conversion ? this.redondear3(valor * formula.conversion) : valor;
           const actual = formula?.ingresoStock ? formula.cantidad : (el.value || el.dataset.ceroAntesDeEditar);
           if (texto !== '' && Number(actual) === aplicado) return this.cerrarTecladoTransformar();
           if (!/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(texto) || !Number.isFinite(valor)
             || (el.min !== '' && valor < Number(el.min)) || (el.max !== '' && aplicado > Number(el.max))
-            || (!formula?.conversion && el.step === '1' && !Number.isInteger(valor))
-            || (formula?.conversion && (valor < 0 || (el.step === '1' && !Number.isInteger(aplicado))))) {
+            || (!formula?.conversion && el.step === '1' && !Number.isInteger(valor))) {
             this.tecladoTransformar.error = 'Ingresa una cantidad válida.';
             return;
           }
@@ -24297,8 +24317,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               if (!hijo || hijo.id === row.id) continue;
               const factor = this.factorDesdeOrigen(row.id, hijo.id);
               if (!(factor > 0)) continue;
-              const unidades = this.redondear3(recibido / factor);
-              const ya = this.redondear3(this.yaPasoHacia(row.id, hijo.id) + this.paseMasivoYaContado(row.id, hijo.id));
+              let unidades = this.redondear3(recibido / factor);
+              let ya = this.redondear3(this.yaPasoHacia(row.id, hijo.id) + this.paseMasivoYaContado(row.id, hijo.id));
+              if (this.esPiezaPolloEntera(row.id)) {
+                unidades = Math.floor(unidades + 1e-9);
+                ya = Math.floor(ya + 1e-9);
+              }
               const extra = this.redondear3(Math.max(0, unidades - ya));
               sumar(row, { nombre: hijo.nombre, unidades: extra, fecha: 0 });
             }

@@ -20,6 +20,24 @@ function notaUsuarioIngreso(motivo) {
     return corte === -1 ? '' : texto.slice(corte + marca.length).trim();
 }
 
+function modoEdicionStock(doc, extra) {
+    const pedido = extra && extra.modoEdicion;
+    if (pedido === 'apertura' || pedido === 'stock') return pedido;
+    const motivo = String(doc && doc.motivo || '');
+    if (motivo.indexOf('Ajuste de stock ') === 0) return 'stock';
+    if (motivo.indexOf('Ajuste apertura · Editar stock') === 0) return 'apertura';
+    return '';
+}
+
+function resumenEdicionStock(doc, extra, modo) {
+    const que = modo === 'stock' ? 'stock restante' : 'stock anterior';
+    const origen = extra && extra.origenEdicion === 'tabla' ? 'Tabla' : (extra && extra.origenEdicion === 'transformar' ? 'Transformar' : '');
+    const n = Number(doc.cantidad);
+    const variacion = Number.isFinite(n) ? (n > 0 ? '+' : '') + n : doc.cantidad;
+    const base = 'Editó ' + que + ' · ' + (doc.nombre || 'Producto') + ' · ' + (doc.tipoProducto || '') + ' · ' + variacion;
+    return origen ? base + ' · ' + origen : base;
+}
+
 function resumenMovimiento(doc) {
     const nombre = doc.nombre || 'Producto';
     const tipo = doc.tipoProducto || '';
@@ -40,8 +58,9 @@ function resumenMovimiento(doc) {
     return nota ? base + ' · ' + nota : base;
 }
 
-async function auditarMovimiento(req, doc) {
-    const accion = ACCION_INVENTARIO[doc && doc.clase];
+async function auditarMovimiento(req, doc, extra) {
+    const edicion = modoEdicionStock(doc, extra);
+    const accion = edicion ? 'INVENTARIO_EDICION_STOCK' : ACCION_INVENTARIO[doc && doc.clase];
     if (!accion || !doc) return;
     try {
         const admin = req.admin || {};
@@ -52,7 +71,9 @@ async function auditarMovimiento(req, doc) {
             cantidad: doc.cantidad,
             rubro: doc.rubro || '',
             fecha: doc.fecha,
-            motivo: doc.motivo || ''
+            motivo: doc.motivo || '',
+            modoEdicion: edicion || undefined,
+            origenEdicion: extra && extra.origenEdicion || undefined
         };
         await AuditoriaAcciones.create({
             accion,
@@ -63,7 +84,7 @@ async function auditarMovimiento(req, doc) {
             motivo: doc.motivo || null,
             ip: req.ip || null,
             datosDespues: dato,
-            metadata: { ...dato, resumen: resumenMovimiento(doc) }
+            metadata: { ...dato, resumen: edicion ? resumenEdicionStock(doc, extra, edicion) : resumenMovimiento(doc) }
         });
     } catch (error) {
         logger.warn('No se registró auditoría de inventario', { error: error.message });
@@ -206,7 +227,7 @@ router.get('/inventario/movimientos', adminAuth, checkPermission('ver-inventario
 router.post('/inventario/movimientos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const doc = await inventario.crearMovimiento(req.body || {}, req.admin && req.admin.id);
-        await auditarMovimiento(req, doc);
+        await auditarMovimiento(req, doc, req.body || {});
         res.status(201).json({ success: true, movimiento: doc });
     } catch (error) {
         errorHttp(error, res);

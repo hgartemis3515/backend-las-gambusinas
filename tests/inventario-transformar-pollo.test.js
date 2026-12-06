@@ -163,13 +163,15 @@ test.each([['pechugas', 'pechuga'], ['piernas', 'pierna']])('cada plato de %s re
     const { app, recargar } = escenario(base);
     const platos = app.aderezosDeCorte(corte);
     expect(platos.length).toBeGreaterThan(0);
-    for (const ad of platos) expect(await app.cuadroHijo(padre, ad.id, 'crudo', input(1))).toBe(true);
+    for (const ad of platos) {
+        const cantidad = ad.id === 'sandwich' ? 4 : 1;
+        expect(await app.cuadroHijo(padre, ad.id, 'crudo', input(cantidad))).toBe(true);
+    }
     recargar();
-    const consumo = platos.reduce((suma, ad) => suma + (ad.id === 'sandwich' ? 1 / 4 : 1), 0);
-    expect(app.stockCuadro(padre, 'crudo')).toBe(10 - consumo);
+    expect(app.stockCuadro(padre, 'crudo')).toBe(10 - platos.length);
     platos.forEach((ad) => {
         const tipo = app.filaReal(ad.id).soloCocido ? 'cocido' : 'crudo';
-        expect(app.stockCuadro(ad.id, tipo)).toBe(1);
+        expect(app.stockCuadro(ad.id, tipo)).toBe(ad.id === 'sandwich' ? 4 : 1);
     });
 });
 
@@ -178,15 +180,15 @@ test('el transformado de Pecho incluye el sandwich aunque el pase haya quedado s
         ['pechuga-pollo', 22, 'Ingreso inicial'],
         ['pechuga-pollo', -20, 'Pasa a Filete de pollo'],
         ['filete', 20, 'Sale de Pecho de Pollo'],
-        ['sandwiches', 2, 'Sale de Pecho de Pollo', 'cocido']
+        ['sandwiches', 4, 'Sale de Pecho de Pollo', 'cocido']
     ]);
     const pecho = app.filaReal('pechuga');
     expect(app.valorTipo(pecho, 'ingreso', 'crudo')).toBe(22);
-    expect(app.valorTipo(pecho, 'transformacion', 'crudo')).toBe(20.5);
-    expect(app.stockCuadro('pechuga', 'crudo')).toBe(1.5);
+    expect(app.valorTipo(pecho, 'transformacion', 'crudo')).toBe(21);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(1);
     const salida = app.resumenSalidaProducto('pechuga');
-    expect(salida.total).toBe(20.5);
-    expect(salida.grupos.map((g) => [g.destino, g.total])).toEqual(expect.arrayContaining([['Sandwich', 0.5]]));
+    expect(salida.total).toBe(21);
+    expect(salida.grupos.map((g) => [g.destino, g.total])).toEqual(expect.arrayContaining([['Sandwich', 1]]));
 });
 
 test('un pase de filete ya anotado en el pecho no se vuelve a sumar', () => {
@@ -225,15 +227,18 @@ test('transformar Pecho de Pollo en Sandwich alimenta la única caja de cocido',
     const { app, recargar, nuevos } = escenario([['pechuga-pollo', 10], ['sandwiches', 2, 'Sale de Pecho de Pollo']]);
     const clave = 'hijo|pechuga|sandwich';
     expect(app.formulaTransformar(clave)).toMatchObject({ stock: 0, transformado: 2 });
-    expect(await app.formulaTransformar(clave).fijar(1)).toBe(true);
+    expect(await app.formulaTransformar(clave).fijar(1)).toBe(false);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(10);
+    expect(await app.formulaTransformar(clave).fijar(4)).toBe(true);
     expect(nuevos()).toEqual(expect.arrayContaining([
-        expect.objectContaining({ rubro: 'sandwiches', tipoProducto: 'cocido', cantidad: 1 })
+        expect.objectContaining({ rubro: 'sandwiches', tipoProducto: 'cocido', cantidad: 4 }),
+        expect.objectContaining({ rubro: 'pechuga-pollo', tipoProducto: 'crudo', cantidad: -1 })
     ]));
     recargar();
-    expect(app.formulaTransformar(clave)).toMatchObject({ stock: 0, transformado: 3 });
+    expect(app.formulaTransformar(clave)).toMatchObject({ stock: 0, transformado: 6 });
     expect(app.stockCuadro('sandwich', 'crudo')).toBe(0);
-    expect(app.stockCuadro('sandwich', 'cocido')).toBe(3);
-    expect(app.stockCuadro('pechuga', 'crudo')).toBe(9.25);
+    expect(app.stockCuadro('sandwich', 'cocido')).toBe(6);
+    expect(app.stockCuadro('pechuga', 'crudo')).toBe(9);
 });
 
 test('bajar el cuadro devuelve la pieza a su origen', async () => {
