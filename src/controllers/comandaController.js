@@ -128,6 +128,20 @@ const asegurarPermisoCocina = async (req, permiso) => {
     }
 };
 
+/** Comandas.html: el rol vigente en BD, no el JWT viejo. Admin siempre puede. */
+async function puedeEliminarComandaDashboard(req) {
+    const decoded = decodeJwtDashboard(req);
+    if (!decoded) return false;
+    if (decoded.rol === 'admin') return true;
+    try {
+        const rolesRepository = require('../repository/roles.repository');
+        const mozo = decoded.id ? await rolesRepository.obtenerMozoConRol(decoded.id) : null;
+        if (mozo?.rol === 'admin') return true;
+        if (mozo) return (mozo.permisosEfectivos || []).includes('eliminar-comandas-cocina');
+    } catch (e) { /* respaldo al token */ }
+    return (decoded.permisos || []).includes('eliminar-comandas-cocina');
+}
+
 function decodeJwtDashboard(req) {
     if (req.admin) return req.admin;
     try {
@@ -1256,6 +1270,12 @@ router.put('/comanda/:id/eliminar', async (req, res) => {
             .lean();
         if (!snapshotAntes) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
+        }
+
+        const sourceEliminar = String(req.body?.sourceApp || req.headers['x-source-app'] || '').toLowerCase();
+        if ((sourceEliminar === 'dashboard' || req.body?.forzarAdmin === true)
+            && !(await puedeEliminarComandaDashboard(req))) {
+            return res.status(403).json({ message: 'No tiene permiso para eliminar la comanda.' });
         }
 
         if (!usuarioId && snapshotAntes.mozos) {

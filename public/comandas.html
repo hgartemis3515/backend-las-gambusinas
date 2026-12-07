@@ -733,7 +733,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <button @click.stop="openGrupoModal(row)" class="cmd-accion bg-[#2563eb]" title="Ver grupo">👁</button>
 <button @click.stop="openEditGrupoModal(row)" class="cmd-accion bg-[#d97706]" title="Editar grupo">✏️</button>
 <button @click.stop="imprimirComanda(row.comandas?.[0] || row.comanda, row)" class="cmd-accion bg-[#0f766e]" title="Imprimir grupo de comandas">🖨️</button>
-<button @click.stop="confirmarEliminarGrupo(row)" class="cmd-accion bg-[#dc2626]" title="Eliminar grupo">🗑️</button>
+<button x-show="puedeEliminarComandaDashboard()" @click.stop="confirmarEliminarGrupo(row)" class="cmd-accion bg-[#dc2626]" title="Eliminar grupo">🗑️</button>
 </div>
 </template>
 <template x-if="row.tipo === 'individual'">
@@ -741,7 +741,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <button @click.stop="openDetailModal(row.comanda)" class="cmd-accion bg-[#2563eb]" title="Ver comanda">👁</button>
 <button @click.stop="openEditModal(row.comanda)" class="cmd-accion bg-[#d97706]" title="Editar comanda">✏️</button>
 <button @click.stop="imprimirComanda(row.comanda, row)" class="cmd-accion bg-[#0f766e]" title="Imprimir comanda">🖨️</button>
-<button x-show="!row.comanda?.eliminada" @click.stop="confirmarEliminarComanda(row.comanda)" class="cmd-accion bg-[#dc2626]" title="Eliminar comanda">🗑️</button>
+<button x-show="!row.comanda?.eliminada && puedeEliminarComandaDashboard()" @click.stop="confirmarEliminarComanda(row.comanda)" class="cmd-accion bg-[#dc2626]" title="Eliminar comanda">🗑️</button>
 </div>
 </template>
  </td>
@@ -2446,7 +2446,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 
  <!-- FOOTER -->
  <div class="bg-[#12121a] p-4 rounded-b-2xl flex justify-between items-center border-t border-[rgba(212,175,55,0.1)]">
- <button @click="confirmarEliminarGrupo(selectedGrupo)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
+ <button x-show="puedeEliminarComandaDashboard()" @click="confirmarEliminarGrupo(selectedGrupo)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
  🗑️ Eliminar Grupo
  </button>
  <div class="flex gap-2">
@@ -2983,7 +2983,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 
  <!-- FOOTER -->
  <div class="bg-[#12121a] p-4 rounded-b-2xl flex justify-between items-center border-t border-[rgba(212,175,55,0.1)]">
- <button @click="confirmarEliminarComanda(editComanda)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
+ <button x-show="puedeEliminarComandaDashboard()" @click="confirmarEliminarComanda(editComanda)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
  🗑️ Eliminar Comanda
  </button>
  <div class="flex gap-2">
@@ -3612,7 +3612,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 
  <!-- FOOTER -->
  <div class="bg-[#12121a] p-4 rounded-b-2xl flex justify-between items-center border-t border-[rgba(212,175,55,0.1)]">
- <button @click="confirmarEliminarGrupo(editGrupo)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
+ <button x-show="puedeEliminarComandaDashboard()" @click="confirmarEliminarGrupo(editGrupo)" class="px-4 py-2 border border-st-pagado/40 text-st-pagado rounded-lg text-sm font-medium hover:bg-st-pagado/10 transition">
  🗑️ Eliminar Grupo
  </button>
  <div class="flex gap-2">
@@ -3912,6 +3912,7 @@ function comandasApp() {
    cliente: { nombre: 'María García', dni: '12345678' }
  },
  userRole: null,
+ permisosVivos: null,
  puedeAplicarDescuento: false,
  guardandoGrupo: false,
  aplicandoDescuentoGrupo: false,
@@ -4020,9 +4021,13 @@ _orbReserva: null,
 tienePermisoComanda(permiso) {
   const payload = this.getJwtPayload();
   if (!payload) return false;
-  if (payload.rol === 'admin') return true;
-  const permisos = payload.permisos || [];
-  return permisos.includes(permiso);
+  if (payload.rol === 'admin' || this.userRole === 'admin') return true;
+  const lista = Array.isArray(this.permisosVivos) ? this.permisosVivos : (payload.permisos || []);
+  return lista.includes(permiso);
+},
+
+puedeEliminarComandaDashboard() {
+  return this.tienePermisoComanda('eliminar-comandas-cocina');
 },
 
 getJwtPayload() {
@@ -4423,6 +4428,13 @@ formatearNombreMesa(mesa, mesaObj = null) {
 
  // Obtener rol del usuario del token JWT
  this.userRole = this.parseJwtRol(token);
+ try {
+  const me = await apiGet('/admin/auth/me');
+  const permisos = me?.usuario?.rol?.permisos;
+  if (Array.isArray(permisos)) this.permisosVivos = permisos;
+  const rolVivo = me?.usuario?.rol?.nombre;
+  if (rolVivo) this.userRole = rolVivo;
+ } catch (e) { /* el JWT sigue como respaldo */ }
  this.puedeAplicarDescuento = this.tienePermisoComanda('aplicar-descuentos')
   || ['admin', 'supervisor'].includes(this.userRole);
  console.log('👤 Rol usuario:', this.userRole, '| Puede aplicar descuento:', this.puedeAplicarDescuento);
@@ -9074,6 +9086,10 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
  },
 
  confirmarEliminarGrupo(grupo) {
+ if (!this.puedeEliminarComandaDashboard()) {
+  this.showToast('No tiene permiso para eliminar la comanda', 'error');
+  return;
+ }
  this.grupoEliminar = grupo;
  this.motivoEliminacionGrupo = '';
  this.modal = 'confirmarEliminarGrupo';
@@ -9507,6 +9523,10 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
  },
 
  confirmarEliminarComanda(c) {
+ if (!this.puedeEliminarComandaDashboard()) {
+  this.showToast('No tiene permiso para eliminar la comanda', 'error');
+  return;
+ }
  this.comandaEliminar = c;
  this.motivoEliminacion = '';
  this.modal = 'confirmarEliminar';
