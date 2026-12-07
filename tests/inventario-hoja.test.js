@@ -2057,3 +2057,70 @@ test('un perfil guarda en el servidor el orden Personalizado y los productos ocu
     expect(app.filasOcultasTabla.filete).toBe(1);
     expect(app.filaTablaVisible(app.filaReal('filete'))).toBe(false);
 });
+
+describe('descarga manual de tira de panceta', () => {
+    function appTira() {
+        const app = crearApp();
+        app.paso = jest.fn(async () => {});
+        app.cargarKardex = jest.fn(async () => {});
+        return app;
+    }
+
+    test('elige cruda o cocida y resta solo ese tipo', async () => {
+        const app = appTira();
+        const fila = app.filaReal('tira_panceta');
+        app.abrirVentaManual(fila);
+        expect(app.ventaManualTipoTira).toBe('');
+        app.ventaManualCantidad = 4;
+        await app.confirmarVentaManual();
+        expect(app.paso).not.toHaveBeenCalled();
+        expect(app.toastMessage).toBe('Elige si la tira de panceta es cruda o cocida.');
+        expect(app.repartirVentaManual('tira-panceta', fila, 4)).toEqual([]);
+
+        app.ventaManualTipoTira = 'crudo';
+        expect(app.repartirVentaManual('tira-panceta', fila, 4)).toEqual([
+            { rubro: 'tira-panceta', tipo: 'crudo', cantidad: 4, nombre: 'Tira de panceta' }
+        ]);
+        await app.confirmarVentaManual();
+        expect(app.paso).toHaveBeenCalledWith('tira-panceta', 'crudo', 4, 'Venta manual · cruda', 'egreso', 'Tira de panceta', null, expect.any(String));
+
+        app.paso.mockClear();
+        app.abrirVentaManual(fila);
+        app.ventaManualTipoTira = 'cocido';
+        app.ventaManualCantidad = 2;
+        expect(app.repartirVentaManual('tira-panceta', fila, 2)[0].tipo).toBe('cocido');
+        await app.confirmarVentaManual();
+        expect(app.paso).toHaveBeenCalledWith('tira-panceta', 'cocido', 2, 'Venta manual · cocida', 'egreso', 'Tira de panceta', null, expect.any(String));
+        expect(app.toastMessage).toBe('Se restaron 2 de Tira de panceta cocida.');
+    });
+});
+
+describe('saldo real desde el cuadro de Transformar', () => {
+    test('guarda el crudo y el cocido del cuadro elegido', async () => {
+        const app = crearApp();
+        app.paso = jest.fn(async () => {});
+        app.cargarKardex = jest.fn(async () => {});
+        app.fechaCierreVista = () => '2026-11-11T23:59:00-05:00';
+        app.abrirSaldoRealCuadro(app.filaReal('tira_panceta'));
+        expect(app.saldoRealCuadro.nombre).toBe('Tira de panceta');
+        expect(app.saldoRealCuadro.lineas.map((l) => l.tipo)).toEqual(['crudo', 'cocido']);
+        app.saldoRealCuadro.lineas[0].valor = '6';
+        app.saldoRealCuadro.lineas[1].valor = '2';
+        app.saldoRealCuadro.nota = 'Cierre cocina';
+        await app.guardarSaldoRealCuadro();
+        expect(app.paso).toHaveBeenNthCalledWith(1, 'tira-panceta', 'crudo', 6, 'Saldo real crudo · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
+        expect(app.paso).toHaveBeenNthCalledWith(2, 'tira-panceta', 'cocido', 2, 'Saldo real cocido · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
+        expect(app.saldoRealCuadro).toBeNull();
+    });
+
+    test('un cuadro de un solo tipo no guarda el campo vacío', async () => {
+        const app = crearApp();
+        app.paso = jest.fn(async () => {});
+        app.cargarKardex = jest.fn(async () => {});
+        app.abrirSaldoRealCuadro(app.filaReal('pechuga'));
+        expect(app.saldoRealCuadro.lineas.map((l) => l.tipo)).toEqual(['crudo']);
+        await app.guardarSaldoRealCuadro();
+        expect(app.paso).not.toHaveBeenCalled();
+        expect(app.saldoRealCuadro).toBeNull();
+    });
+});

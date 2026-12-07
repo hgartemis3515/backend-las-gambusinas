@@ -1163,7 +1163,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     .btn-acceso-stock:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     .btn-acceso-stock:disabled { opacity: 0.4; cursor: default; }
     .btn-kardex-transformar { color: #fbbf24; }
-    .btn-acceso-stock.btn-dm-cuadro { width: auto; min-width: 1.55rem; padding: 0 0.3rem; font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: 0.03em; }
+    .btn-acceso-stock.btn-dm-cuadro,
+    .btn-acceso-stock.btn-sr-cuadro { width: auto; min-width: 1.55rem; padding: 0 0.3rem; font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: 0.03em; }
+    .btn-acceso-stock.btn-sr-cuadro {
+      background: #2dd4bf !important;
+      color: #042f2e !important;
+      -webkit-text-fill-color: #042f2e !important;
+      border-color: #0f766e !important;
+    }
+    .btn-acceso-stock.btn-sr-cuadro:hover { background: #5eead4 !important; color: #042f2e !important; }
     .btn-ir-inventario { color: #4ade80; border-color: #22c55e; }
     .btn-ir-transformar { color: #7dd3fc; border-color: #38bdf8; }
     .btn-ir-platos { color: #d4af37; border-color: #d4af37; }
@@ -1506,6 +1514,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       .saldo-anterior-alarma { animation: none; background-color: #dc2626; color: #fff; }
     }
     .caja-stock-mas { color: #34d399; }
+    .caja-stock-sa { flex-wrap: wrap; font-size: 12px; line-height: 1.25; text-align: center; }
     .resumen-salida-transformar {
       display: flex;
       align-items: center;
@@ -2472,6 +2481,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     @click.stop="irAFilaProducto(productoCuadro, familiaCuadro)" :aria-label="'Ir a Inventario Tabla: ' + nombreFila(productoCuadro || familiaCuadro)" title="Ir a Inventario Tabla">
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icono-acceso-abajo"/></svg>
   </button>
+  <button type="button" class="btn-acceso-stock btn-sr-cuadro" :disabled="!filaReal(productoCuadro) && !filaReal(familiaCuadro)"
+    @click.stop="abrirSaldoRealCuadro(filaReal(productoCuadro) || filaReal(familiaCuadro))" :aria-label="'Saldo real de ' + nombreFila(productoCuadro || familiaCuadro)" title="Saldo real. Mañana abre con este número.">SR</button>
 </template>
 <template x-ref="contenidoSalidaTransformar">
   <span><strong class="font-mono" x-text="salida ? cantidadSalidaTransformar(salida.total) : ''"></strong> <span x-text="salida?.nombre"></span> · <span x-text="salida ? (salida.total < 0 ? 'Se devolvió ' : 'Se transformó ') + formatNum(Math.abs(salida.total)) : ''"></span></span>
@@ -3787,11 +3798,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <button type="button" class="origen-revertir" data-testid="revertir-pollo-fresco" :disabled="!puedeRevertirPolloFresco()" :title="puedeRevertirPolloFresco() ? 'Devuelve los pollos frescos y quita el pecho y la pierna de esa transformación' : (frescosHoy() > 0 ? 'El pecho o la pierna ya se usaron' : 'No hay una transformación de pollo fresco para revertir')" @click="revertirTransformacionPolloFresco()">Revertir transformación</button>
                       <p class="origen-revertir-aviso" x-show="frescosHoy() > 0 && !puedeRevertirPolloFresco()" x-cloak>El pecho o la pierna ya se usaron. No se puede revertir.</p>
                     </div>
-                    <div class="origen-transformar-rendimiento space-y-1.5">
-                      <div class="text-sky-200">1 → <strong x-text="config.factorPechugasPorFresco"></strong> pecho</div>
+                    <div class="origen-transformar-rendimiento space-y-1.5" aria-live="polite">
+                      <p class="text-[10px] text-[#a0a0b8] leading-tight">El stock equivale a</p>
+                      <div class="flex items-center justify-between text-sky-200">
+                        <span>Pecho</span>
+                        <span class="font-mono font-bold text-white" x-text="formatNum(equivalentePolloFresco('pecho'))"></span>
+                      </div>
                       <div class="flex items-center justify-between text-emerald-200">
-                        <span>1 → <strong x-text="config.factorPiernasPorFresco"></strong> pierna</span>
-                        <span class="font-mono font-bold text-white" x-text="formatNum(piernasObtenidas())"></span>
+                        <span>Pierna</span>
+                        <span class="font-mono font-bold text-white" x-text="formatNum(equivalentePolloFresco('pierna'))"></span>
                       </div>
                     </div>
                   </div>
@@ -3831,7 +3846,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             </div>
                           </div>
                         </div>
-                        <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pechuga', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
+                        <div class="detalle-cuadro-transformar caja-stock-mas caja-stock-sa" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pechuga', 'crudo') } }">
+                          <span x-text="textoSaIngreso('pechuga', 'crudo')" title="SA es el stock actual. El otro número es lo que entró por transformación o por ingreso."></span>
+                          <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro" x-cloak
+                            :aria-label="'Ver ingresos de ' + (ingresoCuadro?.row.nombre || 'Pecho de pollo')" title="Ver ingresos directos y transformaciones"
+                            @click.stop="abrirOrigenIngreso(ingresoCuadro.row, ingresoCuadro.tipo)">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
+                          </button>
+                        </div>
                         <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pechuga') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                       </div>
                     </div>
@@ -4077,7 +4099,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             </div>
                           </div>
                         </div>
-                        <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pierna', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
+                        <div class="detalle-cuadro-transformar caja-stock-mas caja-stock-sa" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pierna', 'crudo') } }">
+                          <span x-text="textoSaIngreso('pierna', 'crudo')" title="SA es el stock actual. El otro número es lo que entró por transformación o por ingreso."></span>
+                          <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro" x-cloak
+                            :aria-label="'Ver ingresos de ' + (ingresoCuadro?.row.nombre || 'Pierna de pollo')" title="Ver ingresos directos y transformaciones"
+                            @click.stop="abrirOrigenIngreso(ingresoCuadro.row, ingresoCuadro.tipo)">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
+                          </button>
+                        </div>
                         <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pierna') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                       </div>
                     </div>
@@ -4419,11 +4448,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                           <input type="number" min="0" step="any" :aria-label="'Unidades de ' + mapa.origen.nombre + ' pasadas a cortes'" :class="mapa.id === 'pato-fresco' ? '' : 'paso-num text-center num-mono text-white bg-[#14141f] border border-[#26263a] rounded'" :value="origenMapa(mapa.id)" :style="'--digitos:' + digitosDe(origenMapa(mapa.id))" @input="ajustarCajaDigitos($el)" @change="fijarOrigenMapa(mapa, $event.target.value)">
                         </div>
                       </div>
-                      <div class="origen-transformar-rendimiento space-y-1.5">
+                      <div class="origen-transformar-rendimiento space-y-1.5" aria-live="polite">
+                        <p class="text-[10px] text-[#a0a0b8] leading-tight" x-show="mapa.id === 'pato-fresco'" x-cloak>El stock equivale a</p>
                         <template x-for="(rama, ri) in ramasDeMapa(mapa)" :key="mapa.id + '-eq-' + rama.key">
                           <div class="flex items-center justify-between" x-show="rama.tipo === 'corte'" :style="'color:' + rama.color">
-                            <span x-text="'1 → ' + (rama.corte ? rama.corte.factor : 0)"></span>
-                            <span class="font-mono font-bold text-white" x-text="rama.corte ? obtenidasCorte(mapa, rama.corte) : 0"></span>
+                            <span x-text="mapa.id === 'pato-fresco' ? (String(rama.nombre).toLowerCase().indexOf('pierna') >= 0 ? 'Pierna' : 'Pecho') : ('1 → ' + (rama.corte ? rama.corte.factor : 0))"></span>
+                            <span class="font-mono font-bold text-white" x-text="mapa.id === 'pato-fresco' ? formatNum(equivalenteDeStock(stockCuadro(idDeClave(mapa.origen.clave), 'crudo'), rama.corte ? rama.corte.factor : 0)) : (rama.corte ? obtenidasCorte(mapa, rama.corte) : 0)"></span>
                           </div>
                         </template>
                       </div>
@@ -10182,12 +10212,39 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <div>
             <div class="flex items-center gap-2">
               <h3 class="text-lg font-semibold text-[#ff0000]">Descarga manual</h3>
-              <span class="px-2 py-0.5 rounded bg-[#0a0a0f] border border-[#26263a] text-xs font-mono text-[#d4af37]" x-text="'Queda: ' + formatNum(saldoRealColumna(ventaManualFila)) + ' ' + (ventaManualFila.unidad || 'unid')"></span>
+              <span class="px-2 py-0.5 rounded bg-[#0a0a0f] border border-[#26263a] text-xs font-mono text-[#d4af37]" x-show="!esFilaTiraPanceta(ventaManualFila)" x-text="'Queda: ' + formatNum(saldoRealColumna(ventaManualFila)) + ' ' + (ventaManualFila.unidad || 'unid')"></span>
+              <span class="px-2 py-0.5 rounded bg-[#0a0a0f] border border-[#26263a] text-xs font-mono text-[#d4af37]" x-show="esFilaTiraPanceta(ventaManualFila)" x-cloak x-text="'Cruda ' + formatNum(stockCuadro('tira_panceta', 'crudo')) + ' · Cocida ' + formatNum(stockCuadro('tira_panceta', 'cocido'))"></span>
             </div>
             <p class="text-sm font-bold text-white mt-1" x-text="ventaManualSector ? ventaManualFila.nombre + ' · ' + ventaManualSector.nombre : ventaManualFila.nombre"></p>
             <p class="text-xs text-[#a0a0b8] mt-0.5">Resta de este producto o de un plato vinculado. No es una comanda.</p>
           </div>
           <button type="button" class="text-[#a0a0b8] hover:text-white text-xl leading-none px-1 cursor-pointer" @click="ventaManualAbierta = false" aria-label="Cerrar">×</button>
+        </div>
+
+        <div x-show="esFilaTiraPanceta(ventaManualFila)" class="grid grid-cols-2 gap-2.5" data-testid="venta-manual-tira-tipo">
+          <button
+            type="button"
+            data-testid="btn-venta-manual-tira-cruda"
+            @click="ventaManualTipoTira = 'crudo'"
+            :aria-pressed="ventaManualTipoTira === 'crudo'"
+            class="text-left rounded-xl border-2 p-2.5 cursor-pointer transition"
+            :class="ventaManualTipoTira === 'crudo' ? 'border-emerald-400 bg-emerald-500/15' : 'border-[#26263a] bg-[#14141f] hover:border-emerald-500/50'"
+          >
+            <span class="block text-xs font-extrabold uppercase text-emerald-300">Cruda</span>
+            <span class="block mt-1 text-[11px] font-mono text-white" x-text="formatNum(stockCuadro('tira_panceta', 'crudo')) + ' tiras'"></span>
+          </button>
+          <button
+            type="button"
+            data-testid="btn-venta-manual-tira-cocida"
+            @click="ventaManualTipoTira = 'cocido'"
+            :aria-pressed="ventaManualTipoTira === 'cocido'"
+            class="text-left rounded-xl border-2 p-2.5 cursor-pointer transition"
+            :class="ventaManualTipoTira === 'cocido' ? 'border-amber-400 bg-amber-500/15' : 'border-[#26263a] bg-[#14141f] hover:border-amber-500/50'"
+          >
+            <span class="block text-xs font-extrabold uppercase text-amber-200">Cocida</span>
+            <span class="block mt-1 text-[11px] font-mono text-white" x-text="formatNum(stockCuadro('tira_panceta', 'cocido')) + ' tiras'"></span>
+          </button>
+          <p class="col-span-2 text-[11px] text-[#a0a0b8]" x-text="ventaManualTipoTira === 'crudo' ? 'Seleccionado: restará tiras crudas.' : (ventaManualTipoTira === 'cocido' ? 'Seleccionado: restará tiras cocidas.' : 'Elige Cruda o Cocida antes de restar.')"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="Cómo restar">
@@ -10259,7 +10316,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </div>
 
         <div x-show="ventaManualModo === 'unidad'" class="space-y-2">
-          <p class="text-[11px] text-[#a0a0b8]" x-text="esFilaOctavo(ventaManualFila) ? 'Resta octavos del corte elegido (Pierna o Pecho). No es una comanda.' : 'Resta en orden: cocido, crudo y al final la pieza de reserva.'"></p>
+          <p class="text-[11px] text-[#a0a0b8]" x-text="esFilaTiraPanceta(ventaManualFila) ? 'Resta solo el tipo elegido. Una cruda no baja la cocida, ni al revés.' : (esFilaOctavo(ventaManualFila) ? 'Resta octavos del corte elegido (Pierna o Pecho). No es una comanda.' : 'Resta en orden: cocido, crudo y al final la pieza de reserva.')"></p>
           <div class="inline-flex items-center gap-2">
             
             <input type="number" min="1" step="1" x-model.number="ventaManualCantidad" aria-label="Unidades a restar" class="w-24 text-center num-mono text-white bg-[#0a0a0f] border border-[#ff0000] rounded-lg px-2 py-2">
@@ -10304,7 +10361,40 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </label>
         <div class="flex items-center justify-end gap-2">
           <button type="button" class="px-4 py-2 rounded-lg bg-[#1c1c2b] text-white text-sm font-semibold cursor-pointer" @click="ventaManualAbierta = false">Cancelar</button>
-          <button type="button" data-testid="btn-confirmar-venta-manual" class="px-4 py-2 rounded-lg bg-[#ff0000] text-white text-sm font-extrabold cursor-pointer disabled:opacity-50" :disabled="ventaManualGuardando || (ventaManualModo === 'plato' && !platoVentaManualElegido()) || (ventaManualPideCorte() && !ventaManualCorte)" @click="confirmarVentaManual()">Restar</button>
+          <button type="button" data-testid="btn-confirmar-venta-manual" class="px-4 py-2 rounded-lg bg-[#ff0000] text-white text-sm font-extrabold cursor-pointer disabled:opacity-50" :disabled="ventaManualGuardando || (ventaManualModo === 'plato' && !platoVentaManualElegido()) || (ventaManualPideCorte() && !ventaManualCorte) || (esFilaTiraPanceta(ventaManualFila) && ventaManualTipoTira !== 'crudo' && ventaManualTipoTira !== 'cocido')" @click="confirmarVentaManual()">Restar</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="saldoRealCuadro">
+    <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4" @click.self="saldoRealCuadro = null" @keydown.escape.window="saldoRealCuadro = null" role="dialog" aria-modal="true" aria-label="Saldo real" data-testid="modal-saldo-real-cuadro">
+      <div class="w-full max-w-md bg-[#14141f] border-2 border-teal-400 p-5 rounded-xl space-y-4 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)]">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-semibold text-teal-300">Saldo real</h3>
+            <p class="text-sm font-bold text-white mt-1" x-text="saldoRealCuadro.nombre"></p>
+            <p class="text-xs text-[#a0a0b8] mt-0.5">Este número es el cierre de hoy. Mañana abre como saldo anterior.</p>
+          </div>
+          <button type="button" class="text-[#a0a0b8] hover:text-white text-xl leading-none px-1 cursor-pointer" @click="saldoRealCuadro = null" aria-label="Cerrar">×</button>
+        </div>
+        <div class="space-y-3">
+          <template x-for="linea in saldoRealCuadro.lineas" :key="saldoRealCuadro.id + '-' + linea.tipo">
+            <label class="block">
+              <span class="flex items-center justify-between gap-2 text-xs font-bold">
+                <span :class="linea.tipo === 'cocido' ? 'text-amber-200' : 'text-emerald-300'" x-text="linea.etiqueta"></span>
+                <span class="font-mono font-normal text-[#a0a0b8]" x-text="'Queda ahora ' + formatNum(linea.stock)"></span>
+              </span>
+              <input type="number" min="0" step="any" x-model="linea.valor" :aria-label="'Saldo real ' + linea.etiqueta + ' de ' + saldoRealCuadro.nombre" class="mt-1 w-full text-center num-mono text-white bg-[#0a0a0f] border border-teal-500/60 rounded-lg px-3 py-2">
+            </label>
+          </template>
+        </div>
+        <label class="block text-xs text-[#a0a0b8]">Nota <span class="text-[#5a5a7a]">(opcional)</span>
+          <textarea x-model="saldoRealCuadro.nota" maxlength="120" rows="2" placeholder="Si quieres, anota por qué" aria-label="Nota del saldo real" class="mt-1.5 w-full rounded-lg border border-teal-500/40 bg-[#0a0a0f] px-3 py-2 text-sm text-white focus:outline-none"></textarea>
+        </label>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" class="px-4 py-2 rounded-lg bg-[#1c1c2b] text-white text-sm font-semibold cursor-pointer" @click="saldoRealCuadro = null">Cancelar</button>
+          <button type="button" data-testid="btn-guardar-saldo-real-cuadro" class="px-4 py-2 rounded-lg bg-teal-400 text-[#042f2e] text-sm font-extrabold cursor-pointer disabled:opacity-50" :disabled="saldoRealCuadroGuardando" @click="guardarSaldoRealCuadro()">Guardar</button>
         </div>
       </div>
     </div>
@@ -12415,6 +12505,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         ventaManualPlatoKey: '',
         ventaManualPlatos: 1,
         ventaManualCorte: '',
+        ventaManualTipoTira: '',
+        saldoRealCuadro: null,
+        saldoRealCuadroGuardando: false,
+        saldoRealCuadro: null,
+        saldoRealCuadroGuardando: false,
         descargaSector: { destino: null, motivo: '' },
         sectoresAbierto: false,
         sectoresCargando: false,
@@ -15349,7 +15444,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           } else {
             this.ventaManualCorte = '';
           }
+          this.ventaManualTipoTira = '';
           this.ventaManualAbierta = true;
+        },
+
+        esFilaTiraPanceta(row) {
+          if (!row) return false;
+          return row.id === 'tira_panceta' || this.claveDeFila[row.id] === 'tira-panceta';
         },
 
         esFilaOctavo(row) {
@@ -15562,9 +15663,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.toastMessage = 'Elige si el octavo es de pecho o de pierna.';
             return;
           }
+          const tira = this.esFilaTiraPanceta(row);
+          if (tira && this.ventaManualTipoTira !== 'crudo' && this.ventaManualTipoTira !== 'cocido') {
+            this.toastMessage = 'Elige si la tira de panceta es cruda o cocida.';
+            return;
+          }
           const marca = this.ventaManualPideCorte() ? (' · ' + this.marcaCorte(this.ventaManualCorte)) : '';
+          const marcaTira = tira ? (' · ' + (this.ventaManualTipoTira === 'cocido' ? 'cocida' : 'cruda')) : '';
           const sector = this.ventaManualSector;
-          const motivo = base + marca + (sector ? ' · Sector ' + sector.nombre : '') + (nota ? ' · ' + nota : '');
+          const motivo = base + marca + marcaTira + (sector ? ' · Sector ' + sector.nombre : '') + (nota ? ' · ' + nota : '');
           this.ventaManualGuardando = true;
           const lote = this.loteVentaManual();
           try {
@@ -15573,9 +15680,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               await this.paso(p.rubro, p.tipo, p.cantidad, motivo, 'egreso', p.nombre, null, lote);
             }
             this.ventaManualAbierta = false;
+            const notaTira = tira ? (' ' + (this.ventaManualTipoTira === 'cocido' ? 'cocida' : 'cruda')) : '';
             this.toastMessage = porPlato
-              ? ('Se restaron ' + n + ' × ' + plato.nombre + (marca ? ' (' + this.marcaCorte(this.ventaManualCorte) + ')' : '') + '.')
-              : ('Se restaron ' + n + ' de ' + row.nombre + (marca ? ' (' + this.marcaCorte(this.ventaManualCorte) + ')' : '') + '.');
+              ? ('Se restaron ' + n + ' × ' + plato.nombre + (marca ? ' (' + this.marcaCorte(this.ventaManualCorte) + ')' : '') + notaTira + '.')
+              : ('Se restaron ' + n + ' de ' + row.nombre + notaTira + (marca ? ' (' + this.marcaCorte(this.ventaManualCorte) + ')' : '') + '.');
             await this.cargarKardex();
           } catch (e) {
             this.toastMessage = e.message || 'No se pudo restar';
@@ -19374,6 +19482,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         repartirVentaManual(clave, row, n) {
+          if (this.esFilaTiraPanceta(row)) {
+            const tipo = this.ventaManualTipoTira === 'cocido' ? 'cocido' : (this.ventaManualTipoTira === 'crudo' ? 'crudo' : '');
+            if (!tipo) return [];
+            return [{ rubro: clave, tipo: tipo, cantidad: n, nombre: row.nombre }];
+          }
           const cadena = this.cadenaDeFila(clave, row);
           let falta = n;
           const partes = [];
@@ -23211,6 +23324,25 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return this.frescosHoy() * Number(this.config.factorPechugasPorFresco || 2);
         },
 
+        // Lectura del cuadro. Multiplica el stock que hay ahora por el factor. No descuenta ni transforma.
+        equivalenteDeStock(stock, factor) {
+          return this.redondear3((Number(stock) || 0) * (Number(factor) || 0));
+        },
+
+        equivalentePolloFresco(corte) {
+          const factor = corte === 'pierna'
+            ? (Number(this.config.factorPiernasPorFresco) || 2)
+            : (Number(this.config.factorPechugasPorFresco) || 2);
+          return this.equivalenteDeStock(this.stockCuadro('pollo_fresco', 'crudo'), factor);
+        },
+
+        // Pecho y pierna: SA es el stock del cuadro. El segundo número es lo que entró por transformación o ingreso.
+        textoSaIngreso(id, tipo) {
+          const det = this.ingresoDetalleTransformar(id, tipo || 'crudo');
+          const ingreso = det ? det.total : 0;
+          return 'SA ' + this.formatNum(this.stockCuadro(id, tipo || 'crudo')) + ' + ' + this.formatNum(ingreso) + ' ingreso';
+        },
+
         hasFactorPiernaFilete() {
           const f = Number(this.config.factorFiletesPorPierna);
           return this.config.factorFiletesPorPierna !== '' && !Number.isNaN(f) && f > 0;
@@ -24873,6 +25005,65 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const tipo = this.countForm.tipo || 'crudo';
           const c = this.conteoTipo(row, tipo);
           this.countForm.valor = c !== null ? c : this.calcSaldoTipo(row, tipo);
+        },
+
+        abrirSaldoRealCuadro(row) {
+          const fila = this.filaReal(row && row.id) || (row && row.id ? null : row);
+          if (!fila || !fila.id) return;
+          this.saldoRealCuadroGuardando = false;
+          this.saldoRealCuadro = {
+            id: fila.id,
+            nombre: fila.nombre,
+            nota: '',
+            lineas: this.tiposDe(fila).map((tipo) => {
+              const actual = this.saldoRealTipo(fila, tipo);
+              return {
+                tipo,
+                etiqueta: this.etiquetaTipo(tipo, fila),
+                valor: actual == null ? '' : String(actual),
+                stock: this.stockCuadro(fila.id, tipo)
+              };
+            })
+          };
+        },
+
+        async guardarSaldoRealCuadro() {
+          const form = this.saldoRealCuadro;
+          const fila = form && this.filaReal(form.id);
+          const clave = fila && this.claveDeFila[fila.id];
+          if (!fila || !clave || this.saldoRealCuadroGuardando) return;
+          const cambios = [];
+          for (const linea of form.lineas) {
+            const texto = String(linea.valor == null ? '' : linea.valor).trim().replace(',', '.');
+            if (!texto) continue;
+            const n = Number(texto);
+            if (!Number.isFinite(n) || n < 0) {
+              this.toastMessage = 'Escribe un saldo real de ' + String(linea.etiqueta || '').toLowerCase() + ' mayor o igual a 0.';
+              return;
+            }
+            const actual = this.saldoRealTipo(fila, linea.tipo);
+            const valor = this.redondear3(n);
+            if (actual != null && Math.abs(actual - valor) < 0.0005) continue;
+            cambios.push({ tipo: linea.tipo, valor });
+          }
+          if (!cambios.length) {
+            this.saldoRealCuadro = null;
+            return;
+          }
+          this.saldoRealCuadroGuardando = true;
+          try {
+            const nota = this.limpiarNotaIngreso(form.nota);
+            for (const c of cambios) {
+              await this.paso(clave, c.tipo, c.valor, this.motivoConNota('Saldo real ' + c.tipo, nota), 'inventario', fila.nombre, this.fechaCierreVista());
+            }
+            await this.cargarKardex();
+            this.saldoRealCuadro = null;
+            this.toastMessage = fila.nombre + ': saldo real guardado. El día siguiente abre con ese saldo anterior.';
+          } catch (e) {
+            this.toastMessage = (e && e.message) || 'No se guardó el saldo real';
+          } finally {
+            this.saldoRealCuadroGuardando = false;
+          }
         },
 
         abrirSaldoReal(row, tipo) {
