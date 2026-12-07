@@ -585,8 +585,10 @@ async function loadComponents() {
 }
 
 function urlAppCocinaLocal() {
-  const origin = window.location.origin.replace(/:\d+$/, '');
-  return `${origin}:3001`;
+  // App Cocina en LAN es HTTP (:3001). Si el dashboard está en HTTPS (:3443),
+  // heredar el protocolo produce https://IP:3001 → ERR_SSL_PROTOCOL_ERROR.
+  const host = window.location.hostname || 'localhost';
+  return `http://${host}:3001`;
 }
 
 function notificarTopbarError(titulo, mensaje) {
