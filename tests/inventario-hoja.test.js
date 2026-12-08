@@ -635,7 +635,7 @@ test('la impresión incluye el stock propio y los platos con stock debajo de su 
     const impreso = app.documentoImpresionHoja();
     const detalle = impreso.match(/<tr class="fila[^\"]*">(?:(?!<\/tr>).)*>Pierna de Pollo<(?:(?!<\/tr>).)*<\/tr>(<tr class="detalle-stock">.*?<\/tr>)/)[1];
     expect(detalle).toContain('Pierna de Pollo (propia)');
-    expect(detalle).toMatch(/Pollada<.*?Crudo 7<.*?Cocido 2</);
+    expect(detalle).toMatch(/Pollada<.*?Macerado 7<.*?Cocido 2</);
     expect(detalle).toMatch(/Pollo pachamanca pierna<.*?Macerado 4</i);
     expect(detalle).not.toMatch(/Pierna a la Leña|Cocido 0|Crudo 0/i);
 });
@@ -672,7 +672,7 @@ test('el reporte cuenta el producto final con su tipo y corte, y descarta pases 
     const filas = app.filasReporteIngreso();
     const pierna = filas.find((f) => f.clave === 'pierna-pollo');
     expect(pierna.ingreso).toBe(40);
-    expect(pierna.lineas).toMatchObject([{ nombre: 'Pollada', tipo: 'Crudo', detalle: 'Desde Pierna de Pollo', cantidad: 40 }]);
+    expect(pierna.lineas).toMatchObject([{ nombre: 'Pollada', tipo: 'Macerado', detalle: 'Desde Pierna de Pollo', cantidad: 40 }]);
     const pecho = filas.find((f) => f.clave === 'pechuga-pollo');
     expect(pecho.ingreso).toBe(2);
     expect(pecho.lineas).toMatchObject([{ clave: 'pechuga-pollo', cantidad: 1 }, { clave: 'sandwiches', tipo: 'Cocido', cantidad: 1 }]);
@@ -748,7 +748,7 @@ test('un pase o un ingreso revertido no entra al reporte ni a la lupa', () => {
     const pollada = filas.flatMap((f) => f.lineas).filter((l) => l.clave === 'pollada');
     expect(pollada.reduce((a, l) => a + l.cantidad, 0)).toBe(4);
     expect(pollada).toEqual(expect.arrayContaining([
-        expect.objectContaining({ tipo: 'Crudo', detalle: 'Desde Pierna de Pollo', cantidad: 2 }),
+        expect.objectContaining({ tipo: 'Macerado', detalle: 'Desde Pierna de Pollo', cantidad: 2 }),
         expect.objectContaining({ tipo: 'Cocido', detalle: 'Desde crudo', cantidad: 2 })
     ]));
 
@@ -1105,7 +1105,7 @@ test('el modal de ventas muestra un plato una vez, con de dónde salió', () => 
     app.abrirVentaFila(row);
     expect(app.ventaInfo.lineas).toHaveLength(1);
     expect(app.ventaInfo.lineas[0]).toMatchObject({ nombre: 'Pollada', cantidad: 2, platos: 2 });
-    expect(app.ventaInfo.lineas[0].usos.map((u) => u.cantidad)).toEqual([1, 1]);
+    expect(app.ventaInfo.lineas[0].usos).toEqual([{ uso: 'Macerado — Pollada', cantidad: 2 }]);
     expect(app.ventaInfo.total).toBe(app.ventaColumna(row));
     expect(app.resumenVenta()).toMatchObject({ total: 2, comandas: 1, platos: 1 });
 });
@@ -2108,8 +2108,8 @@ describe('saldo real desde el cuadro de Transformar', () => {
         app.saldoRealCuadro.lineas[1].valor = '2';
         app.saldoRealCuadro.nota = 'Cierre cocina';
         await app.guardarSaldoRealCuadro();
-        expect(app.paso).toHaveBeenNthCalledWith(1, 'tira-panceta', 'crudo', 6, 'Saldo real crudo · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
-        expect(app.paso).toHaveBeenNthCalledWith(2, 'tira-panceta', 'cocido', 2, 'Saldo real cocido · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
+        expect(app.paso).toHaveBeenNthCalledWith(1, 'tira-panceta', 'crudo', 6, 'Saldo real crudo · 0 → 6 · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
+        expect(app.paso).toHaveBeenNthCalledWith(2, 'tira-panceta', 'cocido', 2, 'Saldo real cocido · 0 → 2 · Motivo: Cierre cocina', 'inventario', 'Tira de panceta', '2026-11-11T23:59:00-05:00');
         expect(app.saldoRealCuadro).toBeNull();
     });
 
@@ -2122,5 +2122,23 @@ describe('saldo real desde el cuadro de Transformar', () => {
         await app.guardarSaldoRealCuadro();
         expect(app.paso).not.toHaveBeenCalled();
         expect(app.saldoRealCuadro).toBeNull();
+    });
+
+    test('el cuadro muestra SALDO REAL y el reporte dice el producto, el motivo y de cuánto a cuánto', () => {
+        const app = crearApp();
+        const movs = [
+            mov('tira-panceta', 'inventario', 6, hora('22:00'), 'Saldo real crudo · 0 → 6 · Motivo: Cierre cocina')
+        ];
+        pintar(app, movs);
+        const det = app.ingresoDetalleTransformar('tira_panceta', 'crudo');
+        expect(det.saldoReal).toMatchObject({ valor: 6, nota: 'Cierre cocina', desde: 0, hasta: 6 });
+        expect(det.total).toBe(0);
+        app.reporteDiaVista = app.vistaReporteHoja({}, movs);
+        expect(app.filasReporteSaldoReal()).toEqual([
+            expect.objectContaining({ nombre: 'Tira de panceta', tipo: 'Crudo', desde: 0, hasta: 6, nota: 'Cierre cocina' })
+        ]);
+        expect(app.totalReporteIngreso()).toBe(0);
+        app.abrirMotivoSaldoReal(app.filaReal('tira_panceta'), 'crudo');
+        expect(app.motivoSaldoReal.lineas[0]).toMatchObject({ nota: 'Cierre cocina', texto: '0 → 6' });
     });
 });

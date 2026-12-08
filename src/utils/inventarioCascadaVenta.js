@@ -144,7 +144,7 @@ function cadenaMixPechoLena() {
     ];
 }
 
-/** Platos de Pecho y Pierna: la venta solo baja el cocido del plato, nunca la pieza. Pollada no entra: si no hay cocido, baja su propio crudo. */
+/** Platos de Pecho y Pierna: la venta solo baja el cocido del plato, nunca la pieza. Pollada no entra: la venta solo baja su macerado. */
 const PLATOS_POLLO_SOLO_COCIDO = [
     'pierna-lena', 'pachamanca-pollo',
     'pollo-lena', 'sandwiches', 'pachamanca-pollo-pecho'
@@ -171,7 +171,7 @@ function esPlatoOctavoVenta(rubro) {
 function cadenaDe(rubro, opciones) {
     const op = opciones || {};
     if (esMateria(rubro) || rubro === 'panceta') return [{ rubro: rubro, tipo: 'crudo' }];
-    if (rubro === 'pollada') return [{ rubro: 'pollada', tipo: 'cocido' }, { rubro: 'pollada', tipo: 'crudo' }];
+    if (rubro === 'pollada') return [{ rubro: 'pollada', tipo: 'crudo' }];
     if (esPlatoOctavoVenta(rubro) || platoPolloSoloCocido(rubro) || rubro === 'trozo-panceta' || rubro === 'tira-panceta' || rubro === 'tamal-chancho' || rubro === 'tamal-pollo' || arrozPorcionCocida(rubro)) return [{ rubro: rubro, tipo: 'cocido' }];
     // Con el cuadro de cocido activo, la venta solo baja ese cocido. No toca el crudo ni el producto principal.
     if (op.tieneCocido) return [{ rubro: rubro, tipo: 'cocido' }];
@@ -226,6 +226,7 @@ function repartirVenta(cantidad, cadena, bases) {
 function nombreUso(origen, parte) {
     if (!parte) return 'Crudo';
     if (parte.rubro !== origen) return 'Principal — ' + (NOMBRE_MATERIA[parte.rubro] || parte.rubro);
+    if (parte.rubro === 'pollada' && parte.tipo !== 'cocido') return 'Macerado';
     return parte.tipo === 'cocido' ? 'Cocido' : 'Crudo';
 }
 
@@ -271,7 +272,7 @@ function cadenaDeVenta(venta, opcion) {
     const mixPecho = !soloCocido && rubro === 'pollo-lena' && esMixPechoLena(venta);
     const pachaPollo = !soloCocido && rubro === 'pachamanca-pollo';
     let cadena;
-    if (rubro === 'pollada') cadena = [{ rubro: 'pollada', tipo: 'cocido' }, { rubro: 'pollada', tipo: 'crudo' }];
+    if (rubro === 'pollada') cadena = [{ rubro: 'pollada', tipo: 'crudo' }];
     else if (stockGeneral) cadena = [{ rubro: rubro, tipo: 'crudo' }];
     else if (rubro === 'filete-junior') cadena = [{ rubro: 'filete', tipo: 'crudo' }];
     else if (pancetaCruda) cadena = [{ rubro: rubro, tipo: 'crudo' }];
@@ -279,7 +280,7 @@ function cadenaDeVenta(venta, opcion) {
     else if (mixPecho) cadena = cadenaMixPechoLena();
     else if (pachaPollo) cadena = cadenaPachamancaPollo();
     else cadena = cadenaDe(rubro, op);
-    if (!pancetaCruda && !stockGeneral && rubro !== 'filete-junior' && !soloCocido && !mixPecho && !pachaPollo && cadena[0].tipo !== 'cocido') {
+    if (!pancetaCruda && !stockGeneral && rubro !== 'filete-junior' && rubro !== 'pollada' && !soloCocido && !mixPecho && !pachaPollo && cadena[0].tipo !== 'cocido') {
         cadena = [{ rubro: rubro, tipo: 'cocido' }].concat(cadena);
     }
     return cadena;

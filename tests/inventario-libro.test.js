@@ -282,7 +282,7 @@ test('un producto sin cocido tiene un solo stock aunque lleguen movimientos de c
     expect(fila(libro, 'chicharron-chancho', 'cocido')).toMatchObject({ ingresoBruto: 0, queda: 0 });
 });
 
-test('la venta usa el cocido y lo que falta sale del crudo, sin repetir el plato', () => {
+test('la venta de pollada baja solo el macerado y no parte el plato', () => {
     const op = { pollada: { tieneCocido: true, reservaClave: '' } };
     const movs = [
         mov('pollada', 'ingreso', 1, hora('2026-11-10', '09:00'), 'Ingreso cocido', 'cocido'),
@@ -293,9 +293,9 @@ test('la venta usa el cocido y lo que falta sale del crudo, sin repetir el plato
         detalle: [{ nombre: 'Pollada', cantidad: 2, platos: 2, factor: 1, comanda: 'Comanda 42', comandaId: 'c42' }]
     };
     const libro = dia('2026-11-10', movs, [v], { opciones: op });
-    expect(fila(libro, 'pollada', 'cocido')).toMatchObject({ venta: 1, queda: 0 });
-    expect(fila(libro, 'pollada', 'crudo')).toMatchObject({ venta: 1, queda: 4 });
-    expect(libro.ventas.map((x) => x.detalle.reduce((a, d) => a + d.platos, 0))).toEqual([1, 1]);
+    expect(fila(libro, 'pollada', 'cocido')).toMatchObject({ venta: 0, queda: 1 });
+    expect(fila(libro, 'pollada', 'crudo')).toMatchObject({ venta: 2, queda: 3 });
+    expect(libro.ventas.map((x) => x.detalle.reduce((a, d) => a + d.platos, 0))).toEqual([2]);
 });
 
 test('una venta con dos platos partida en dos no repite el primero', () => {

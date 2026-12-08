@@ -234,14 +234,13 @@ test('la materia no tiene cocido ni reserva', () => {
     expect(validarCocidoConfig('pollada', { tieneCocido: true, reservaClave: 'pollada' }).valido).toBe(false);
 });
 
-test('la pollada gasta su cocido y el faltante solo su crudo, no la pierna', () => {
+test('la pollada gasta solo su macerado, no el cocido ni la pierna', () => {
     const bases = { 'pollada|cocido': 1, 'pollada|crudo': 4, 'pierna-pollo|crudo': 5 };
     expect(repartirVenta(3, cadenaDe('pollada', semillaCocido('pollada')), bases)).toEqual([
-        { rubro: 'pollada', tipo: 'cocido', cantidad: 1 },
-        { rubro: 'pollada', tipo: 'crudo', cantidad: 2 }
+        { rubro: 'pollada', tipo: 'crudo', cantidad: 3 }
     ]);
-    expect(bases['pollada|cocido']).toBe(0);
-    expect(bases['pollada|crudo']).toBe(2);
+    expect(bases['pollada|cocido']).toBe(1);
+    expect(bases['pollada|crudo']).toBe(1);
     expect(bases['pierna-pollo|crudo']).toBe(5);
 });
 
