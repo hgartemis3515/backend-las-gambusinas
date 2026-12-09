@@ -2124,6 +2124,18 @@ describe('saldo real desde el cuadro de Transformar', () => {
         expect(app.saldoRealCuadro).toBeNull();
     });
 
+    test('el arroz con icono SR muestra el saldo real en crudo y en sus porciones', () => {
+        const app = crearApp();
+        expect(html).toContain('saldoRealDe(d.id, tipoArrozDestino(d))');
+        pintar(app, [
+            mov('arroz', 'inventario', 4, hora('22:00'), 'Saldo real crudo · 0 → 4 · Motivo: Cierre'),
+            mov('arroz-blanco', 'inventario', 8, hora('22:00'), 'Saldo real cocido · 1 → 8 · Motivo: Porciones', 'cocido')
+        ]);
+        expect(app.saldoRealDe('arroz', 'crudo')).toBe(4);
+        expect(app.saldoRealDe('arroz_blanco', 'cocido')).toBe(8);
+        expect(app.tiposDe(app.filaReal('arroz_blanco'))).toEqual(['cocido']);
+    });
+
     test('el cuadro muestra SALDO REAL y el reporte dice el producto, el motivo y de cuánto a cuánto', () => {
         const app = crearApp();
         const movs = [
