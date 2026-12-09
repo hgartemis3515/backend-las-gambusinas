@@ -1,4 +1,4 @@
-const { armarLibro } = require('../src/utils/inventarioLibro');
+const { armarLibro, invalidarCorteOperativo } = require('../src/utils/inventarioLibro');
 const { boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
 const { repartirDetalle, registrosDeVenta, perfilRubro } = require('../src/utils/inventarioCascadaVenta');
 
@@ -410,4 +410,33 @@ describe('cortes del octavo de pollo', () => {
     test('solo el octavo lleva cortes', () => {
         expect(fila(dia('2026-11-11', marcas), 'bisteck').cortes).toBeUndefined();
     });
+});
+
+test('el recálculo de hoy reutiliza el corte y deja el mismo libro', () => {
+    const { ymdOperativo, boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
+    const hoy = ymdOperativo();
+    const ayer = ymdOperativo(new Date(boundsDiaOperativo(hoy).inicio.getTime() - 1000));
+    const manana = ymdOperativo(new Date(boundsDiaOperativo(hoy).fin.getTime() + 1000));
+    const movs = [
+        mov('pechuga-pollo', 'ingreso', 10, hora(ayer, '10:00')),
+        mov('pechuga-pollo', 'egreso', 4, hora(hoy, '12:00'), 'Venta manual'),
+        mov('pechuga-pollo', 'ingreso', 2, hora(hoy, '15:00'))
+    ];
+    const ventas = [venta('pechuga-pollo', 1, hora(hoy, '13:00'), 'Pechuga')];
+    invalidarCorteOperativo();
+    const pleno = dia(hoy, movs, ventas);
+    const conCorte = dia(hoy, movs, ventas);
+    expect(conCorte.filas).toEqual(pleno.filas);
+    expect(conCorte.ventas).toEqual(pleno.ventas);
+    const ayerSolo = dia(ayer, [movs[0]], []);
+    expect(fila(ayerSolo, 'pechuga-pollo')).toMatchObject({ ingresoBruto: 10, queda: 10 });
+    invalidarCorteOperativo();
+    const mananaPlena = dia(manana, movs, ventas);
+    dia(hoy, movs, ventas);
+    expect(dia(manana, movs, ventas).filas).toEqual(mananaPlena.filas);
+    const b = boundsDiaOperativo(hoy);
+    const desdeNoche = new Date(hoy + 'T18:00:00-05:00');
+    invalidarCorteOperativo();
+    const noche = armarLibro({ movimientos: movs, ventas, desde: desdeNoche, hasta: b.fin });
+    expect(armarLibro({ movimientos: movs, ventas, desde: desdeNoche, hasta: b.fin }).filas).toEqual(noche.filas);
 });

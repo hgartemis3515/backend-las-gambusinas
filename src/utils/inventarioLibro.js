@@ -197,6 +197,69 @@ function ajustarPecho(c, antes, corte) {
 }
 
 /** Productos de la hoja: los fijos, los de mapas, los vendidos y los que tienen movimientos. */
+// Estado al abrir el día operativo. Recalcular hoy no vuelve a recorrer los días anteriores.
+let corteOperativo = null;
+
+function invalidarCorteOperativo() {
+    corteOperativo = null;
+}
+
+function mezclar(h, texto) {
+    const s = String(texto == null ? '' : texto);
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+}
+
+// shortcut: si una venta histórica pasa a depender de un campo que no está aquí, el corte de hoy queda viejo hasta reiniciar.
+function firmaCorte(eventos, corteMs, opciones) {
+    let h = 2166136261;
+    for (let i = 0; i < eventos.length; i++) {
+        const e = eventos[i];
+        if (e.t >= corteMs) continue;
+        h = mezclar(h, e.t);
+        if (e.cambioModo) {
+            h = mezclar(h, 'm' + e.cambioModo + (e.soloCocido ? 1 : 0));
+        } else if (e.mov) {
+            const m = e.mov;
+            h = mezclar(h, [m.rubro, m.tipoProducto, m.clase, m.cantidad, m.motivo, m.paseTipo ? 1 : 0, m.conteoUnificado ? 1 : 0, m.reviertePase || '', m._id || ''].join('\u0001'));
+        } else if (e.venta) {
+            const v = e.venta;
+            h = mezclar(h, [v.rubro, v.plato, v.cantidad, v.tipoProducto, v.nombre, v.platos, v.factor, v.codigo, v.sinSaldo ? 1 : 0, v.origen || '', v.comanda || '', v.comandaId || ''].join('\u0001'));
+            const detalle = v.detalle || [];
+            for (let d = 0; d < detalle.length; d++) {
+                const item = detalle[d];
+                h = mezclar(h, item && typeof item === 'object' ? [item.nombre, item.platos, item.cantidad, item.factor, item.comandaId] : item);
+            }
+        }
+    }
+    Object.keys(opciones || {}).sort().forEach((clave) => {
+        const o = opciones[clave] || {};
+        const solo = o.soloCocido === false ? 0 : (o.soloCocido === true ? 1 : '');
+        h = mezclar(h, [clave, o.tieneCocido === true ? 1 : 0, solo, o.reservaClave || ''].join('\u0001'));
+    });
+    return h;
+}
+
+function clonarCubeta(c) {
+    const w = { ...(c.w || {}) };
+    if (Array.isArray(w.platosDeuda)) w.platosDeuda = w.platosDeuda.map((p) => ({ ...p }));
+    const copia = { ...c, w };
+    if (Array.isArray(c.platosDeuda)) copia.platosDeuda = c.platosDeuda.map((p) => ({ ...p }));
+    if (Array.isArray(c.ventasDia)) copia.ventasDia = c.ventasDia.map((p) => ({ ...p }));
+    return copia;
+}
+
+function copiarMapa(map, clonar) {
+    const out = new Map();
+    map.forEach((valor, clave) => out.set(clave, clonar ? clonar(valor) : valor));
+    return out;
+}
+
+function cargarMapa(destino, origen, clonar) {
+    destino.clear();
+    origen.forEach((valor, clave) => destino.set(clave, clonar ? clonar(valor) : valor));
+}
+
 function definiciones(movimientos, ventas, extras) {
     const defs = clavesGuardables().map((d) => ({ clave: d.clave, nombre: d.nombre }));
     const ya = new Set(defs.map((d) => d.clave));
@@ -622,8 +685,48 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
         if (enVentana && contar) conteosOctavo.set(rubro, { conteo: saldoTotal(), difConteo: saldoTotal() - antesConteo });
     };
 
+    const corteMs = boundsDiaOperativo(new Date()).inicio.getTime();
+    const firma = firmaCorte(eventos, corteMs, ops);
+    const reusar = desdeMs >= corteMs - 1500 && corteOperativo
+        && corteOperativo.corteMs === corteMs && corteOperativo.firma === firma;
+    const fotoCorte = () => ({
+        cubetas: copiarMapa(cubetas, clonarCubeta),
+        cortes: { pierna: cortes.pierna, pecho: cortes.pecho },
+        pendientesSectores: { ...pendientesSectores },
+        conteosOctavo: copiarMapa(conteosOctavo, (v) => ({ ...v })),
+        tiposTransferidosOctavo: copiarMapa(tiposTransferidosOctavo, (v) => ({ ...v })),
+        distribuciones: copiarMapa(distribuciones, (v) => ({ ...v })),
+        modosOctavo: copiarMapa(modosOctavo),
+        finDia,
+        inicioDia,
+        hayDia
+    });
+    const restaurarCorte = (estado) => {
+        cargarMapa(cubetas, estado.cubetas, clonarCubeta);
+        cortes.pierna = estado.cortes.pierna;
+        cortes.pecho = estado.cortes.pecho;
+        Object.keys(pendientesSectores).forEach((k) => { delete pendientesSectores[k]; });
+        Object.assign(pendientesSectores, estado.pendientesSectores);
+        cargarMapa(conteosOctavo, estado.conteosOctavo, (v) => ({ ...v }));
+        cargarMapa(tiposTransferidosOctavo, estado.tiposTransferidosOctavo, (v) => ({ ...v }));
+        cargarMapa(distribuciones, estado.distribuciones, (v) => ({ ...v }));
+        cargarMapa(modosOctavo, estado.modosOctavo);
+        finDia = estado.finDia;
+        inicioDia = estado.inicioDia;
+        hayDia = estado.hayDia;
+    };
+    if (reusar) restaurarCorte(corteOperativo.estado);
+    let corteListo = reusar;
+    const guardarCorte = () => {
+        if (corteListo || enVentana) return;
+        corteOperativo = { corteMs, firma, estado: fotoCorte() };
+        corteListo = true;
+    };
+
     for (const e of eventos) {
         if (e.t > hastaMs) break;
+        if (e.t >= corteMs) guardarCorte();
+        if (reusar && e.t < corteMs) continue;
         avanzarDia(e.t);
         if (!enVentana && e.t >= desdeMs) entrarVentana();
         if (e.cambioModo) {
@@ -656,8 +759,9 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
             }
             if (esPlatoOctavoVenta(m.rubro)) aplicarMovimientoOctavo(m, e.t);
             else aplicarMovimiento(cubeta(m.rubro, m.tipoProducto), m, Number(m.cantidad) || 0, e.t);
-        } else aplicarVenta(e.venta, e.t);
+        }         else aplicarVenta(e.venta, e.t);
     }
+    if (hastaMs >= corteMs - 1500) guardarCorte();
     if (!enVentana) {
         avanzarDia(desdeMs);
         entrarVentana();
@@ -744,4 +848,4 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
     return { filas, ventas: salida };
 }
 
-module.exports = { armarLibro, esApertura, esConteo, esSaldoReal, esPaseTransformacion, esDescargaSector, indexarPases, otroTipo };
+module.exports = { armarLibro, invalidarCorteOperativo, esApertura, esConteo, esSaldoReal, esPaseTransformacion, esDescargaSector, indexarPases, otroTipo };

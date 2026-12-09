@@ -2835,7 +2835,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <!-- Selector de períodos con botones claros -->
           <div class="flex flex-wrap items-center gap-1.5 bg-[#0a0a0f] border border-[#26263a] rounded-xl p-1">
             <span class="px-2 text-[10px] uppercase tracking-wider text-[#a0a0b8] font-bold">Período:</span>
-            <template x-for="p in periodosVisibles()" :key="p.id">
+            <template x-for="p in periodosTabla()" :key="p.id">
               <button
                 type="button"
                 @click="setPeriodo(p.id)"
@@ -2847,17 +2847,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             <div class="flex items-center gap-1 pl-1 border-l border-[#26263a]">
               <input
                 type="date"
-                x-model="customDesde"
-                @change="usarRangoManual()"
-                aria-label="Fecha inicial del período"
-                class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white"
-              />
-              <span class="text-[#5a5a7a] text-xs">→</span>
-              <input
-                type="date"
-                x-model="customHasta"
-                @change="usarRangoManual()"
-                aria-label="Fecha final del período"
+                :value="fechaDiaTabla()"
+                @change="usarDiaTabla($event.target.value)"
+                aria-label="Día de la tabla"
+                title="Ver un solo día"
                 class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white"
               />
             </div>
@@ -12652,6 +12645,20 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return [{ id: 'dia', label: 'Día' }].concat(cajas).concat([{ id: 'noche', label: 'Noche' }]).concat(this.periodos);
         },
 
+        periodosTabla() {
+          const quitar = { '7dias': 1, '30dias': 1, mes: 1, anio: 1 };
+          return this.periodosVisibles().filter((p) => !quitar[p.id]);
+        },
+
+        fechaDiaTabla() {
+          const id = this.periodo || 'hoy';
+          if (id === 'hoy') return this.fechaHoy();
+          if (id === 'ayer') return this.diaOffset(this.fechaHoy(), -1);
+          if (window.TurnosDiaNoche && window.TurnosDiaNoche.esSegmento(id)) return this.ymdOperativo();
+          if (id === 'custom' && this.customDesde && this.customDesde === this.customHasta) return this.customDesde;
+          return '';
+        },
+
         rangoDe(periodo, desdeCustom, hastaCustom) {
           const hoy = this.fechaHoy();
           const id = periodo || 'hoy';
@@ -12716,6 +12723,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         usarRangoManual() {
           this.periodo = 'custom';
+          this.cargarKardex();
+        },
+
+        usarDiaTabla(valor) {
+          if (!valor) return;
+          this.customDesde = valor;
+          this.customHasta = valor;
+          this.periodo = 'custom';
+          this.activarSkeletonTabla();
           this.cargarKardex();
         },
 
@@ -15333,6 +15349,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (nombre) body.nombre = nombre;
           if (lote) body.lote = lote;
           if (paseTipo) body.paseTipo = true;
+          this._ignorarAlertaHasta = Date.now() + 4000;
           await this.api('/inventario/movimientos', {
             method: 'POST',
             body: JSON.stringify(body)
@@ -16975,8 +16992,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               this.cargarKardex();
             }, 800);
           };
+          socket.on('inventario:alerta', (payload) => {
+            if (Date.now() < (this._ignorarAlertaHasta || 0)) return;
+            refrescar(payload);
+          });
           const eventos = [
-            'inventario:alerta',
             'nueva-comanda',
             'comanda-actualizada',
             'reportes:boucher-nuevo',

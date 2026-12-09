@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Plato = require('../database/models/plato.model');
 const Movimiento = require('../database/models/inventarioMovimiento.model');
-const { armarKardex, alertasDeFilas, cambioDeAlerta } = require('../utils/inventarioKardex');
+const { armarKardex, alertasDeFilas } = require('../utils/inventarioKardex');
 const { armarLibro, indexarPases, otroTipo } = require('../utils/inventarioLibro');
 const { claveDe, clavesGuardables, esRubroRetirado, carta } = require('../utils/inventarioRubros');
 const { sanearLista, clavesExtra, leerGuardados } = require('../utils/inventarioMapas');
@@ -38,8 +38,11 @@ function activarSoloCocidoOctavo() {
 }
 
 let cacheMovAntes = null;
+const diasCerrados = new Map();
+const diasCerrando = new Map();
 
 function invalidarMovimientosAnteriores(fecha) {
+    if (fecha) diasCerrados.delete(ymdOperativo(fecha));
     if (!cacheMovAntes) return;
     const t = fecha ? new Date(fecha).getTime() : NaN;
     if (!Number.isFinite(t) || t < cacheMovAntes.inicioMs) cacheMovAntes = null;
@@ -153,6 +156,7 @@ async function listarMovimientos({ plato, tipo, desde, hasta, ciclo }) {
     const docs = await Movimiento.find(filtro)
         .sort({ fecha: -1, _id: -1 })
         .limit(20000)
+        .select('plato platoId nombre tipoProducto clase cantidad motivo comanda usuario rubro lote paseTipo reviertePase conteoUnificado fecha')
         .populate('usuario', 'name')
         .lean();
     const pases = indexarPases(docs);
@@ -288,7 +292,6 @@ async function crearMovimiento(data, usuarioId) {
         }
         await validarPaseDisponible(rubro.clave, otroTipo(tipo), cantidad, motivo);
     }
-    const antes = paseTipo ? null : await alertasActuales();
     const lotePedido = String(data.lote || '').trim();
     const lote = clase === 'egreso' && motivo.indexOf('Venta manual') === 0 && /^vm-[a-z0-9]{4,12}-[a-z0-9]{4,12}$/.test(lotePedido)
         ? lotePedido
@@ -310,13 +313,8 @@ async function crearMovimiento(data, usuarioId) {
         fecha: paseTipo ? new Date() : fechaMovimiento(data.fecha)
     });
     invalidarMovimientosAnteriores(doc.fecha);
-    if (paseTipo) {
-        avisarAlertas();
-        return doc.toObject();
-    }
-    const despues = await alertasActuales();
-    const cambio = cambioDeAlerta(antes, despues, rubro ? rubro.clave : String(plato._id), tipo);
-    if (cambio) emitirAlerta({ alertas: despues, cambio });
+    // La hoja no espera el recálculo de alertas: eso releía todo el historial dos veces por cada guardado.
+    avisarAlertas(2500);
     return doc.toObject();
 }
 
@@ -438,20 +436,38 @@ async function transformacionesEn(desde, hasta) {
     return Object.keys(map).map((k) => map[k]).filter((t) => t.cantidad);
 }
 
-async function cerrarDiaSiToca(fecha) {
-    if (!fecha || fecha >= ymdOperativo()) return null;
+function cerrarDiaSiToca(fecha, previo) {
+    if (!fecha || fecha >= ymdOperativo()) return Promise.resolve(null);
+    if (diasCerrados.has(fecha)) return Promise.resolve(diasCerrados.get(fecha));
+    if (diasCerrando.has(fecha)) return diasCerrando.get(fecha);
+    const promesa = persistirCierre(fecha, previo).then((doc) => {
+        if (doc) diasCerrados.set(fecha, doc);
+        return doc;
+    }).finally(() => {
+        if (diasCerrando.get(fecha) === promesa) diasCerrando.delete(fecha);
+    });
+    diasCerrando.set(fecha, promesa);
+    return promesa;
+}
+
+async function persistirCierre(fecha, previo) {
     const ya = await Reporte.findOne({ fecha }).lean();
-    if (ya && ya.cerrado && Array.isArray(ya.transformaciones) && ya.transformaciones.length) return ya;
-    const { desde, hasta } = rango(fecha, fecha, '04');
-    const { filas } = await filasCartaEn(desde, hasta);
+    if (ya && ya.cerrado && Array.isArray(ya.transformaciones)) return ya;
+    const pedido = rango(fecha, fecha, '04');
+    const { desde, hasta } = ampliarTramoAlDia(pedido.desde, pedido.hasta);
+    const mismoTramo = previo && previo.desde && previo.hasta
+        && new Date(previo.desde).getTime() === desde.getTime()
+        && new Date(previo.hasta).getTime() === hasta.getTime();
+    const filas = mismoTramo ? previo.filas : (await filasCartaEn(desde, hasta)).filas;
     const lineas = lineasReporte(filas);
-    const transformaciones = await transformacionesEn(desde, hasta);
-    const doc = await Reporte.findOneAndUpdate(
+    const transformaciones = mismoTramo && Array.isArray(previo.transformaciones)
+        ? previo.transformaciones
+        : await transformacionesEn(desde, hasta);
+    return Reporte.findOneAndUpdate(
         { fecha },
         { $set: { lineas, transformaciones, cerradoEn: new Date(), cerrado: true } },
         { upsert: true, new: true }
     ).lean();
-    return doc;
 }
 
 async function kardexCarta(desdeStr, hastaStr, ciclo) {
@@ -460,38 +476,43 @@ async function kardexCarta(desdeStr, hastaStr, ciclo) {
         ? rango(desdeStr, hastaStr || desdeStr, ciclo)
         : hoy();
     const { desde, hasta } = ampliarTramoAlDia(pedido.desde, pedido.hasta);
-    const [{ filas, ventas, cocidoOpciones }, doc] = await Promise.all([
+    const mismoDia = desdeStr && desdeStr === (hastaStr || desdeStr) ? String(desdeStr) : '';
+    const [{ filas, ventas, cocidoOpciones }, doc, carta, transformaciones] = await Promise.all([
         filasCartaEn(desde, hasta),
-        MapaSemantico.findOne({ clave: claveDescuadresOmitidos(desde, hasta) }).select('descuadresOmitidos').lean()
+        MapaSemantico.findOne({ clave: claveDescuadresOmitidos(desde, hasta) }).select('descuadresOmitidos').lean(),
+        cartaConMapas(),
+        operativo && mismoDia ? transformacionesEn(desde, hasta) : null
     ]);
     const ayer = operativo ? diaAnterior(ymdOperativo()) : '';
-    const mismoDia = desdeStr && desdeStr === (hastaStr || desdeStr) ? String(desdeStr) : '';
     if (ayer && mismoDia !== ayer) {
-        cerrarDiaSiToca(ayer).catch((error) => logger.error('Inventario', { error: error.message }));
+        const aviso = setTimeout(() => {
+            cerrarDiaSiToca(ayer).catch((error) => logger.error('Inventario', { error: error.message }));
+        }, 4000);
+        if (aviso.unref) aviso.unref();
     }
-    const data = { desde, hasta, filas, carta: await cartaConMapas(), ventas, cocidoOpciones, descuadresOmitidos: doc?.descuadresOmitidos || [] };
-    if (operativo && desdeStr && desdeStr === (hastaStr || desdeStr)) {
-        const fecha = String(desdeStr);
+    const data = { desde, hasta, filas, carta, ventas, cocidoOpciones, descuadresOmitidos: doc?.descuadresOmitidos || [] };
+    if (operativo && mismoDia) {
+        const fecha = mismoDia;
         const hoyOp = ymdOperativo();
         const lineas = lineasReporte(filas);
-        const transformaciones = await transformacionesEn(desde, hasta);
+        const trans = transformaciones || [];
         if (fecha < hoyOp) {
-            const doc = await cerrarDiaSiToca(fecha);
+            const cerrado = await cerrarDiaSiToca(fecha, { filas, transformaciones: trans, desde, hasta });
             data.reporte = {
                 fecha,
                 guardado: true,
-                lineas: doc ? doc.lineas : lineas,
-                transformaciones
+                lineas: cerrado && cerrado.lineas ? cerrado.lineas : lineas,
+                transformaciones: trans
             };
-        } else if (fecha === hoyOp) {
-            await Reporte.findOneAndUpdate(
-                { fecha },
-                { $set: { lineas, transformaciones, cerradoEn: new Date(), cerrado: false } },
-                { upsert: true }
-            );
-            data.reporte = { fecha, guardado: false, lineas, transformaciones };
         } else {
-            data.reporte = { fecha, guardado: false, lineas, transformaciones };
+            if (fecha === hoyOp) {
+                Reporte.findOneAndUpdate(
+                    { fecha },
+                    { $set: { lineas, transformaciones: trans, cerradoEn: new Date(), cerrado: false } },
+                    { upsert: true }
+                ).catch((error) => logger.error('Inventario', { error: error.message }));
+            }
+            data.reporte = { fecha, guardado: false, lineas, transformaciones: trans };
         }
     }
     return data;
@@ -791,17 +812,14 @@ async function guardarUmbralRubro(clave, body) {
         ] }
     } }] : { $set: set };
     await Rubro.findOneAndUpdate({ clave: def.clave }, update, { upsert: true, new: true });
-    const despues = await alertasActuales();
-    emitirAlerta({ alertas: despues, cambio: null });
+    avisarAlertas();
     return { clave: def.clave, ...(set.soloCocido !== undefined ? { soloCocido: set.soloCocido, tieneCocido: set.tieneCocido } : {}) };
 }
 
 async function alertasRubro() {
     const hasta = new Date();
     const [guardados, ventasPack, umbrales, opciones, mapas, productos] = await Promise.all([
-        Movimiento.find({ rubro: { $nin: [null, ''] } })
-            .select(SELECT_LIBRO)
-            .lean(),
+        movimientosLibro(hasta),
         egresosVentaHasta(hasta),
         umbralesRubro(),
         opcionesCocido(),
@@ -869,7 +887,7 @@ async function revertirPase(id, usuarioId) {
 }
 
 let avisoTimer = null;
-function avisarAlertas() {
+function avisarAlertas(esperaMs) {
     clearTimeout(avisoTimer);
     avisoTimer = setTimeout(async () => {
         try {
@@ -878,7 +896,7 @@ function avisarAlertas() {
         } catch (error) {
             logger.warn('No se pudo avisar el inventario', { error: error.message });
         }
-    }, 800);
+    }, Number.isFinite(esperaMs) ? esperaMs : 800);
 }
 
 async function ponerEnCero(usuarioId) {
@@ -958,8 +976,7 @@ async function eliminarVentaManual({ lote, ids }) {
         err.statusCode = 404;
         throw err;
     }
-    const despues = await alertasActuales();
-    emitirAlerta({ alertas: despues, cambio: null });
+    avisarAlertas();
     return { eliminados: anulados.length, movimientos: anulados, sectorRestaurado };
 }
 
@@ -971,8 +988,7 @@ async function eliminarHoy() {
     if (docs.length) {
         await Movimiento.deleteMany({ _id: { $in: docs.map((d) => d._id) } });
     }
-    const despues = await alertasActuales();
-    emitirAlerta({ alertas: despues, cambio: null });
+    avisarAlertas();
     return { eliminados: docs.length, movimientos: docs };
 }
 
