@@ -2129,6 +2129,8 @@ describe('saldo real desde el cuadro de Transformar', () => {
         const movs = [
             mov('tira-panceta', 'inventario', 6, hora('22:00'), 'Saldo real crudo · 0 → 6 · Motivo: Cierre cocina')
         ];
+        expect(typeof app.motivoSaldoReal).not.toBe('function');
+        expect(app.motivoSaldoReal).toBeNull();
         pintar(app, movs);
         const det = app.ingresoDetalleTransformar('tira_panceta', 'crudo');
         expect(det.saldoReal).toMatchObject({ valor: 6, nota: 'Cierre cocina', desde: 0, hasta: 6 });

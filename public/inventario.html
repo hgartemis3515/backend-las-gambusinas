@@ -22480,7 +22480,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return linea.desde == null ? hasta : (this.formatNum(linea.desde) + ' → ' + hasta);
         },
 
-        motivoSaldoReal(tipo, desde, hasta, nota) {
+        armarMotivoSaldoReal(tipo, desde, hasta, nota) {
           return this.motivoConNota('Saldo real ' + tipo + ' · ' + this.formatNum(desde) + ' → ' + this.formatNum(hasta), nota);
         },
 
@@ -25206,7 +25206,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             for (const c of cambios) {
               const previo = this.saldoRealTipo(fila, c.tipo);
               const desde = previo == null ? this.stockCuadro(fila.id, c.tipo) : previo;
-              await this.paso(clave, c.tipo, c.valor, this.motivoSaldoReal(c.tipo, desde, c.valor, nota), 'inventario', fila.nombre, this.fechaCierreVista());
+              await this.paso(clave, c.tipo, c.valor, this.armarMotivoSaldoReal(c.tipo, desde, c.valor, nota), 'inventario', fila.nombre, this.fechaCierreVista());
             }
             await this.cargarKardex();
             this.saldoRealCuadro = null;
@@ -25247,7 +25247,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             const previo = this.saldoRealTipo(row, tipo);
             const desde = previo == null ? this.stockCuadro(row.id, tipo) : previo;
-            await this.paso(clave, tipo, n, this.motivoSaldoReal(tipo, desde, n, nota), 'inventario', row.nombre, this.fechaCierreVista());
+            await this.paso(clave, tipo, n, this.armarMotivoSaldoReal(tipo, desde, n, nota), 'inventario', row.nombre, this.fechaCierreVista());
             await this.cargarKardex();
             this.toastMessage = row.nombre + ': saldo real ' + this.formatNum(n) + '. El día siguiente abre con ese saldo anterior.';
           } catch (e) {
