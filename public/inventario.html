@@ -1487,6 +1487,17 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     .tf-formula input::-webkit-outer-spin-button,
     .tf-formula input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .tf-op { font-size: 14px; font-weight: 800; color: #d4af37; line-height: 1; padding-bottom: 4.8px; flex: 0 0 auto; }
+    .tf-sr-cola { display: flex; align-items: flex-end; gap: 4.8px; flex: 0 0 auto; }
+    button.tf-campo-sr { background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; }
+    .tf-campo-sr .tf-etiq { color: #5eead4; }
+    .caja-sr {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 2.6rem; margin-left: 4px; padding: 1px 6px 2px;
+      border: 1px solid rgba(94, 234, 212, 0.75); border-radius: 8px; background: #0e1c1a;
+      color: #fff; cursor: pointer;
+    }
+    .caja-sr .tf-etiq { color: #5eead4; font-size: 9px; }
+    .caja-sr .tf-num { font-size: 18px; color: #fff; }
     .tf-hoy { font-size: 10px; font-weight: 700; color: #6ee7b7; margin: 3px 0 0; text-align: center; font-variant-numeric: tabular-nums; }
     .caja-stock-mas, .caja-stock-venta { font-weight: 800; font-size: 13px; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
     @keyframes saldo-anterior-alarma {
@@ -2504,12 +2515,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
   <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.total > 0"
     :aria-label="'Ver ingresos de ' + (ingresoCuadro?.row.nombre || '')" title="Ver ingresos directos y transformaciones"
     @click.stop="abrirOrigenIngreso(ingresoCuadro.row, ingresoCuadro.tipo)">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
-  </button>
-  <span class="sr-cuadro-etiq" x-show="ingresoCuadro && ingresoCuadro.saldoReal" x-text="ingresoCuadro && ingresoCuadro.saldoReal ? ('SALDO REAL ' + formatNum(ingresoCuadro.saldoReal.valor)) : ''"></span>
-  <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.saldoReal"
-    :aria-label="'Ver el motivo del saldo real de ' + (ingresoCuadro?.row.nombre || '')" title="Ver por qué se puso el saldo real"
-    @click.stop="abrirMotivoSaldoReal(ingresoCuadro.row, ingresoCuadro.tipo)">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
   </button>
 </template>
@@ -3608,7 +3613,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="caja-stock-step">
 
-                <input type="number" min="0" step="any" aria-label="Stock actual de arroz crudo en kg" :value="stockCuadro('arroz', 'crudo')" data-stock-ingreso="arroz|crudo" @change="fijarStockConIngreso('arroz', 'crudo', $event.target)">
+                <input type="number" min="0" step="any" aria-label="Stock actual de arroz crudo en kg" :value="stockCuadro('arroz', 'crudo')" data-stock-ingreso="arroz|crudo" @change="fijarStockConIngreso('arroz', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                 <span class="arroz-unidad caja-stock-unidad">kg</span>
 
               </div>
@@ -3782,7 +3787,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                     <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                       <div class="caja-stock-step caja-stock-origen">
-                        <input type="number" min="0" step="any" aria-label="Stock actual de pollo fresco" :value="stockCuadro('pollo_fresco', 'crudo')" :style="'--digitos:' + digitosDe(stockCuadro('pollo_fresco', 'crudo'))" data-stock-ingreso="pollo_fresco|crudo" @change="fijarStockConIngreso('pollo_fresco', 'crudo', $event.target)">
+                        <input type="number" min="0" step="any" aria-label="Stock actual de pollo fresco" :value="stockCuadro('pollo_fresco', 'crudo')" :style="'--digitos:' + digitosDe(stockCuadro('pollo_fresco', 'crudo'))" data-stock-ingreso="pollo_fresco|crudo" @change="fijarStockConIngreso('pollo_fresco', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                       </div>
                       <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de pollo fresco'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                       <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -3843,7 +3848,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                         <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                           <div class="caja-stock-step">
-                            <input type="number" min="0" step="any" aria-label="Stock actual de pecho de pollo" :value="stockCuadro('pechuga', 'crudo')" data-stock-ingreso="pechuga|crudo" @change="fijarStockConIngreso('pechuga', 'crudo', $event.target)">
+                            <input type="number" min="0" step="any" aria-label="Stock actual de pecho de pollo" :value="stockCuadro('pechuga', 'crudo')" data-stock-ingreso="pechuga|crudo" @change="fijarStockConIngreso('pechuga', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                           </div>
                           <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de pecho de pollo'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                           <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -3858,12 +3863,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                           <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.total > 0" x-cloak
                             :aria-label="'Ver ingresos de ' + (ingresoCuadro?.row.nombre || 'Pecho de pollo')" title="Ver ingresos directos y transformaciones"
                             @click.stop="abrirOrigenIngreso(ingresoCuadro.row, ingresoCuadro.tipo)">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
-                          </button>
-                          <span class="sr-cuadro-etiq" x-show="ingresoCuadro && ingresoCuadro.saldoReal" x-cloak x-text="ingresoCuadro && ingresoCuadro.saldoReal ? ('SALDO REAL ' + formatNum(ingresoCuadro.saldoReal.valor)) : ''"></span>
-                          <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.saldoReal" x-cloak
-                            aria-label="Ver el motivo del saldo real de Pecho de pollo" title="Ver por qué se puso el saldo real"
-                            @click.stop="abrirMotivoSaldoReal(ingresoCuadro.row, ingresoCuadro.tipo)">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
                           </button>
                         </div>
@@ -3896,8 +3895,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                     <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                     <span class="tf-op" aria-hidden="true">+</span>
                                     <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Filetes que salen del pecho de pollo" :data-formula="'filete'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('filete', $event.target).finally(() => { monto = null; })"></label>
-                                    <span class="tf-op" aria-hidden="true">=</span>
-                                    <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                    <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                    <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                   </div>
                                 </div>
                                 <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de filete de pollo'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4035,8 +4034,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                       <span class="tf-op" aria-hidden="true">+</span>
                                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar pecho de pollo en ' + ad.nombre" :data-formula="'hijo|pechuga|' + ad.id" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('hijo|pechuga|' + ad.id, $event.target).finally(() => { monto = null; })"></label>
-                                      <span class="tf-op" aria-hidden="true">=</span>
-                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                     </div>
                                   </div>
                                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock ' + etiquetaTipo(tipoStock, ad.id).toLowerCase() + ' de ' + ad.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4059,8 +4058,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                         <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                         <span class="tf-op" aria-hidden="true">+</span>
                                         <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar crudo en cocido de ' + ad.nombre" :data-formula="'cocido|' + ad.id" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|' + ad.id, $event.target).finally(() => { monto = null; })"></label>
-                                        <span class="tf-op" aria-hidden="true">=</span>
-                                        <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                        <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                        <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                       </div>
                                     </div>
                                     <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock cocido de ' + ad.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4102,7 +4101,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                         <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                           <div class="caja-stock-step">
-                            <input type="number" min="0" step="any" aria-label="Stock actual de pierna de pollo" :value="stockCuadro('pierna', 'crudo')" data-stock-ingreso="pierna|crudo" @change="fijarStockConIngreso('pierna', 'crudo', $event.target)">
+                            <input type="number" min="0" step="any" aria-label="Stock actual de pierna de pollo" :value="stockCuadro('pierna', 'crudo')" data-stock-ingreso="pierna|crudo" @change="fijarStockConIngreso('pierna', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                           </div>
                           <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de pierna de pollo'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                           <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4117,12 +4116,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                           <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.total > 0" x-cloak
                             :aria-label="'Ver ingresos de ' + (ingresoCuadro?.row.nombre || 'Pierna de pollo')" title="Ver ingresos directos y transformaciones"
                             @click.stop="abrirOrigenIngreso(ingresoCuadro.row, ingresoCuadro.tipo)">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
-                          </button>
-                          <span class="sr-cuadro-etiq" x-show="ingresoCuadro && ingresoCuadro.saldoReal" x-cloak x-text="ingresoCuadro && ingresoCuadro.saldoReal ? ('SALDO REAL ' + formatNum(ingresoCuadro.saldoReal.valor)) : ''"></span>
-                          <button type="button" class="btn-lupa-ingreso lupa-cuadro w-6 h-6 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="ingresoCuadro && ingresoCuadro.saldoReal" x-cloak
-                            aria-label="Ver el motivo del saldo real de Pierna de pollo" title="Ver por qué se puso el saldo real"
-                            @click.stop="abrirMotivoSaldoReal(ingresoCuadro.row, ingresoCuadro.tipo)">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
                           </button>
                         </div>
@@ -4163,8 +4156,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                       <span class="tf-op" aria-hidden="true">+</span>
                                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar pierna de pollo en ' + ad.nombre" :data-formula="'hijo|pierna|' + ad.id" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('hijo|pierna|' + ad.id, $event.target).finally(() => { monto = null; })"></label>
-                                      <span class="tf-op" aria-hidden="true">=</span>
-                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                     </div>
                                   </div>
                                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock ' + etiquetaTipo('crudo', ad.id).toLowerCase() + ' de ' + ad.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4187,8 +4180,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                         <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                         <span class="tf-op" aria-hidden="true">+</span>
                                         <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar crudo en cocido de ' + ad.nombre" :data-formula="'cocido|' + ad.id" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|' + ad.id, $event.target).finally(() => { monto = null; })"></label>
-                                        <span class="tf-op" aria-hidden="true">=</span>
-                                        <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                        <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                        <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                       </div>
                                     </div>
                                     <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock cocido de ' + ad.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4241,8 +4234,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                 <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                 <span class="tf-op" aria-hidden="true">+</span>
                                 <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Octavos que salen del pecho" :data-formula="'octavo|pechugas'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('octavo|pechugas', $event.target).finally(() => { monto = null; })"></label>
-                                <span class="tf-op" aria-hidden="true">=</span>
-                                <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                               </div>
                             </div>
                             <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock de octavos desde pecho'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4262,8 +4255,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                 <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                 <span class="tf-op" aria-hidden="true">+</span>
                                 <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Octavos que salen de la pierna" :data-formula="'octavo|piernas'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('octavo|piernas', $event.target).finally(() => { monto = null; })"></label>
-                                <span class="tf-op" aria-hidden="true">=</span>
-                                <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                               </div>
                             </div>
                             <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock de octavos desde pierna'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4317,8 +4310,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                               <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                               <span class="tf-op" aria-hidden="true">+</span>
                                               <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="(tipo === 'cocido' && filaReal(plato.id)?.tieneCocido ? 'Pasar a cocido ' : 'Transformar octavo de ') + marcaCorte(corte) + ' en ' + plato.nombre + ' ' + tipo" :data-formula="claveFormulaOctavo" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar(claveFormulaOctavo, $event.target).finally(() => { monto = null; })"></label>
-                                              <span class="tf-op" aria-hidden="true">=</span>
-                                              <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                              <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                              <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                             </div>
                                           </div>
                                           <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso ' + tipo + ' de ' + marcaCorte(corte) + ' en ' + plato.nombre" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4377,8 +4370,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                             <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                             <span class="tf-op" aria-hidden="true">+</span>
                                             <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar octavos de ' + marcaCorte(corte) + ' para ' + dest.nombre" :data-formula="claveSector" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar(claveSector, $event.target).finally(() => { monto = null; })"></label>
-                                            <span class="tf-op" aria-hidden="true">=</span>
-                                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                            <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                           </div>
                                         </div>
                                         <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Octavos de ' + corte + ' en ' + dest.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4452,7 +4445,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                       <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                         <div class="caja-stock-step" :class="{ 'caja-stock-origen': mapa.id === 'pato-fresco' }">
-                          <input type="number" min="0" step="any" :aria-label="'Stock actual de ' + mapa.origen.nombre" :value="stockCuadro(idDeClave(mapa.origen.clave), 'crudo')" :style="mapa.id === 'pato-fresco' ? '--digitos:' + digitosDe(stockCuadro(idDeClave(mapa.origen.clave), 'crudo')) : ''" :data-stock-ingreso="idDeClave(mapa.origen.clave) + '|crudo'" @change="fijarStockConIngreso(idDeClave(mapa.origen.clave), 'crudo', $event.target)">
+                          <input type="number" min="0" step="any" :aria-label="'Stock actual de ' + mapa.origen.nombre" :value="stockCuadro(idDeClave(mapa.origen.clave), 'crudo')" :style="mapa.id === 'pato-fresco' ? '--digitos:' + digitosDe(stockCuadro(idDeClave(mapa.origen.clave), 'crudo')) : ''" :data-stock-ingreso="idDeClave(mapa.origen.clave) + '|crudo'" @change="fijarStockConIngreso(idDeClave(mapa.origen.clave), 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                         </div>
                         <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock actual de ' + mapa.origen.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                         <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4515,7 +4508,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false, stockCrudoDirecto: mapa.id === 'pato-fresco' && ['pechuga-pato', 'pierna-pato'].includes(rama.corte.clave) }" @keydown.escape.stop="ingresoVisible = false">
                                 <template x-if="stockCrudoDirecto">
                                   <div class="caja-stock-step">
-                                    <input type="number" min="0" step="any" :aria-label="'Stock actual crudo de ' + rama.nombre" :value="stockCuadro(idDeClave(rama.corte.clave), 'crudo')" :data-stock-ingreso="idDeClave(rama.corte.clave) + '|crudo'" @change="fijarStockConIngreso(idDeClave(rama.corte.clave), 'crudo', $event.target)">
+                                    <input type="number" min="0" step="any" :aria-label="'Stock actual crudo de ' + rama.nombre" :value="stockCuadro(idDeClave(rama.corte.clave), 'crudo')" :data-stock-ingreso="idDeClave(rama.corte.clave) + '|crudo'" @change="fijarStockConIngreso(idDeClave(rama.corte.clave), 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                                   </div>
                                 </template>
                                 <template x-if="!stockCrudoDirecto">
@@ -4524,8 +4517,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                       <span class="tf-op" aria-hidden="true">+</span>
                                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar ' + mapa.origen.nombre + ' en ' + rama.nombre" :data-formula="'mapa|' + mapa.id + '|' + rama.corte.clave" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('mapa|' + mapa.id + '|' + rama.corte.clave, $event.target).finally(() => { monto = null; })"></label>
-                                      <span class="tf-op" aria-hidden="true">=</span>
-                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                     </div>
                                   </div>
                                 </template>
@@ -4549,8 +4542,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                                       <span class="tf-op" aria-hidden="true">+</span>
                                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar crudo en cocido de ' + rama.nombre" :data-formula="'cocido|' + idDeClave(rama.corte.clave)" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|' + idDeClave(rama.corte.clave), $event.target).finally(() => { monto = null; })"></label>
-                                      <span class="tf-op" aria-hidden="true">=</span>
-                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                                     </div>
                                   </div>
                                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock cocido de ' + rama.nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4666,7 +4659,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                 <div class="caja-stock-step">
-                  <input type="number" min="0" step="1" aria-label="Stock crudo de Pollo Baby" :value="stockCuadro('pollo_baby', 'crudo')" data-stock-ingreso="pollo_baby|crudo" @change="fijarStockConIngreso('pollo_baby', 'crudo', $event.target)">
+                  <input type="number" min="0" step="1" aria-label="Stock crudo de Pollo Baby" :value="stockCuadro('pollo_baby', 'crudo')" data-stock-ingreso="pollo_baby|crudo" @change="fijarStockConIngreso('pollo_baby', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                 </div>
                 <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock crudo de Pollo Baby'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                 <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4697,8 +4690,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                     <span class="tf-op" aria-hidden="true">+</span>
                     <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Transformar Pollo Baby crudo en cocido" :data-formula="'cocido|pollo_baby'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|pollo_baby', $event.target).finally(() => { monto = null; })"></label>
-                    <span class="tf-op" aria-hidden="true">=</span>
-                    <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                    <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                    <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                   </div>
                 </div>
                 <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Pasar Pollo Baby de crudo a cocido'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4776,7 +4769,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                 <div class="caja-stock-step">
-                  <input type="number" min="0" step="1" aria-label="Stock actual de panceta entera" :value="quedanDe('panceta')" data-stock-ingreso="panceta|crudo" @change="fijarStockConIngreso('panceta', 'crudo', $event.target)">
+                  <input type="number" min="0" step="1" aria-label="Stock actual de panceta entera" :value="quedanDe('panceta')" data-stock-ingreso="panceta|crudo" @change="fijarStockConIngreso('panceta', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                 </div>
                 <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de panceta entera'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                 <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4817,8 +4810,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                       <span class="tf-op" aria-hidden="true">+</span>
                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="tipoTira === 'crudo' ? 'Tiras crudas que salen de la panceta (1 panceta = 6 tiras)' : 'Transformar crudo en cocido de Tira de panceta'" :data-formula="formulaTira" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar(formulaTira, $event.target).finally(() => { monto = null; })"></label>
-                      <span class="tf-op" aria-hidden="true">=</span>
-                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                     </div>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso de tiras (' + tipoTira + ')'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -4869,7 +4862,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   
                   <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                     <div class="caja-stock-step">
-                      <input type="number" min="0" aria-label="Stock cocido de pieza de panceta" class="text-center num-mono text-white font-bold bg-transparent" :value="stockCuadro('trozo_panceta', 'cocido')" :style="'--digitos:' + digitosDe(stockCuadro('trozo_panceta', 'cocido'))" @input="ajustarCajaDigitos($el)" data-stock-ingreso="trozo_panceta|cocido" @change="fijarStockConIngreso('trozo_panceta', 'cocido', $event.target)">
+                      <input type="number" min="0" aria-label="Stock cocido de pieza de panceta" class="text-center num-mono text-white font-bold bg-transparent" :value="stockCuadro('trozo_panceta', 'cocido')" :style="'--digitos:' + digitosDe(stockCuadro('trozo_panceta', 'cocido'))" @input="ajustarCajaDigitos($el)" data-stock-ingreso="trozo_panceta|cocido" @change="fijarStockConIngreso('trozo_panceta', 'cocido', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                     </div>
                     <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock cocido de pieza de panceta'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                     <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4894,7 +4887,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Cocido):</p>
                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                   <div class="caja-stock-step">
-                    <input type="number" min="0" step="1" aria-label="Stock cocido de trozo de panceta" :value="stockCuadro('trozo_panceta', 'cocido')" data-stock-ingreso="trozo_panceta|cocido" @change="fijarStockConIngreso('trozo_panceta', 'cocido', $event.target)">
+                    <input type="number" min="0" step="1" aria-label="Stock cocido de trozo de panceta" :value="stockCuadro('trozo_panceta', 'cocido')" data-stock-ingreso="trozo_panceta|cocido" @change="fijarStockConIngreso('trozo_panceta', 'cocido', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock cocido de trozo de panceta'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                   <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -4962,7 +4955,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="caja-stock-step">
                   
-                  <input type="number" min="0" step="any" aria-label="Stock actual de pieza de pescado" :value="stockCuadro('pieza_pescado', 'crudo')" data-stock-ingreso="pieza_pescado|crudo" @change="fijarStockConIngreso('pieza_pescado', 'crudo', $event.target)">
+                  <input type="number" min="0" step="any" aria-label="Stock actual de pieza de pescado" :value="stockCuadro('pieza_pescado', 'crudo')" data-stock-ingreso="pieza_pescado|crudo" @change="fijarStockConIngreso('pieza_pescado', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   
                 </div>
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pieza_pescado', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
@@ -5002,7 +4995,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="caja-stock-step">
                   
-                  <input type="number" min="0" step="any" aria-label="Stock actual de pieza de pota" :value="stockCuadro('pieza_pota', 'crudo')" data-stock-ingreso="pieza_pota|crudo" @change="fijarStockConIngreso('pieza_pota', 'crudo', $event.target)">
+                  <input type="number" min="0" step="any" aria-label="Stock actual de pieza de pota" :value="stockCuadro('pieza_pota', 'crudo')" data-stock-ingreso="pieza_pota|crudo" @change="fijarStockConIngreso('pieza_pota', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   
                 </div>
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pieza_pota', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
@@ -5042,7 +5035,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                   <div class="caja-stock-step">
-                    <input type="number" min="0" step="1" aria-label="Stock actual de chicharrón de chancho" :value="stockCuadro('chicharron_chancho', 'crudo')" data-stock-ingreso="chicharron_chancho|crudo" @change="fijarStockConIngreso('chicharron_chancho', 'crudo', $event.target)">
+                    <input type="number" min="0" step="1" aria-label="Stock actual de chicharrón de chancho" :value="stockCuadro('chicharron_chancho', 'crudo')" data-stock-ingreso="chicharron_chancho|crudo" @change="fijarStockConIngreso('chicharron_chancho', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de chicharrón de chancho'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                   <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -5076,7 +5069,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                   <div class="caja-stock-step">
-                    <input type="number" min="0" step="any" aria-label="Stock actual de cuy" :value="stockCuadro('cuy', 'crudo')" data-stock-ingreso="cuy|crudo" @change="fijarStockConIngreso('cuy', 'crudo', $event.target)">
+                    <input type="number" min="0" step="any" aria-label="Stock actual de cuy" :value="stockCuadro('cuy', 'crudo')" data-stock-ingreso="cuy|crudo" @change="fijarStockConIngreso('cuy', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock actual de cuy'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                   <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -5126,7 +5119,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                   <div class="caja-stock-step">
-                    <input type="number" min="0" step="any" aria-label="Stock crudo de Seco de carnero" :value="stockCuadro('seco_carnero', 'crudo')" data-stock-ingreso="seco_carnero|crudo" @change="fijarStockConIngreso('seco_carnero', 'crudo', $event.target)">
+                    <input type="number" min="0" step="any" aria-label="Stock crudo de Seco de carnero" :value="stockCuadro('seco_carnero', 'crudo')" data-stock-ingreso="seco_carnero|crudo" @change="fijarStockConIngreso('seco_carnero', 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Stock crudo de Seco de carnero'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                   <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -5156,8 +5149,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                       <span class="tf-op" aria-hidden="true">+</span>
                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Transformar Seco de carnero crudo en cocido" :data-formula="'cocido|seco_carnero'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|seco_carnero', $event.target).finally(() => { monto = null; })"></label>
-                      <span class="tf-op" aria-hidden="true">=</span>
-                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                      <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                      <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                     </div>
                   </div>
                   <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Pasar Seco de carnero de crudo a cocido'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -5221,7 +5214,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                       <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                         <div class="caja-stock-step">
-                          <input type="number" min="0" step="any" :aria-label="'Stock crudo de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'crudo')" :data-stock-ingreso="corteId + '|crudo'" @change="fijarStockConIngreso(corteId, 'crudo', $event.target)">
+                          <input type="number" min="0" step="any" :aria-label="'Stock crudo de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'crudo')" :data-stock-ingreso="corteId + '|crudo'" @change="fijarStockConIngreso(corteId, 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                         </div>
                         <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock crudo de ' + getRow(corteId).nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                         <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -5239,7 +5232,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         <p class="caja-stock-etiq">Stock actual (Cocido):</p>
                         <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                           <div class="caja-stock-step">
-                            <input type="number" min="0" step="any" :aria-label="'Stock cocido de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'cocido')" :data-stock-ingreso="corteId + '|cocido'" @change="fijarStockConIngreso(corteId, 'cocido', $event.target)">
+                            <input type="number" min="0" step="any" :aria-label="'Stock cocido de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'cocido')" :data-stock-ingreso="corteId + '|cocido'" @change="fijarStockConIngreso(corteId, 'cocido', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                           </div>
                           <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock cocido de ' + getRow(corteId).nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
                           <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
@@ -5296,7 +5289,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <p class="caja-stock-etiq" x-text="'Stock actual (' + etiquetaTipo('crudo', corteId) + '):'"></p>
                     <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
                       <div class="caja-stock-step" x-show="corteId !== 'pollo_pachamanca'">
-                        <input type="number" min="0" step="any" :aria-label="'Stock ' + etiquetaTipo('crudo', corteId).toLowerCase() + ' de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'crudo')" :data-stock-ingreso="corteId + '|crudo'" @change="cuadroPachamanca(corteId, 'crudo', $event.target)">
+                        <input type="number" min="0" step="any" :aria-label="'Stock ' + etiquetaTipo('crudo', corteId).toLowerCase() + ' de ' + getRow(corteId).nombre" :value="stockCuadro(corteId, 'crudo')" :data-stock-ingreso="corteId + '|crudo'" @change="cuadroPachamanca(corteId, 'crudo', $event.target)"><button type="button" class="caja-sr" x-data="{ id: '', tipo: 'crudo' }" x-effect="const partes = (($el.previousElementSibling && $el.previousElementSibling.getAttribute('data-stock-ingreso')) || '').split('|'); id = partes[0] || ''; tipo = partes[1] || 'crudo'" x-show="saldoRealDe(id, tipo) != null" x-cloak @click.stop="abrirMotivoSaldoReal(filaReal(id), tipo)" :aria-label="'Saldo real ' + formatNum(saldoRealDe(id, tipo))" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(saldoRealDe(id, tipo))"></span></button>
                       </div>
                       <template x-if="corteId === 'pollo_pachamanca'">
                         <div class="tf-bloque" x-data="{ ft: formulaTransformar('hijo|pierna|pollo_pachamanca'), monto: null }" x-effect="ft = formulaTransformar('hijo|pierna|pollo_pachamanca')">
@@ -5304,8 +5297,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                             <span class="tf-op" aria-hidden="true">+</span>
                             <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Transformar pierna de pollo en Pollo pachamanca" :data-formula="'hijo|pierna|pollo_pachamanca'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('hijo|pierna|pollo_pachamanca', $event.target).finally(() => { monto = null; })"></label>
-                            <span class="tf-op" aria-hidden="true">=</span>
-                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                            <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                           </div>
                         </div>
                       </template>
@@ -5329,8 +5322,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
                             <span class="tf-op" aria-hidden="true">+</span>
                             <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" :aria-label="'Transformar ' + getRow(corteId).nombre + ' de macerado a cocido'" :data-formula="claveFormula" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar(claveFormula, $event.target).finally(() => { monto = null; })"></label>
-                            <span class="tf-op" aria-hidden="true">=</span>
-                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div>
+                            <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
+                            <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><button type="button" class="tf-campo tf-campo-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Saldo real ' + formatNum(ft.sr)" title="Saldo real. Ver el motivo."><span class="tf-etiq">SR</span><span class="tf-num" x-text="formatNum(ft.sr)"></span></button></span></template>
                           </div>
                         </div>
                         <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: ' + ('Stock cocido de ' + getRow(corteId).nombre)" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
@@ -22506,6 +22499,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           });
         },
 
+        saldoRealDe(id, tipo) {
+          const row = this.filaReal(this.filaIdDePlatoTransformar(id) || id);
+          if (!row) return null;
+          return this.saldoRealTipo(row, tipo === 'cocido' ? 'cocido' : 'crudo');
+        },
+
         detalleSaldoRealTransformar(row, tipo) {
           if (!row) return null;
           const valor = this.saldoRealTipo(row, tipo);
@@ -24909,16 +24908,26 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         formulaTransformar(clave) {
           const [tipoCuadro, a, b, c] = String(clave || '').split('|');
-          const vacio = { stock: 0, transformado: 0, fijar: null, paso: 'any', entero: false };
+          const vacio = { stock: 0, transformado: 0, fijar: null, paso: 'any', entero: false, sr: null, srId: '', srTipo: 'crudo' };
           const fila = (id) => {
             const row = this.filaReal(this.filaIdDePlatoTransformar(id) || id);
             return row && this.claveDeFila[row.id] ? row : null;
           };
           const igual = (motivo) => (m) => m === motivo;
-          const cuadro = (actual, t, fijar, paso, entero) => {
+          const cuadro = (actual, t, fijar, paso, entero, srRow, srTipo) => {
             const disponible = Math.max(0, this.redondear3(actual));
             const transformado = Math.min(disponible, Math.max(0, this.redondear3(t)));
-            return { stock: this.redondear3(disponible - transformado), transformado, fijar, paso: paso || 'any', entero: !!entero };
+            const tipoSr = srTipo === 'cocido' ? 'cocido' : 'crudo';
+            return {
+              stock: this.redondear3(disponible - transformado),
+              transformado,
+              fijar,
+              paso: paso || 'any',
+              entero: !!entero,
+              sr: srRow ? this.saldoRealTipo(srRow, tipoSr) : null,
+              srId: srRow ? srRow.id : '',
+              srTipo: tipoSr
+            };
           };
 
           if (tipoCuadro === 'filete') {
@@ -24926,7 +24935,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             if (!row) return vacio;
             const t = this.sumaFormulaTransformar(row.id, 'crudo', igual(this.motivoDesde('pechuga')));
             return cuadro(this.stockCuadro('filete', 'crudo'), t,
-              (delta) => this.fijarStockFilete(this.redondear3(this.stockCuadro('filete', 'crudo') + delta)));
+              (delta) => this.fijarStockFilete(this.redondear3(this.stockCuadro('filete', 'crudo') + delta)), undefined, false, row, 'crudo');
           }
           if (tipoCuadro === 'hijo') {
             const row = fila(b);
@@ -24935,7 +24944,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const acepta = igual(this.motivoDesde(a));
             const anterior = row.id === 'sandwich' ? this.sumaFormulaTransformar(row.id, 'crudo', acepta) : 0;
             const t = this.redondear3(this.sumaFormulaTransformar(row.id, tipo, acepta) + anterior);
-            return cuadro(this.stockCuadro(row.id, tipo), t, (delta) => this.moverIngresoPlato(a, b, 'crudo', delta), '1', true);
+            return cuadro(this.stockCuadro(row.id, tipo), t, (delta) => this.moverIngresoPlato(a, b, 'crudo', delta), '1', true, row, tipo);
           }
           if (tipoCuadro === 'octavo') {
             const row = fila('octavo_pollo');
@@ -24943,7 +24952,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const corte = a === 'piernas' ? 'piernas' : 'pechugas';
             const t = this.sumaFormulaTransformar(row.id, 'crudo', igual(this.motivoDesde(corte === 'piernas' ? 'pierna' : 'pechuga')));
             return cuadro(this.octavosStockCorte(corte), t,
-              (delta) => this.fijarOctavosStock(corte, this.octavosStockCorte(corte) + delta), '1', true);
+              (delta) => this.fijarOctavosStock(corte, this.octavosStockCorte(corte) + delta), '1', true, row, 'crudo');
           }
           if (tipoCuadro === 'platoOctavo') {
             const row = fila(a);
@@ -24960,7 +24969,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               ? this.paseNetoHacia(row, 'cocido', corte)
               : (registrado ?? this.sumaFormulaTransformar(row.id, 'crudo', delOctavo));
             return cuadro(this.stockOctavoPlato(a, corte, tipo), t,
-              (delta) => this.fijarOctavoPlato(a, corte, tipo, this.redondear3(this.stockOctavoPlato(a, corte, tipo) + delta)));
+              (delta) => this.fijarOctavoPlato(a, corte, tipo, this.redondear3(this.stockOctavoPlato(a, corte, tipo) + delta)), undefined, false, row, tipo);
           }
           if (tipoCuadro === 'octavoSector') {
             const destino = this.destinosOctavoExtra().find((d) => d.id === a);
@@ -24975,7 +24984,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             // Sin cocido activo el cuadro solo muestra el stock: no hay de dónde pasar.
             const pase = row.tieneCocido && this.tienePaseCocido(row.id);
             return cuadro(this.stockCuadro(row.id, 'cocido'), pase ? this.paseNetoHacia(row, 'cocido') : 0,
-              pase ? (delta) => this.pasarCrudoACocido(a, delta) : null);
+              pase ? (delta) => this.pasarCrudoACocido(a, delta) : null, undefined, false, row, 'cocido');
           }
           if (tipoCuadro === 'tira') {
             const row = fila('tira_panceta');
@@ -24985,7 +24994,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             return cuadro(this.stockCuadro('tira_panceta', 'crudo'), t, (delta) => {
               const pancetas = Math.round(delta / 6);
               return pancetas ? this.fijarPancetasSalen(this.pancetasHoy() + pancetas) : false;
-            }, '6', true);
+            }, '6', true, row, 'crudo');
           }
           if (tipoCuadro === 'mapa') {
             const mapa = this.mapasSueltos().find((m) => m.id === a);
@@ -24998,15 +25007,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             return cuadro(this.stockCuadro(row.id, 'crudo'), t, (delta) => {
               const unidades = Math.round(delta / factor);
               return unidades ? this.fijarOrigenMapa(mapa, this.origenMapa(mapa.id) + unidades) : false;
-            }, String(factor), true);
+            }, String(factor), true, row, 'crudo');
           }
           if (tipoCuadro === 'arroz') {
             // Arroz blanco y verde, en la unidad de su cuadro (kg o porciones). Su Transformar guarda el total del período.
             const d = this.destinosArroz().find((x) => x.campo === a);
             if (!d || !this.esArrozPorcion(d)) return vacio;
             const t = this.valorCuadroArroz(d, this.ingresoTransformaArroz(d));
+            const row = fila(d.id);
             return cuadro(this.valorCuadroArroz(d, this.saldoPorcionesArroz(d)), t,
-              (delta) => this.fijarIngresoArrozCuadro(d.campo, this.redondear3(t + delta)));
+              (delta) => this.fijarIngresoArrozCuadro(d.campo, this.redondear3(t + delta)), undefined, false, row, this.tipoArrozDestino(d));
           }
           return vacio;
         },

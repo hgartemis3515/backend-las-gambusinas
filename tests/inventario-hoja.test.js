@@ -2132,6 +2132,9 @@ describe('saldo real desde el cuadro de Transformar', () => {
         pintar(app, movs);
         const det = app.ingresoDetalleTransformar('tira_panceta', 'crudo');
         expect(det.saldoReal).toMatchObject({ valor: 6, nota: 'Cierre cocina', desde: 0, hasta: 6 });
+        expect(app.formulaTransformar('tira')).toMatchObject({ sr: 6, srTipo: 'crudo', srId: 'tira_panceta' });
+        expect(app.formulaTransformar('cocido|tira_panceta').sr).toBeNull();
+        expect(app.saldoRealDe('tira_panceta', 'crudo')).toBe(6);
         expect(det.total).toBe(0);
         app.reporteDiaVista = app.vistaReporteHoja({}, movs);
         expect(app.filasReporteSaldoReal()).toEqual([
