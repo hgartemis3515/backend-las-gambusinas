@@ -2159,3 +2159,41 @@ describe('saldo real desde el cuadro de Transformar', () => {
         expect(app.motivoSaldoReal.lineas[0]).toMatchObject({ nota: 'Cierre cocina', texto: '0 → 6' });
     });
 });
+
+test('Kardex muestra el guardado de Saldo real y conserva el cierre donde se aplica', async () => {
+    const app = crearApp();
+    app.fechaHoy = () => '2026-12-08';
+    app.auditoriaFiltroPeriodo = 'ayer';
+    app.auditoriaRow = app.filaReal('arroz_blanco');
+    const fecha = '2026-12-08T03:59:00-05:00';
+    const id = (registrado) => (Date.parse(registrado) / 1000).toString(16) + '0000000000000001';
+    const movimientos = [
+        { ...mov('arroz-blanco', 'inventario', 0, fecha, 'Saldo real cocido · 48 → 0', 'cocido'),
+            _id: id('2026-12-09T00:01:08-05:00') },
+        { ...mov('arroz-blanco', 'inventario', 48, fecha, 'Saldo real cocido · 46 → 48', 'cocido'),
+            _id: id('2026-12-09T00:00:15-05:00') },
+        { ...mov('arroz-blanco', 'inventario', 46, '2026-12-07T22:00:00-05:00', 'Conteo cocido', 'cocido'),
+            _id: 'conteo-historico' }
+    ];
+    app.api = async (ruta) => ruta.includes('/movimientos')
+        ? { movimientos }
+        : { filas: [], ventas: [] };
+
+    await app.cargarAuditoria();
+    const [cero, cuarentaYOcho, conteo] = app.auditoriaMovs;
+    expect(cero.fecha).toContain('09/12/2026');
+    expect(cero.fecha).toContain('00:01:08');
+    expect(cuarentaYOcho.fecha).toContain('00:00:15');
+    expect(cero.fechaAplicada).toContain('08/12/2026');
+    expect(cero.fechaAplicada).toContain('03:59:00');
+    expect(cero.periodoTag).toBe('ayer');
+    expect(app.textoOperacionAuditoria(cero)).toBe('Saldo real');
+    expect(conteo.fecha).toBe('Ayer 22:00');
+    expect(app.textoOperacionAuditoria(conteo)).toBe('Conteo Cámara');
+
+    app.movimientosPeriodo = movimientos;
+    expect(app.lineasSaldoRealPeriodo(app.auditoriaRow, 'cocido')).toEqual([
+        expect.objectContaining({ hasta: 48, hora: expect.stringContaining('00:00:15') }),
+        expect.objectContaining({ hasta: 0, hora: expect.stringContaining('00:01:08') })
+    ]);
+});

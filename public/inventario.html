@@ -7820,6 +7820,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <option value="correccion">Solo correcciones (opcional)</option>
               <option value="ingreso">Solo Ingresos</option>
               <option value="conteo">Solo Conteo en Cámara</option>
+              <option value="saldo-real">Solo Saldo real</option>
               <option value="venta">Solo Ventas</option>
               <option value="transformacion">Solo Transformaciones</option>
             </select>
@@ -7873,7 +7874,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <tbody class="divide-y divide-[#1e1e2d]">
             <template x-for="(mov, mi) in getMovimientosFiltrados()" :key="'aud-mov-' + mov.id">
               <tr class="aud-fila hover:bg-[#1a1a2b] transition-colors" :style="'--i:' + Math.min(mi, 20)">
-                <td class="px-3 py-2.5 num-mono text-white whitespace-nowrap" x-text="mov.fecha"></td>
+                <td class="px-3 py-2.5 num-mono text-white whitespace-nowrap">
+                  <span x-text="mov.fecha"></span>
+                  <span x-show="mov.fechaAplicada" class="block text-[10px] text-[#a0a0b8]" x-text="mov.fechaAplicada ? 'Aplicado ' + mov.fechaAplicada : ''"></span>
+                </td>
                 <td class="px-2.5 py-2.5 whitespace-nowrap">
                   <span
                     class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
@@ -7893,7 +7897,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     :class="{
                       'bg-amber-950 text-amber-300 border border-amber-500/30': mov.clase === 'correccion',
                       'bg-emerald-950 text-emerald-300 border border-emerald-500/30': mov.clase === 'ingreso',
-                      'bg-blue-950 text-blue-300 border border-blue-500/30': mov.clase === 'conteo',
+                      'bg-blue-950 text-blue-300 border border-blue-500/30': mov.claseBase === 'inventario',
                       'bg-rose-950 text-rose-300 border border-rose-500/30': mov.clase === 'venta',
                       'bg-orange-950 text-orange-300 border border-orange-500/30': mov.clase === 'transformacion'
                     }"
@@ -7912,8 +7916,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </td>
                 <td class="px-2.5 py-2.5 text-right num-mono font-bold whitespace-nowrap">
                   <span
-                    :class="mov.clase === 'conteo' ? 'text-blue-300' : (Number(mov.cantidad) > 0 ? 'text-emerald-400' : (Number(mov.cantidad) < 0 ? 'text-rose-400' : 'text-[#a0a0b8]'))"
-                    x-text="mov.clase === 'conteo' ? ('= ' + formatNum(mov.cantidad)) : ((Number(mov.cantidad) > 0 ? '+' : '') + formatNum(mov.cantidad))"
+                    :class="mov.claseBase === 'inventario' ? 'text-blue-300' : (Number(mov.cantidad) > 0 ? 'text-emerald-400' : (Number(mov.cantidad) < 0 ? 'text-rose-400' : 'text-[#a0a0b8]'))"
+                    x-text="mov.claseBase === 'inventario' ? ('= ' + formatNum(mov.cantidad)) : ((Number(mov.cantidad) > 0 ? '+' : '') + formatNum(mov.cantidad))"
                   ></span>
                 </td>
                 <td class="px-2.5 py-2.5 text-right num-mono font-bold text-cyan-200 whitespace-nowrap">
@@ -19689,6 +19693,21 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return dia + ' ' + hora;
         },
 
+        fechaRegistroInventario(mov) {
+          if (mov.clase !== 'inventario') return null;
+          const id = String(mov._id || '');
+          if (!/^[0-9a-f]{24}$/i.test(id)) return null;
+          // MongoDB guarda el segundo de creación en el ObjectId. La fecha del movimiento puede ser retroactiva.
+          return parseInt(id.slice(0, 8), 16) * 1000;
+        },
+
+        fmtFechaHoraLima(fecha) {
+          return new Date(fecha).toLocaleString('es-PE', {
+            timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+          });
+        },
+
         diaDeMovimiento(fecha) {
           const t = new Date(fecha).getTime();
           if (!Number.isFinite(t)) return '';
@@ -19730,7 +19749,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         claseAuditoria(m) {
           if (!m) return 'ingreso';
-          if (m.clase === 'inventario') return 'conteo';
+          if (m.clase === 'inventario') return String(m.motivo || '').startsWith('Saldo real') ? 'saldo-real' : 'conteo';
           if (m.clase === 'egreso') return 'venta';
           if (m.clase === 'regulacion') return 'correccion';
           if (String(m.motivo || '').indexOf('Pasa a ') === 0) return 'transformacion';
@@ -19746,6 +19765,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!mov) return '';
           if (mov.clase === 'correccion') return 'Corrección (opcional)';
           if (mov.clase === 'ingreso') return 'Ingreso';
+          if (mov.clase === 'saldo-real') return 'Saldo real';
           if (mov.clase === 'conteo') return 'Conteo Cámara';
           if (mov.clase === 'venta') return 'Venta Comandas';
           return 'Transformación';
@@ -19877,6 +19897,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               items.push({
                 id: String(mv._id),
                 t: new Date(mv.fecha).getTime(),
+                registro: this.fechaRegistroInventario(mv),
                 fecha: mv.fecha,
                 claseBase: mv.clase,
                 clase: this.claseAuditoria(mv),
@@ -19915,7 +19936,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               });
             });
             const saldo = {};
-            items.sort((a, b) => a.t - b.t).forEach((it) => {
+            items.sort((a, b) => a.t - b.t || (a.registro ?? a.t) - (b.registro ?? b.t)).forEach((it) => {
               if (!it.fueraDeSaldo) {
                 const m = porClave[it.clave];
                 const key = it.clave + '|' + it.tipoProducto;
@@ -19927,7 +19948,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 it.saldoResultante = null;
               }
               it.periodoTag = this.periodoDeMovimiento(it.fecha);
-              it.fecha = this.fmtFecha(it.fecha);
+              it.fechaAplicada = it.registro != null && it.registro !== Math.floor(it.t / 1000) * 1000
+                ? this.fmtFechaHoraLima(it.fecha) : '';
+              it.fecha = it.registro == null ? this.fmtFecha(it.fecha) : this.fmtFechaHoraLima(it.registro);
             });
             this.auditoriaResumen = {
               miembros,
@@ -22541,13 +22564,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!clave) return [];
           const tipoOk = tipo === 'cocido' ? 'cocido' : 'crudo';
           return (this.movimientosPeriodo || []).filter((m) => {
-            if (!m || m.rubro !== clave || m.clase !== 'inventario') return false;
-            if (!String(m.motivo || '').startsWith('Saldo real')) return false;
+            if (!m || m.rubro !== clave || this.claseAuditoria(m) !== 'saldo-real') return false;
             return (m.tipoProducto === 'cocido' ? 'cocido' : 'crudo') === tipoOk;
-          }).sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).map((m) => {
+          }).sort((a, b) => new Date(a.fecha) - new Date(b.fecha)
+            || (this.fechaRegistroInventario(a) ?? 0) - (this.fechaRegistroInventario(b) ?? 0)).map((m) => {
             const paso = this.parsePasoSaldoReal(m.motivo) || {};
             const hasta = paso.hasta == null ? (Number(m.cantidad) || 0) : paso.hasta;
-            return { hora: this.horaVenta(m.fecha), nota: paso.nota || '', desde: paso.desde, hasta, texto: this.textoPasoSaldoReal({ desde: paso.desde, hasta }) };
+            const registro = this.fechaRegistroInventario(m);
+            const hora = registro == null ? this.horaVenta(m.fecha) : this.fmtFechaHoraLima(registro);
+            return { hora, nota: paso.nota || '', desde: paso.desde, hasta, texto: this.textoPasoSaldoReal({ desde: paso.desde, hasta }) };
           });
         },
 
