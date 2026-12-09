@@ -197,7 +197,7 @@ function errorHttp(error, res) {
 router.get('/inventario/kardex', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const data = req.query.carta === '1'
-            ? await inventario.kardexCarta(req.query.desde, req.query.hasta, req.query.ciclo)
+            ? await inventario.kardexCarta(req.query.desde, req.query.hasta, req.query.ciclo, req.query.turno)
             : await inventario.kardex(req.query.desde, req.query.hasta, req.query.ciclo);
         res.json({ success: true, ...data });
     } catch (error) {
@@ -207,8 +207,8 @@ router.get('/inventario/kardex', adminAuth, checkPermission('ver-inventario'), a
 
 router.put('/inventario/descuadres/omitidos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
-        const { desde, hasta, ciclo } = req.query;
-        await inventario.omitirDescuadre(desde, hasta, ciclo, req.body?.aviso);
+        const { desde, hasta, ciclo, turno } = req.query;
+        await inventario.omitirDescuadre(desde, hasta, ciclo, req.body?.aviso, turno);
         res.json({ success: true });
     } catch (error) {
         errorHttp(error, res);

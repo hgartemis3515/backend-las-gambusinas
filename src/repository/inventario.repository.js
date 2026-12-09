@@ -12,9 +12,14 @@ const { egresosVentaHasta, invalidarCacheVentas } = require('../utils/inventario
 const { semillaCocido, validarCocidoConfig, esMateria, esPlatoOctavoVenta, perfilRubro } = require('../utils/inventarioCascadaVenta');
 const Rubro = require('../database/models/inventarioRubro.model');
 const Reporte = require('../database/models/inventarioReporte.model');
+const CierreCaja = require('../database/models/cierreCajaRestaurante.model');
+const { FILTRO_CIERRE_VIGENTE } = require('../utils/cierreCajaReversion');
+const { obtenerTurnosDia } = require('../utils/cierreCajaTurnosDia');
 const logger = require('../utils/logger');
 
 const SELECT_LIBRO = 'rubro nombre tipoProducto clase cantidad fecha motivo paseTipo reviertePase conteoUnificado';
+// Los cierres anteriores conservan el cálculo de inventario con el que se registraron.
+const INICIO_TURNOS_INVENTARIO = '2026-12-08';
 const PLATOS_OCTAVO = ['arroz-pollo', 'caldo-pollo', 'pollo-olla'];
 let activacionSoloCocido;
 
@@ -115,6 +120,37 @@ function hoy() {
     return rango(d, d, '04');
 }
 
+async function rangoHoja(desde, hasta, ciclo, turno) {
+    const pedido = (desde || hasta) ? rango(desde || hasta, hasta || desde, ciclo) : hoy();
+    if (!turno) return ampliarTramoAlDia(pedido.desde, pedido.hasta);
+    if (!['dia', 'noche'].includes(turno) || String(ciclo) !== '04'
+        || !esSoloFechaYMD(desde) || desde !== (hasta || desde) || desde < INICIO_TURNOS_INVENTARIO) {
+        throw Object.assign(new Error('Selecciona un día operativo para consultar el turno.'), { statusCode: 400 });
+    }
+    const { primerCierreAt } = await obtenerTurnosDia(CierreCaja, pedido.desde);
+    if (!primerCierreAt) {
+        throw Object.assign(new Error('El día todavía no tiene un primer cierre de caja.'), { statusCode: 409 });
+    }
+    return turno === 'dia'
+        ? { desde: pedido.desde, hasta: new Date(+primerCierreAt - 1) }
+        : { desde: primerCierreAt, hasta: pedido.hasta };
+}
+
+async function cortesTurnoHasta(hasta) {
+    const inicio = boundsDiaOperativo(INICIO_TURNOS_INVENTARIO).inicio;
+    if (hasta < inicio) return [];
+    const cierres = await CierreCaja.find({
+        ...FILTRO_CIERRE_VIGENTE,
+        fechaCierre: { $gt: inicio, $lte: hasta }
+    }).sort({ fechaCierre: 1 }).select('fechaCierre -_id').lean();
+    const primeros = new Map();
+    for (const { fechaCierre } of cierres) {
+        const dia = ymdOperativo(fechaCierre);
+        if (!primeros.has(dia)) primeros.set(dia, fechaCierre);
+    }
+    return [...primeros.values()];
+}
+
 function fechaMovimiento(valor) {
     if (!valor) return new Date();
     const f = new Date(valor);
@@ -145,11 +181,10 @@ async function kardex(desdeStr, hastaStr, ciclo) {
     return { desde, hasta, filas };
 }
 
-async function listarMovimientos({ plato, tipo, desde, hasta, ciclo }) {
+async function listarMovimientos({ plato, tipo, desde, hasta, ciclo, turno }) {
     const filtro = {};
-    if (desde || hasta) {
-        const r0 = rango(desde || hasta, hasta || desde, ciclo);
-        const r = ampliarTramoAlDia(r0.desde, r0.hasta);
+    if (desde || hasta || turno) {
+        const r = await rangoHoja(desde, hasta, ciclo, turno);
         filtro.fecha = { $gte: r.desde, $lte: r.hasta };
     }
     if (plato && mongoose.Types.ObjectId.isValid(plato)) filtro.plato = plato;
@@ -395,11 +430,12 @@ function porClave(lista) {
 async function filasCartaEn(desde, hasta) {
     const mapas = await leerGuardados().catch(() => []);
     const productos = await leerProductos().catch(() => []);
-    const [guardados, ventasPack, umbrales, opciones] = await Promise.all([
+    const [guardados, ventasPack, umbrales, opciones, cortesTurno] = await Promise.all([
         movimientosLibro(hasta),
         egresosVentaHasta(hasta),
         umbralesRubro(),
-        opcionesCocido()
+        opcionesCocido(),
+        cortesTurnoHasta(hasta)
     ]);
     const libro = armarLibro({
         movimientos: guardados,
@@ -408,7 +444,8 @@ async function filasCartaEn(desde, hasta) {
         umbrales,
         extras: extrasConProductos(mapas, productos),
         desde,
-        hasta
+        hasta,
+        cortesTurno
     });
     return { filas: libro.filas, ventas: libro.ventas, cocidoOpciones: opciones };
 }
@@ -470,13 +507,10 @@ async function persistirCierre(fecha, previo) {
     ).lean();
 }
 
-async function kardexCarta(desdeStr, hastaStr, ciclo) {
+async function kardexCarta(desdeStr, hastaStr, ciclo, turno) {
     const operativo = String(ciclo) === '04';
-    const pedido = (desdeStr || hastaStr)
-        ? rango(desdeStr, hastaStr || desdeStr, ciclo)
-        : hoy();
-    const { desde, hasta } = ampliarTramoAlDia(pedido.desde, pedido.hasta);
-    const mismoDia = desdeStr && desdeStr === (hastaStr || desdeStr) ? String(desdeStr) : '';
+    const { desde, hasta } = await rangoHoja(desdeStr, hastaStr, ciclo, turno);
+    const mismoDia = !turno && desdeStr && desdeStr === (hastaStr || desdeStr) ? String(desdeStr) : '';
     const [{ filas, ventas, cocidoOpciones }, doc, carta, transformaciones] = await Promise.all([
         filasCartaEn(desde, hasta),
         MapaSemantico.findOne({ clave: claveDescuadresOmitidos(desde, hasta) }).select('descuadresOmitidos').lean(),
@@ -522,15 +556,14 @@ function claveDescuadresOmitidos(desde, hasta) {
     return 'descuadres-omitidos:' + desde.toISOString() + ':' + hasta.toISOString();
 }
 
-async function omitirDescuadre(desdeStr, hastaStr, ciclo, aviso) {
+async function omitirDescuadre(desdeStr, hastaStr, ciclo, aviso, turno) {
     const firmaValida = /^[a-z0-9][a-z0-9_-]{0,79}\|(crudo|cocido)\|(emergencia|apertura|conteo)(\|-?\d{1,15}(\.\d{1,3})?){1,3}$/;
     if (typeof aviso !== 'string' || !firmaValida.test(aviso)) {
         const err = new Error('Aviso de descuadre inválido');
         err.statusCode = 400;
         throw err;
     }
-    const pedido = rango(desdeStr, hastaStr, ciclo);
-    const { desde, hasta } = ampliarTramoAlDia(pedido.desde, pedido.hasta);
+    const { desde, hasta } = await rangoHoja(desdeStr, hastaStr, ciclo, turno);
     await MapaSemantico.updateOne(
         { clave: claveDescuadresOmitidos(desde, hasta) },
         { $addToSet: { descuadresOmitidos: aviso } },
@@ -818,23 +851,7 @@ async function guardarUmbralRubro(clave, body) {
 
 async function alertasRubro() {
     const hasta = new Date();
-    const [guardados, ventasPack, umbrales, opciones, mapas, productos] = await Promise.all([
-        movimientosLibro(hasta),
-        egresosVentaHasta(hasta),
-        umbralesRubro(),
-        opcionesCocido(),
-        leerGuardados().catch(() => []),
-        leerProductos().catch(() => [])
-    ]);
-    const { filas } = armarLibro({
-        movimientos: guardados,
-        ventas: ventasPack.ventas,
-        opciones: porClave(opciones),
-        umbrales,
-        extras: extrasConProductos(mapas, productos),
-        desde: hasta,
-        hasta
-    });
+    const { filas } = await filasCartaEn(hasta, hasta);
     return alertasDeFilas(filas);
 }
 

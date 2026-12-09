@@ -8247,7 +8247,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </div>
       </div>
       <p class="teclado-transformar-conversion" x-show="tecladoTransformar.formula && tecladoTransformar.formula.conversion" x-cloak>
-        1 pecho = <span x-text="tecladoTransformar.formula.conversion"></span> sándwiches. El ingreso no usa esta conversión.
+        1 pecho = <span x-text="tecladoTransformar.formula?.conversion"></span> sándwiches. El ingreso no usa esta conversión.
       </p>
       <div class="teclado-transformar-teclas">
         <template x-for="tecla in ['7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '⌫', '0', ',']" :key="tecla">
@@ -9054,7 +9054,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   <button type="button" class="px-2.5 py-1 rounded-lg bg-[#d4af37] text-[#1a1200] text-[11px] font-extrabold cursor-pointer disabled:opacity-40" :disabled="!!descuadreGuardando" @click="resolverDescuadre(item, 'crudo')">Pasar crudo a cocido</button>
                 </template>
                 <template x-if="item.clase === 'emergencia'">
-                  <button type="button" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer disabled:opacity-40" :disabled="!!descuadreGuardando" @click="resolverDescuadre(item, 'ingreso')">Ingresar lo que falta</button>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer disabled:opacity-40" :disabled="!!descuadreGuardando" @click="resolverDescuadre(item, 'ingreso')">Ingresar lo que falta</button>
+                    <button type="button" class="px-2.5 py-1 rounded-lg border border-teal-500 text-teal-200 text-[11px] font-bold cursor-pointer disabled:opacity-40" :disabled="!!descuadreGuardando" @click="abrirSaldoReal(filaReal(item.id), item.tipo)">Saldo real</button>
+                  </div>
                 </template>
                 <template x-if="item.clase === 'apertura'">
                   <button type="button" class="px-2.5 py-1 rounded-lg border border-amber-500 text-amber-300 text-[11px] font-bold cursor-pointer disabled:opacity-40" :disabled="!!descuadreGuardando" @click="resolverDescuadre(item, 'apertura')">Volver a lo que quedó ayer</button>
@@ -12668,7 +12671,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const id = periodo || 'hoy';
           if (window.TurnosDiaNoche && window.TurnosDiaNoche.esSegmento(id)) {
             const dia = this.ymdOperativo();
-            return { desde: dia, hasta: dia };
+            return { desde: dia, hasta: dia, ...(id === 'dia' || id === 'noche' ? { turno: id } : {}) };
           }
           if (id === 'ayer') {
             const ayer = this.diaOffset(hoy, -1);
@@ -12761,6 +12764,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try { data = await this.api('/cierre-caja/turnos-dia'); } catch (e) { data = null; }
           const prev = this.periodo;
           const prevT = this.periodoTransformar;
+          const cortePrevio = this.primerCierreHoyAt;
           const lima = this.turnosLimaYMD;
           const visto = this._periodoActivoVisto;
           const auto = this._turnosAutoNocheHecho;
@@ -12783,7 +12787,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.turnosLimaYMD = limaFin;
           this._periodoActivoVisto = vistoFin;
           this._turnosAutoNocheHecho = autoFin;
-          if (recargar && (this.periodo !== prev || this.periodoTransformar !== prevT)) await this.cargarKardex();
+          if (recargar && (this.periodo !== prev || this.periodoTransformar !== prevT || cortePrevio !== this.primerCierreHoyAt)) {
+            await this.cargarKardex();
+          }
         },
 
         irA(tab) {
@@ -14575,7 +14581,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         queryRango(r) {
-          return 'ciclo=04&desde=' + encodeURIComponent(r.desde) + '&hasta=' + encodeURIComponent(r.hasta);
+          return 'ciclo=04&desde=' + encodeURIComponent(r.desde) + '&hasta=' + encodeURIComponent(r.hasta)
+            + (r.turno ? '&turno=' + encodeURIComponent(r.turno) : '');
         },
 
         claseUsoVenta(uso) {
@@ -15235,6 +15242,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             v[tipo === 'cocido' ? 'deudaPlatosCocido' : 'deudaPlatos'] = Array.isArray(p.deudaPlatos) ? p.deudaPlatos : [];
             poner('cierreAnterior', Number(p.cierreAnterior) || 0);
             poner('ajusteApertura', Number(p.ajusteApertura) || 0);
+            poner('ajusteEmergencia', Number(p.ajusteEmergencia) || 0);
             poner('ingreso', Number(p.ingresoBruto) || 0);
             poner('correccion', (Number(p.regulacion) || 0) + (Number(p.ajuste) || 0));
             poner('venta', (Number(p.egreso) || 0) + (Number(p.venta) || 0));
@@ -15246,7 +15254,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           };
           carga(crudo, 'crudo');
           carga(cocido, 'cocido');
-          const bases = ['saldoAnterior', 'cierreAnterior', 'ajusteApertura', 'ingreso', 'correccion', 'venta', 'transformacion', 'cubierta'];
+          const bases = ['saldoAnterior', 'cierreAnterior', 'ajusteApertura', 'ajusteEmergencia', 'ingreso', 'correccion', 'venta', 'transformacion', 'cubierta'];
           const mover = (de, a) => {
             bases.forEach((b) => {
               v[b + a] = (Number(v[b + a]) || 0) + (Number(v[b + de]) || 0);
@@ -18516,6 +18524,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         // La hoja en pantalla es el día de hoy (no un turno ni un rango).
         vistaEsHoy() {
           const r = this.rangoVista() || {};
+          if (r.turno === 'noche') return false;
           const hoy = this.ymdOperativo();
           const dia = (v) => String(v || '').slice(0, 10);
           return dia(r.desde) === hoy && dia(r.hasta) === hoy;
@@ -18692,7 +18701,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         // Emergencia: se restó más de lo que había. Se ve en este día; mañana abre en 0.
         emergenciaTipo(row, tipo) {
           if (!row || this.esFilaPapas(row) || this.emergenciaDeArrozConPollo(row)) return false;
-          return this.quedaSinTopeTipo(row, tipo) < -0.0004;
+          return this.faltantePendienteTipo(row, tipo) < -0.0004;
+        },
+
+        faltantePendienteTipo(row, tipo) {
+          return Math.min(0, this.redondear3(this.quedaSinTopeTipo(row, tipo) + this.valorTipo(row, 'ajusteEmergencia', tipo)));
         },
 
         emergenciaFila(row) {
@@ -18703,7 +18716,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         tituloQueda(row, tipo) {
           const emergencia = tipo ? this.emergenciaTipo(row, tipo) : this.emergenciaFila(row);
           if (!emergencia) return 'Queda';
-          const n = tipo ? this.quedaSinTopeTipo(row, tipo) : this.tiposDe(row).reduce((a, t) => a + Math.min(0, this.quedaSinTopeTipo(row, t)), 0);
+          const n = tipo ? this.faltantePendienteTipo(row, tipo) : this.tiposDe(row).reduce((a, t) => a + this.faltantePendienteTipo(row, t), 0);
           return 'Emergencia: faltan ' + this.formatNum(Math.abs(n)) + '. Se restó más de lo que había. Resuélvelo en Descuadre.';
         },
 
@@ -18725,8 +18738,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const tipos = tipo ? [tipo] : this.tiposDe(row);
           const ayer = this.redondear3(tipos.reduce((a, t) => a + this.valorTipo(row, 'cierreAnterior', t), 0));
           const ajuste = this.ajusteAperturaFila(row, tipo);
-          if (Math.abs(ajuste) < 0.0005) return 'Lo que quedó el día anterior: ' + this.formatNum(ayer);
-          return 'El día anterior quedó ' + this.formatNum(ayer) + '. Ajuste de apertura: ' + (ajuste > 0 ? '+' : '−') + this.formatNum(Math.abs(ajuste)) + '.';
+          const cierre = this.periodoVista() === 'noche' ? 'en el turno Día' : 'el día anterior';
+          if (Math.abs(ajuste) < 0.0005) return 'Lo que quedó ' + cierre + ': ' + this.formatNum(ayer);
+          return 'Quedó ' + this.formatNum(ayer) + ' ' + cierre + '. Ajuste de apertura: ' + (ajuste > 0 ? '+' : '−') + this.formatNum(Math.abs(ajuste)) + '.';
         },
 
         // Tres situaciones distintas, cada una con su salida:
@@ -18757,9 +18771,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.tiposDe(row).forEach((tipo) => {
               const base = { id: row.id, nombre: row.nombre, tipo, etiqueta: this.etiquetaTipo(tipo, row) };
               const firma = (clase, ...cifras) => [this.claveDeFila[row.id], tipo, clase, ...cifras.map((v) => this.redondear3(v))].join('|');
-              const sinTope = this.quedaSinTopeTipo(row, tipo);
-              if (sinTope < -0.0004 && !this.emergenciaDeArrozConPollo(row)) {
-                const falta = this.redondear3(-sinTope);
+              if (this.emergenciaTipo(row, tipo)) {
+                const falta = -this.faltantePendienteTipo(row, tipo);
                 const crudoLibre = this.crudoLibreParaCocido(row, tipo);
                 out.push(Object.assign({}, base, {
                   clase: 'emergencia', orden: 0, falta, crudoLibre, firma: firma('emergencia', falta),
@@ -18837,6 +18850,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return this.diaOffset(hasta, 1) + 'T03:59:00-05:00';
         },
 
+        fechaSaldoRealVista() {
+          if (this.rangoVista().turno === 'dia') {
+            const corte = Date.parse(this.primerCierreHoyAt);
+            if (Number.isFinite(corte)) return new Date(corte - 1).toISOString();
+          }
+          return this.fechaCierreVista();
+        },
+
         async resolverDescuadre(item, accion) {
           if (!item || this.descuadreGuardando) return;
           this.descuadreGuardando = item.id + '|' + item.tipo + '|' + item.clase;
@@ -18861,7 +18882,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.toastMessage = row.nombre + ': abre otra vez con lo que quedó el día anterior.';
             return;
           }
-          let falta = this.redondear3(-Math.min(0, this.quedaSinTopeTipo(row, item.tipo)));
+          let falta = -this.faltantePendienteTipo(row, item.tipo);
           if (!(falta > 0)) return;
           if (accion === 'crudo') {
             const n = Math.round(Math.min(falta, this.crudoLibreParaCocido(row, item.tipo)));
@@ -19009,7 +19030,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         faltanteCelda(row, tipo) {
           return this.redondear3(this.filasDelGrupo(row).reduce((suma, fila) => {
             if (this.esFilaPapas(fila)) return suma;
-            return suma + this.tiposDelCuadro(fila, tipo).reduce((a, t) => a + Math.min(0, this.quedaSinTopeTipo(fila, t)), 0);
+            return suma + this.tiposDelCuadro(fila, tipo).reduce((a, t) => a + this.faltantePendienteTipo(fila, t), 0);
           }, 0));
         },
 
@@ -19032,12 +19053,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         faltantesStock(row) {
           const aviso = this.grupoAvisoSinStock(row);
           return this.filasDelGrupo(row).flatMap((fila) => this.tiposDe(fila).filter((tipo) => {
-            if (this.esFilaPapas(fila) || this.quedaSinTopeTipo(fila, tipo) >= -0.0004) return false;
+            if (this.esFilaPapas(fila) || this.faltantePendienteTipo(fila, tipo) >= -0.0004) return false;
             return aviso || this.emergenciaTipo(fila, tipo);
           }).map((tipo) => ({
             id: fila.id + '|' + tipo,
             nombre: fila.nombre + (fila.tieneCocido ? (aviso ? ' · ' + this.etiquetaTipo(tipo, fila) : ' (' + this.etiquetaTipo(tipo, fila) + ')') : ''),
-            cantidad: this.redondear3(-this.quedaSinTopeTipo(fila, tipo)),
+            cantidad: -this.faltantePendienteTipo(fila, tipo),
             unidad: fila.unidad || 'unid',
             avisoSinStock: aviso
           })));
@@ -19373,7 +19394,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         tituloVentaCocido(row) {
           if (!this.emergenciaFila(row)) return 'Total del detalle de ventas de este producto.';
-          const falta = this.tiposDe(row).reduce((a, t) => a + Math.min(0, this.quedaSinTopeTipo(row, t)), 0);
+          const falta = this.tiposDe(row).reduce((a, t) => a + this.faltantePendienteTipo(row, t), 0);
           return 'Emergencia: se restó más de lo que había. Faltan ' + this.formatNum(Math.abs(falta)) + '. Resuélvelo en Descuadre.';
         },
 
@@ -20165,6 +20186,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         // Primer instante del día que se ve: el ajuste de apertura es de ese día, no del anterior.
         fechaSaldoAnterior() {
           const rango = typeof this.rangoVista === 'function' ? this.rangoVista() : this.rangoPeriodo();
+          if (rango.turno === 'noche' && this.primerCierreHoyAt) return this.primerCierreHoyAt;
           const desde = String((rango || {}).desde || '');
           const ymd = /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : this.ymdOperativo(desde || undefined);
           return ymd + 'T04:00:00-05:00';
@@ -22273,7 +22295,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const desde = this.instanteRango(tramo.desde, false);
           const hasta = this.instanteRango(tramo.hasta, true);
           const segmento = tramo === rango ? null : this.turnosSegmentos?.find((s) => s.id === periodo);
-          const exclusiones = (tramo.excluir || []).map((r) => [Date.parse(r.desde), Date.parse(r.hasta) - (r.abierto ? 0 : 1)]);
+          const exclusiones = (rango.turno === 'noche' ? [] : (tramo.excluir || []))
+            .map((r) => [Date.parse(r.desde), Date.parse(r.hasta) - (r.abierto ? 0 : 1)]);
           const fin = segmento && periodo !== 'noche' && !segmento.abierto ? hasta - 1 : hasta;
           return { desde, fin, exclusiones, acotado: tramo !== rango };
         },
@@ -22463,14 +22486,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         rangoTurnoCuadro() {
           const TD = window.TurnosDiaNoche;
-          const ymd = TD ? TD.limaYMD() : this.fechaHoy();
           const p = this.periodoVista();
+          const ymd = p === 'ayer' ? this.rangoVista().desde : (TD ? TD.limaYMD() : this.fechaHoy());
           if (TD && TD.esSegmento(p)) {
             const r = TD.rangoDe(p, this);
             if (r) return r;
           }
           if (TD) return { desde: TD.limaDayStart(ymd).toISOString(), hasta: TD.limaDayEnd(ymd).toISOString() };
-          return { desde: ymd + 'T04:00:00-05:00', hasta: ymd + 'T23:59:59-05:00' };
+          return { desde: ymd + 'T04:00:00-05:00', hasta: this.diaOffset(ymd, 1) + 'T03:59:59.999-05:00' };
         },
 
         instanteRango(valor, fin) {
@@ -22801,10 +22824,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const TD = window.TurnosDiaNoche;
           if (!TD || !TD.esSegmento(this.periodoVista()) || !rango) return;
           const inicio = TD.limaDayStart(TD.limaYMD()).getTime();
-          if (!(this.instanteRango(rango.desde, false) > inicio + 1500)) return;
+          if (rango.turno !== 'noche' && !(this.instanteRango(rango.desde, false) > inicio + 1500)) return;
           const q = this.queryRango(rango);
           try {
-            const data = await this.api('/inventario/movimientos?' + this.queryRango({ desde: new Date(inicio).toISOString(), hasta: rango.hasta }));
+            const hasta = new Date(this.instanteRango(rango.hasta, true)).toISOString();
+            const data = await this.api('/inventario/movimientos?' + this.queryRango({ desde: new Date(inicio).toISOString(), hasta }));
             if (q !== this.queryRango(this.rangoVista())) return;
             this.movimientosOctavoDia = (data && data.movimientos) || [];
           } catch (e) { /* La lista del período queda disponible para el detalle de sectores. */ }
@@ -25288,7 +25312,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             }
             const actual = this.saldoRealTipo(fila, linea.tipo);
             const valor = this.redondear3(n);
-            if (actual != null && Math.abs(actual - valor) < 0.0005) continue;
+            if (actual != null && Math.abs(actual - valor) < 0.0005 && !this.emergenciaTipo(fila, linea.tipo)) continue;
             cambios.push({ tipo: linea.tipo, valor });
           }
           if (!cambios.length) {
@@ -25301,11 +25325,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             for (const c of cambios) {
               const previo = this.saldoRealTipo(fila, c.tipo);
               const desde = previo == null ? this.stockCuadro(fila.id, c.tipo) : previo;
-              await this.paso(clave, c.tipo, c.valor, this.armarMotivoSaldoReal(c.tipo, desde, c.valor, nota), 'inventario', fila.nombre, this.fechaCierreVista());
+              await this.paso(clave, c.tipo, c.valor, this.armarMotivoSaldoReal(c.tipo, desde, c.valor, nota), 'inventario', fila.nombre, this.fechaSaldoRealVista());
             }
             await this.cargarKardex();
             this.saldoRealCuadro = null;
-            this.toastMessage = fila.nombre + ': saldo real guardado. El día siguiente abre con ese saldo anterior.';
+            this.toastMessage = fila.nombre + ': saldo real guardado.';
           } catch (e) {
             this.toastMessage = (e && e.message) || 'No se guardó el saldo real';
           } finally {
@@ -25342,9 +25366,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             const previo = this.saldoRealTipo(row, tipo);
             const desde = previo == null ? this.stockCuadro(row.id, tipo) : previo;
-            await this.paso(clave, tipo, n, this.armarMotivoSaldoReal(tipo, desde, n, nota), 'inventario', row.nombre, this.fechaCierreVista());
+            await this.paso(clave, tipo, n, this.armarMotivoSaldoReal(tipo, desde, n, nota), 'inventario', row.nombre, this.fechaSaldoRealVista());
             await this.cargarKardex();
-            this.toastMessage = row.nombre + ': saldo real ' + this.formatNum(n) + '. El día siguiente abre con ese saldo anterior.';
+            this.toastMessage = row.nombre + ': saldo real guardado (' + this.formatNum(n) + ').';
           } catch (e) {
             this.toastMessage = (e && e.message) || 'No se guardó el saldo real';
           }

@@ -820,23 +820,29 @@ test('el saldo real de la tabla queda en guion y el día siguiente lo usa como s
     expect(app.saldoRealTipo(app.filaReal('helados'), 'crudo')).toBe(null);
 });
 
-test('hoy muestra Debes en saldo anterior y lo resta del ingreso total', () => {
-    const { ymdOperativo, boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
-    const hoy = ymdOperativo();
-    const ayer = ymdOperativo(new Date(boundsDiaOperativo(hoy).inicio.getTime() - 1000));
-    const app = crearApp();
-    const horaD = (ymd, h) => ymd + 'T' + h + ':00-05:00';
-    pintar(app, [
-        mov('helados', 'ingreso', 12, horaD(hoy, '09:00'))
-    ], [
-        { rubro: 'helados', cantidad: 2, fecha: horaD(ayer, '12:00'), nombre: 'Helado de lúcuma', motivo: 'Venta (reportes)', detalle: [] },
-        { rubro: 'helados', cantidad: 5, fecha: horaD(hoy, '13:00'), nombre: 'Helado de fresa', motivo: 'Venta (reportes)', detalle: [] }
-    ], hoy);
-    const row = app.filaReal('helados');
-    expect(String(app.textoSaldoAnteriorCelda(row))).toBe('0');
-    expect(app.deudaSaldoAnteriorCelda(row)).toBe(0);
-    expect(app.cifraIngresoTabla(row, 'ingresoTotal')).toBe(12);
-    expect(app.calcSaldoTipo(row, 'crudo')).toBe(7);
+test('la hoja omite del saldo anterior la deuda del 29 de noviembre', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00-05:00') });
+    try {
+        const hoy = '2026-11-30';
+        const ayer = '2026-11-29';
+        const app = crearApp();
+        app.ymdOperativo = () => hoy;
+        app.fechaHoy = () => hoy;
+        const horaD = (ymd, h) => ymd + 'T' + h + ':00-05:00';
+        pintar(app, [
+            mov('helados', 'ingreso', 12, horaD(hoy, '09:00'))
+        ], [
+            { rubro: 'helados', cantidad: 2, fecha: horaD(ayer, '12:00'), nombre: 'Helado de lúcuma', motivo: 'Venta (reportes)', detalle: [] },
+            { rubro: 'helados', cantidad: 5, fecha: horaD(hoy, '13:00'), nombre: 'Helado de fresa', motivo: 'Venta (reportes)', detalle: [] }
+        ], hoy);
+        const row = app.filaReal('helados');
+        expect(String(app.textoSaldoAnteriorCelda(row))).toBe('0');
+        expect(app.deudaSaldoAnteriorCelda(row)).toBe(0);
+        expect(app.cifraIngresoTabla(row, 'ingresoTotal')).toBe(12);
+        expect(app.calcSaldoTipo(row, 'crudo')).toBe(7);
+    } finally {
+        jest.useRealTimers();
+    }
 });
 
 test('Debes del 30/11/2026 dice la comanda y el día, y omite el 26 de noviembre', () => {
@@ -1514,9 +1520,10 @@ describe('descarga manual de octavos en el modal de ventas', () => {
         app._movimientosRangoKardex = app.queryRango(app.rangoPeriodoTransformar());
 
         for (const [periodo, totalSector, totalPescado] of [
-            ['hoy', 15, 14], ['dia', 2, 6], ['noche', 9, 8], ['caja-2', 4, 0], ['hoy', 15, 14]
+            ['hoy', 15, 14], ['dia', 2, 6], ['noche', 13, 8], ['caja-2', 4, 0], ['hoy', 15, 14]
         ]) {
             app.periodoTransformar = periodo;
+            app._movimientosRangoKardex = app.queryRango(app.rangoPeriodoTransformar());
             expect(app.totalVentaFiltro(sector)).toBe(totalSector);
             app.abrirVentaSectorOctavo(beata);
             expect(app.ventaInfo.total).toBe(totalSector);
@@ -2196,4 +2203,35 @@ test('Kardex muestra el guardado de Saldo real y conserva el cierre donde se apl
         expect.objectContaining({ hasta: 48, hora: expect.stringContaining('00:00:15') }),
         expect.objectContaining({ hasta: 0, hora: expect.stringContaining('00:01:08') })
     ]);
+});
+
+test('guardar Saldo real cero resuelve la emergencia hasta que vuelve a faltar stock', async () => {
+    const app = crearApp({}, { TurnosDiaNoche: { esSegmento: (p) => p === 'dia' } });
+    app.periodo = 'dia';
+    app.ymdOperativo = () => '2026-11-11';
+    app.primerCierreHoyAt = hora('16:00');
+    const rubro = 'arroz-blanco';
+    const arroz = app.filaReal('arroz_blanco');
+    const movimientos = [mov(rubro, 'egreso', 7, hora('12:00'), 'Venta manual', 'cocido')];
+    pintar(app, movimientos);
+    expect(app.emergenciaFila(arroz)).toBe(true);
+    expect(app.emergenciaCelda(arroz)).toBe(true);
+    expect(app.filasDescuadre().find((f) => f.id === arroz.id)).toMatchObject({ clase: 'emergencia', falta: 7 });
+
+    app.paso = jest.fn(async (...args) => {
+        const [rubro, tipo, n, motivo, clase, , fecha] = args;
+        movimientos.push(mov(rubro, clase, n, fecha, motivo, tipo));
+    });
+    app.cargarKardex = async () => pintar(app, movimientos);
+    await app.registrarSaldoReal(arroz.id, 'cocido', 0, '');
+    expect(app.paso).toHaveBeenCalledWith(rubro, 'cocido', 0, expect.stringContaining('Saldo real'),
+        'inventario', 'Arroz blanco', '2026-11-11T20:59:59.999Z');
+    expect(app.quedaSinTopeTipo(arroz, 'cocido')).toBe(-7);
+    expect(app.emergenciaFila(arroz)).toBe(false);
+    expect(app.emergenciaCelda(arroz)).toBe(false);
+    expect(app.filasDescuadre().filter((f) => f.id === arroz.id)).toEqual([]);
+
+    movimientos.push(mov(rubro, 'egreso', 2, hora('18:00'), 'Venta manual', 'cocido'));
+    pintar(app, movimientos);
+    expect(app.filasDescuadre().find((f) => f.id === arroz.id)).toMatchObject({ clase: 'emergencia', falta: 2 });
 });

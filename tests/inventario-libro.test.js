@@ -137,22 +137,60 @@ test('el saldo real no mueve el queda de hoy y abre el día siguiente', () => {
     expect(fila(dia(manana, movs, ventas), 'helados')).toMatchObject({ saldoInicial: 8, venta: 0, queda: 8 });
 });
 
-test('hoy abre debiendo lo vendido ayer sin stock y lo resta del ingreso total', () => {
-    const hoy = require('../src/utils/diaOperativoRestaurante').ymdOperativo();
-    const ayer = require('../src/utils/diaOperativoRestaurante').ymdOperativo(new Date(boundsDiaOperativo(hoy).inicio.getTime() - 1000));
-    const movs = [mov('helados', 'ingreso', 12, hora(hoy, '09:00'))];
-    const ventas = [
-        venta('helados', 2, hora(ayer, '12:00'), 'Helado de lúcuma'),
-        venta('helados', 5, hora(hoy, '13:00'), 'Helado de fresa')
+test('la venta del 29 de noviembre sin stock no se arrastra al día siguiente', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00-05:00') });
+    try {
+        const hoy = '2026-11-30';
+        const ayer = '2026-11-29';
+        const movs = [mov('helados', 'ingreso', 12, hora(hoy, '09:00'))];
+        const ventas = [
+            venta('helados', 2, hora(ayer, '12:00'), 'Helado de lúcuma'),
+            venta('helados', 5, hora(hoy, '13:00'), 'Helado de fresa')
+        ];
+        expect(fila(dia(ayer, movs, ventas), 'helados')).toMatchObject({ saldoInicial: 0, venta: 2, sinTope: -2 });
+        expect(fila(dia(hoy, movs, ventas), 'helados')).toMatchObject({
+            saldoInicial: 0, ingresoBruto: 12, total: 12, venta: 5, sinTope: 7, queda: 7, deudaPlatos: []
+        });
+        expect(fila(dia('2026-11-11', [
+            mov('helados', 'ingreso', 12, hora('2026-11-11', '09:00'))
+        ], [venta('helados', 2, hora('2026-11-10', '12:00'), 'Helado de lúcuma')]), 'helados').saldoInicial).toBe(0);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test.each([0, null])('Noche abre con el cierre de Día, con Saldo real %s', (declarado) => {
+    const ymd = '2026-12-08';
+    const rubro = 'arroz-blanco';
+    const corte = new Date(hora(ymd, '16:00'));
+    const movs = [
+        mov(rubro, 'ingreso', 32, hora(ymd, '11:00'), 'Sale de Arroz crudo', 'cocido'),
+        mov(rubro, 'ingreso', 16, hora(ymd, '18:00'), 'Sale de Arroz crudo', 'cocido')
     ];
-    expect(fila(dia(ayer, movs, ventas), 'helados')).toMatchObject({ saldoInicial: 0, venta: 2, sinTope: -2 });
-    // El 29 de noviembre queda antes del 30/11/2026: esa deuda no abre el día de hoy.
-    expect(fila(dia(hoy, movs, ventas), 'helados')).toMatchObject({
-        saldoInicial: 0, ingresoBruto: 12, total: 12, venta: 5, sinTope: 7, queda: 7, deudaPlatos: []
-    });
-    expect(fila(dia('2026-11-11', [
-        mov('helados', 'ingreso', 12, hora('2026-11-11', '09:00'))
-    ], [venta('helados', 2, hora('2026-11-10', '12:00'), 'Helado de lúcuma')]), 'helados').saldoInicial).toBe(0);
+    if (declarado !== null) movs.push(mov(rubro, 'inventario', declarado, new Date(+corte - 1), 'Saldo real cocido', 'cocido'));
+    const ventas = [venta(rubro, 12, hora(ymd, '12:00')), venta(rubro, 4, corte)];
+    const opts = { cortesTurno: [corte] };
+    const diaTurno = dia(ymd, movs, ventas, { ...opts, hasta: new Date(+corte - 1) });
+    const noche = dia(ymd, movs, ventas, { ...opts, desde: corte });
+    const hoy = dia(ymd, movs, ventas, opts);
+    const manana = dia('2026-12-09', movs, ventas, opts);
+    expect(fila(diaTurno, rubro, 'cocido')).toMatchObject({ ingresos: 32, venta: 12, queda: 20, saldoReal: declarado });
+    expect(fila(noche, rubro, 'cocido')).toMatchObject({ saldoInicial: declarado ?? 20, ingresos: 16, venta: 4, queda: declarado === null ? 32 : 12 });
+    expect(noche.ventas.map((v) => v.cantidad)).toEqual([4]);
+    expect(fila(hoy, rubro, 'cocido')).toMatchObject({ ingresos: 48, venta: 16, queda: declarado === null ? 32 : 12 });
+    expect(fila(manana, rubro, 'cocido').saldoInicial).toBe(declarado === null ? 32 : 12);
+});
+
+test('el último Saldo real con la misma fecha efectiva se decide por el orden de guardado', () => {
+    const ymd = '2026-12-08';
+    const corte = new Date(hora(ymd, '16:00'));
+    const fecha = new Date(+corte - 1);
+    const sr = (n, _id) => ({ ...mov('arroz-blanco', 'inventario', n, fecha, 'Saldo real cocido', 'cocido'), _id });
+    const movimientos = [sr(48, '693637a10000000000000002'), sr(0, '693637a00000000000000001')];
+    for (const movs of [movimientos, movimientos.slice().reverse()]) {
+        const noche = dia(ymd, movs, [], { cortesTurno: [corte], desde: corte });
+        expect(fila(noche, 'arroz-blanco', 'cocido').saldoInicial).toBe(48);
+    }
 });
 
 test('un faltante no se arrastra aunque hayan pasado varios días', () => {

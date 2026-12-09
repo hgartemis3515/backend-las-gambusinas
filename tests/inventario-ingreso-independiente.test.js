@@ -424,7 +424,8 @@ describe('arroz blanco y verde se llenan en kg en Transformar', () => {
         expect(formula).toContain('fijarIngresoArrozCuadro(d.campo, $event.target.value)');
         expect(formula).toContain('fijarStockAnteriorArrozCuadro(d, $event.target.value)');
         expect(bloque).toContain('registrarIngresoArrozCuadro(d, $event.target)');
-        expect(bloque).toMatch(/aria-label="Stock actual de arroz crudo en kg"[^>]*>\s*<span class="arroz-unidad caja-stock-unidad">kg<\/span>/);
+        const stockCrudo = bloque.slice(bloque.indexOf('aria-label="Stock actual de arroz crudo en kg"'));
+        expect(stockCrudo.split('</div>', 1)[0]).toContain('<span class="arroz-unidad caja-stock-unidad">kg</span>');
         const config = texto.slice(texto.indexOf('<h3 class="sec-title text-sm">Cuadros de Transformar</h3>'));
         expect(config.slice(0, config.indexOf('</div>'))).toMatch(/:checked="arrozEnKg" @change="setArrozEnKg\(\$event\.target\.checked\)"[\s\S]*De porciones a kg/);
     });
