@@ -1,0 +1,168 @@
+'use strict';
+
+const CLAVE_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
+
+function r3(n) {
+    return Math.round((Number(n) || 0) * 1000) / 1000;
+}
+
+function textoTipo(fila) {
+    const sin = fila ? r3(fila.sinTope) : 0;
+    const ajuste = fila ? r3(fila.ajusteEmergencia) : 0;
+    const queda = fila && fila.queda != null ? r3(fila.queda) : Math.max(0, sin);
+    const faltante = Math.min(0, r3(sin + ajuste));
+    if (queda > 0.0004) return { queda, texto: String(r3(queda)) };
+    const falta = r3(-faltante);
+    if (falta > 0.0004) return { queda: 0, texto: 'No hay stock (' + String(falta) + ')' };
+    return { queda: 0, texto: '0' };
+}
+
+function tiposVisibles(opcion) {
+    if (opcion && opcion.soloCocido) return ['cocido'];
+    if (opcion && opcion.tieneCocido) return ['crudo', 'cocido'];
+    return ['crudo'];
+}
+
+function esStockBajoNumero(queda) {
+    if (queda == null) return false;
+    const n = Number(queda);
+    return Number.isFinite(n) && n > 0.0004 && n <= 2.0004;
+}
+
+/** Mozos: si hay cocido se usa ese saldo (pachamanca); si no, el crudo. */
+function saldoParaMozos(it) {
+    if (!it || it.disponible === false) return { texto: '—', queda: null, enCero: false, bajo: false };
+    const partes = Array.isArray(it.partes) ? it.partes : [];
+    const cocido = partes.find((p) => p && p.tipo === 'cocido');
+    const crudo = partes.find((p) => p && p.tipo === 'crudo');
+    const celda = cocido || crudo || { texto: it.texto != null ? String(it.texto) : '0', queda: it.queda };
+    const texto = celda.texto != null ? String(celda.texto) : '0';
+    const queda = celda.queda == null ? null : r3(celda.queda);
+    const enCero = texto === '0' || queda === 0 || texto.indexOf('No hay stock') === 0;
+    const bajo = !enCero && esStockBajoNumero(queda);
+    return { texto: enCero && texto.indexOf('No hay stock') === 0 ? '0' : texto, queda, enCero, bajo };
+}
+
+function noDisponible(clave) {
+    return {
+        clave: clave || '',
+        nombre: clave || 'Producto',
+        familia: '',
+        familiaId: '',
+        unidad: '',
+        tieneCocido: false,
+        texto: 'Stock no disponible',
+        queda: null,
+        stockBajo: false,
+        partes: [],
+        disponible: false
+    };
+}
+
+/**
+ * Proyecta las filas del libro (columna Queda) a productos.
+ * Los grupos con `suma` no entran: son agrupadores, no un saldo propio.
+ */
+function proyectarStock({ filas, opciones, productos, grupos, excluir }) {
+    const porOpcion = {};
+    (opciones || []).forEach((o) => { if (o && o.clave) porOpcion[o.clave] = o; });
+    const porProducto = {};
+    (productos || []).forEach((p) => { if (p && p.clave) porProducto[p.clave] = p; });
+    const familiaDe = {};
+    (grupos || []).forEach((g) => {
+        (g.hijos || []).forEach((clave) => {
+            familiaDe[clave] = { id: g.id, nombre: g.nombre };
+        });
+    });
+    const fuera = excluir || new Set();
+    const porClave = new Map();
+    (filas || []).forEach((f) => {
+        const clave = f && (f.rubro || f.plato);
+        if (!clave || fuera.has(clave)) return;
+        if (!porClave.has(clave)) porClave.set(clave, {});
+        porClave.get(clave)[f.tipoProducto || 'crudo'] = f;
+    });
+
+    const items = [];
+    porClave.forEach((tipos, clave) => {
+        const op = porOpcion[clave] || {};
+        const propio = porProducto[clave] || {};
+        const muestra = tiposVisibles(op);
+        const desglose = muestra.length > 1;
+        const partes = muestra.map((tipo) => {
+            const celda = textoTipo(tipos[tipo]);
+            return { tipo, texto: celda.texto, queda: celda.queda };
+        });
+        const base = tipos.crudo || tipos.cocido || {};
+        let familia = familiaDe[clave];
+        if (!familia && propio.grupo && propio.grupo !== 'suelto') {
+            familia = { id: String(propio.grupo), nombre: String(propio.grupo) };
+        }
+        if (!familia) familia = { id: 'suelto', nombre: 'Suelto' };
+        const texto = desglose
+            ? partes.map((p) => (p.tipo === 'crudo' ? 'crudo ' : 'cocido ') + p.texto).join(' · ')
+            : (partes[0] ? partes[0].texto : '0');
+        const queda = partes.reduce((s, p) => s + (Number(p.queda) || 0), 0);
+        const quedaR3 = r3(queda);
+        const item = {
+            clave,
+            nombre: (propio.nombre || base.nombre || op.nombre || clave),
+            familia: familia.nombre,
+            familiaId: familia.id,
+            unidad: propio.unidad || 'unid',
+            tieneCocido: desglose,
+            texto,
+            queda: quedaR3,
+            stockBajo: esStockBajoNumero(quedaR3),
+            partes,
+            disponible: true
+        };
+        const mozo = saldoParaMozos(item);
+        item.textoMozo = mozo.texto;
+        item.quedaMozo = mozo.queda;
+        item.enCero = mozo.enCero;
+        item.bajo = mozo.bajo;
+        items.push(item);
+    });
+    items.sort((a, b) => String(a.familia).localeCompare(String(b.familia), 'es')
+        || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    return items;
+}
+
+function completarClaves(items, claves) {
+    if (!Array.isArray(claves) || !claves.length) return items || [];
+    const map = {};
+    (items || []).forEach((it) => { map[it.clave] = it; });
+    const vistos = new Set();
+    const out = [];
+    claves.forEach((raw) => {
+        const clave = String(raw || '').trim().toLowerCase();
+        if (!clave || vistos.has(clave)) return;
+        vistos.add(clave);
+        out.push(map[clave] || noDisponible(clave));
+    });
+    return out;
+}
+
+function familiasDe(items) {
+    const map = new Map();
+    (items || []).forEach((it) => {
+        if (!it || !it.familiaId || it.disponible === false) return;
+        if (!map.has(it.familiaId)) map.set(it.familiaId, { id: it.familiaId, nombre: it.familia });
+    });
+    return Array.from(map.values()).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+}
+
+function claveStockValida(clave) {
+    return CLAVE_RE.test(String(clave || ''));
+}
+
+module.exports = {
+    proyectarStock,
+    completarClaves,
+    familiasDe,
+    claveStockValida,
+    noDisponible,
+    textoTipo,
+    saldoParaMozos
+};

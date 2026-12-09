@@ -2,6 +2,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const { whenConnected } = require('./src/database/database');
 const express = require('express');
 const http = require('http');
+const os = require('os');
 const { Server } = require('socket.io');
 const logger = require('./src/utils/logger');
 
@@ -98,6 +99,19 @@ const getAllowedOrigins = () => {
       origins.add(`http://${serverIp}:${altPort}`);
     }
   }
+
+  // Detectar automáticamente las IPs IPv4 LAN del equipo que está encendiendo el backend
+  const netIfaces = os.networkInterfaces();
+  Object.values(netIfaces).forEach((ifaceList) => {
+    (ifaceList || []).forEach((iface) => {
+      if (iface && iface.family === 'IPv4' && !iface.internal && iface.address) {
+        origins.add(`http://${iface.address}:${port}`);
+        if (altPort !== port) {
+          origins.add(`http://${iface.address}:${altPort}`);
+        }
+      }
+    });
+  });
 
   // Fallback para desarrollo en otras redes locales
   [

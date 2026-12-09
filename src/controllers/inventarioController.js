@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { adminAuth, checkPermission } = require('../middleware/adminAuth');
 const inventario = require('../repository/inventario.repository');
+const stockOp = require('../repository/inventarioStock.repository');
+const { authMozoOpcional } = require('../middleware/authMozoOpcional');
 const AuditoriaAcciones = require('../database/models/auditoriaAcciones.model');
 const { objectIdUsuarioOrNull } = require('../utils/objectIdUsuario');
 const logger = require('../utils/logger');
@@ -188,6 +190,31 @@ function puedeLeerAlertas(req) {
         || permisos.includes('ver-cocina-personalizado');
 }
 
+async function puedeVerStock(req, res, next) {
+    if (puedeLeerAlertas(req)) return next();
+    try {
+        const rolesRepository = require('../repository/roles.repository');
+        const id = req.admin && req.admin.id;
+        if (id && (
+            await rolesRepository.tienePermiso(id, 'ver-inventario')
+            || await rolesRepository.tienePermiso(id, 'ver-comandas-cocina')
+            || await rolesRepository.tienePermiso(id, 'ver-cocina-completo')
+        )) return next();
+    } catch (error) {
+        logger.warn('No se pudo verificar el permiso de stock', { error: error.message });
+    }
+    return res.status(403).json({ success: false, error: 'No tiene permiso para ver el stock' });
+}
+
+function exigirSesion(req, res, next) {
+    authMozoOpcional(req, res, () => {
+        if (!req.usuario || !req.usuario._id) {
+            return res.status(401).json({ success: false, error: 'Token no proporcionado' });
+        }
+        return next();
+    });
+}
+
 function errorHttp(error, res) {
     const status = error.statusCode || 500;
     if (status >= 500) logger.error('Inventario', { error: error.message });
@@ -371,6 +398,62 @@ router.put('/inventario/vista', adminAuth, checkPermission('ver-inventario'), as
     try {
         const guardado = await inventario.guardarVistaInventario(req.body || {});
         res.json({ success: true, guardado });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.stockOperativo(req.query.claves));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock-panel', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.leerPreferenciaPanel(req));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-panel', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.guardarPreferenciaPanel(req, req.body || {}));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock-mozos', exigirSesion, async (req, res) => {
+    try {
+        res.json(await stockOp.stockMozos());
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-mozos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json(await stockOp.guardarConfigMozos(req.body || {}));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock-cocina', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.stockCocina());
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-cocina', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json(await stockOp.guardarFilaCocina(req.body || {}));
     } catch (error) {
         errorHttp(error, res);
     }

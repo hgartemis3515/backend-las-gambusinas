@@ -16,6 +16,7 @@ const CierreCaja = require('../database/models/cierreCajaRestaurante.model');
 const { FILTRO_CIERRE_VIGENTE } = require('../utils/cierreCajaReversion');
 const { obtenerTurnosDia } = require('../utils/cierreCajaTurnosDia');
 const logger = require('../utils/logger');
+const { marcarStock } = require('../utils/inventarioStockAviso');
 
 const SELECT_LIBRO = 'rubro nombre tipoProducto clase cantidad fecha motivo paseTipo reviertePase conteoUnificado';
 // Los cierres anteriores conservan el cálculo de inventario con el que se registraron.
@@ -624,6 +625,7 @@ async function guardarRelaciones(body) {
         { upsert: true, new: true }
     );
     invalidarCacheVentas();
+    marcarStock();
     return guardado;
 }
 
@@ -671,6 +673,7 @@ async function guardarProductos(lista) {
         { upsert: true, new: true }
     );
     invalidarCacheVentas();
+    marcarStock();
     return limpia;
 }
 
@@ -796,6 +799,7 @@ async function guardarMapas(lista) {
         { upsert: true, new: true }
     );
     invalidarCacheVentas();
+    marcarStock();
     return mapas;
 }
 
@@ -905,6 +909,7 @@ async function revertirPase(id, usuarioId) {
 
 let avisoTimer = null;
 function avisarAlertas(esperaMs) {
+    marcarStock();
     clearTimeout(avisoTimer);
     avisoTimer = setTimeout(async () => {
         try {
@@ -1124,6 +1129,7 @@ module.exports = {
     guardarBloqueo,
     leerVistaInventario,
     guardarVistaInventario,
+    filasCartaEn,
     sanearVistaInventario,
     filtrarCartaBloqueada,
     eliminarHoy,

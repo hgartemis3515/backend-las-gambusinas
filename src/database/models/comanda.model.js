@@ -971,6 +971,80 @@ comandaSchema.pre('save', async function (next) {
     next();
 });
 
+function firmaVentaComanda(doc) {
+    const platos = (doc && doc.platos || []).map((p) => {
+        const id = p && p.plato && p.plato._id ? p.plato._id : (p && p.plato);
+        return [
+            String(id || ''),
+            Number(p && p.cantidad) || 0,
+            p && p.anulado ? 1 : 0,
+            p && p.eliminado ? 1 : 0,
+            JSON.stringify(p && p.complementosSeleccionados || [])
+        ].join('~');
+    }).join('|');
+    const cants = (doc && doc.cantidades || []).join(',');
+    const st = String(doc && doc.status || '');
+    const cancelada = st === 'cancelado' || st === 'cancelada' ? 'X' : '';
+    const baja = doc && doc.fechaEliminacion ? '1' : '0';
+    return platos + '#' + cants + '#' + cancelada + '#' + baja;
+}
+
+function updateTocaStock(update) {
+    if (!update || typeof update !== 'object') return false;
+    const fields = [];
+    Object.keys(update).forEach((k) => {
+        if (k.startsWith('$') && update[k] && typeof update[k] === 'object' && !Array.isArray(update[k])) {
+            Object.keys(update[k]).forEach((field) => fields.push(field));
+        } else if (!k.startsWith('$')) {
+            fields.push(k);
+        }
+    });
+    const blob = JSON.stringify(update);
+    return fields.some((field) => {
+        if (field === 'cantidades' || field === 'fechaEliminacion' || field === 'platos') return true;
+        if (field === 'status') return /cancelad/.test(blob);
+        if (!String(field).startsWith('platos')) return false;
+        return /anulado|eliminado|cantidad|complementosSeleccionados/.test(field);
+    });
+}
+
+function avisarStockVenta() {
+    try {
+        require('../utils/inventarioStockAviso').marcarStock();
+    } catch (error) {
+        /* el pedido no depende de este aviso */
+    }
+}
+
+comandaSchema.post('init', function () {
+    if (!this.$locals) this.$locals = {};
+    this.$locals.firmaVenta = firmaVentaComanda(this);
+});
+
+comandaSchema.pre('save', function (next) {
+    if (!this.$locals) this.$locals = {};
+    const ahora = firmaVentaComanda(this);
+    this.$locals.avisarStock = this.isNew || this.$locals.firmaVenta !== ahora;
+    this.$locals.firmaPendiente = ahora;
+    next();
+});
+
+comandaSchema.post('save', function () {
+    if (this.$locals) this.$locals.firmaVenta = this.$locals.firmaPendiente || firmaVentaComanda(this);
+    if (this.$locals && this.$locals.avisarStock) avisarStockVenta();
+});
+
+['findOneAndUpdate', 'updateOne', 'updateMany', 'findOneAndDelete', 'deleteOne'].forEach((op) => {
+    comandaSchema.pre(op, function (next) {
+        const borra = op === 'findOneAndDelete' || op === 'deleteOne';
+        if (borra || updateTocaStock(this.getUpdate && this.getUpdate())) this._avisarStock = true;
+        next();
+    });
+    comandaSchema.post(op, function () {
+        if (this._avisarStock) avisarStockVenta();
+    });
+});
+
 const comandaModel = mongoose.model('Comanda', comandaSchema);
 
 module.exports = comandaModel;

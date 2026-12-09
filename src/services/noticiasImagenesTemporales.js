@@ -5,6 +5,7 @@ const path = require('path');
 const logger = require('../utils/logger');
 const Noticia = require('../database/models/noticia.model');
 const NoticiaProgramada = require('../database/models/noticiaProgramada.model');
+const MensajeGuardado = require('../database/models/mensajeGuardado.model');
 const { imagenesDeHtml } = require('../utils/sanitizarHtmlNoticia');
 
 const DIR = path.join(__dirname, '..', '..', 'uploads', 'noticias');
@@ -42,6 +43,8 @@ async function barrerImagenesNoticia() {
     if (!caducadas.length) return { borradas: 0 };
 
     const protegidas = await urlsEnProgramadas();
+    const guardadas = await urlsEnGuardados();
+    guardadas.forEach((url) => protegidas.add(url));
     const vigentes = caducadas.filter((url) => !protegidas.has(url));
     caducadas.length = 0;
     vigentes.forEach((url) => caducadas.push(url));
@@ -81,6 +84,21 @@ async function barrerImagenesNoticia() {
     }
     if (borradas) logger.info('Fotos de noticia eliminadas al cumplirse 1 hora', { borradas });
     return { borradas };
+}
+
+async function urlsEnGuardados() {
+    try {
+        const docs = await MensajeGuardado.find({}).select('cuerpoHtml imagenes').lean();
+        const set = new Set();
+        docs.forEach((doc) => {
+            (doc.imagenes || []).forEach((url) => set.add(url));
+            imagenesDeHtml(doc.cuerpoHtml).forEach((url) => set.add(url));
+        });
+        return set;
+    } catch (error) {
+        logger.warn('No se leyeron fotos de mensajes guardados', { error: error.message });
+        return new Set();
+    }
 }
 
 async function urlsEnProgramadas() {

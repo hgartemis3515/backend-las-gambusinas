@@ -50,6 +50,8 @@ const PERFIL_VER_COCINA_KEYS = new Set([
     'contadorGuarnicionesConPronombre', 'colorTextoContadorGuarniciones',
     'tamanioFuenteContadorGuarniciones', 'fuenteFamiliaContadorGuarniciones',
     'contadorGuarnicionesClaves',
+    'stockInventarioActivo',
+    'stockInventarioClaves',
     'mostrarTitulosListasSplit',
     'tituloListaPlatos', 'tituloListaGuarniciones', 'referenciaPadreGuarnicion',
     'grosorSeparadorSplit', 'colorSeparadorSplit',
@@ -139,6 +141,25 @@ function sanitizarClavesContadorPerfil(v) {
     return out;
 }
 
+const CLAVE_STOCK_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
+
+function sanitizarClavesStock(v) {
+    if (v == null) return [];
+    let list = v;
+    if (typeof list === 'string') list = list.split(/[,|]/);
+    if (!Array.isArray(list)) return undefined;
+    const seen = new Set();
+    const out = [];
+    for (const item of list.slice(0, 40)) {
+        const raw = typeof item === 'string' ? item : (item && item.clave);
+        const clave = String(raw || '').trim().toLowerCase();
+        if (!CLAVE_STOCK_RE.test(clave) || seen.has(clave)) continue;
+        seen.add(clave);
+        out.push(clave);
+    }
+    return out;
+}
+
 function sanitizarConfigPerfilVerCocina(config) {
     const sanitizado = {};
     if (!config || typeof config !== 'object' || Array.isArray(config)) return sanitizado;
@@ -146,6 +167,12 @@ function sanitizarConfigPerfilVerCocina(config) {
         if (!esClavePerfilVerCocina(k)) continue;
         if (k === 'contadorGuarnicionesClaves') {
             const claves = sanitizarClavesContadorPerfil(v);
+            if (claves === undefined) continue;
+            sanitizado[k] = claves;
+            continue;
+        }
+        if (k === 'stockInventarioClaves') {
+            const claves = sanitizarClavesStock(v);
             if (claves === undefined) continue;
             sanitizado[k] = claves;
             continue;

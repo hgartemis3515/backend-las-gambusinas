@@ -4,6 +4,7 @@ const moment = require('moment-timezone');
 const Comanda = require('../database/models/comanda.model');
 const Noticia = require('../database/models/noticia.model');
 const NoticiaProgramada = require('../database/models/noticiaProgramada.model');
+const MensajeGuardado = require('../database/models/mensajeGuardado.model');
 const { matchComandasEstadisticas } = require('../utils/estadisticasComandas');
 const { ymdOperativo, boundsDiaOperativo, TZ } = require('../utils/diaOperativoRestaurante');
 const { sanitizarHtmlNoticia, imagenesDeHtml, envolverEmojis, textoPlanoNoticia } = require('../utils/sanitizarHtmlNoticia');
@@ -433,6 +434,107 @@ async function reenviarNoticia(id) {
     return avisoReenvio(doc);
 }
 
+const TOPE_GUARDADOS = 40;
+
+function guardadoPublico(doc) {
+    const imagenes = doc.imagenes?.length ? doc.imagenes : imagenesDeHtml(doc.cuerpoHtml);
+    return {
+        _id: doc._id,
+        nombre: doc.nombre || '',
+        titulo: doc.titulo || '',
+        cuerpoHtml: doc.cuerpoHtml || '',
+        extracto: textoPlanoNoticia(doc.cuerpoHtml).slice(0, 140),
+        foto: imagenes[0] || '',
+        imagenes,
+        updatedAt: doc.updatedAt,
+    };
+}
+
+function nombreGuardado(body, campos) {
+    const pedido = String(body?.nombre || '').replace(/<[^>]+>/g, '').trim().slice(0, 80);
+    if (pedido) return pedido;
+    if (campos.titulo) return campos.titulo.slice(0, 80);
+    const plano = textoPlanoNoticia(campos.cuerpoHtml).trim().slice(0, 80);
+    if (plano) return plano;
+    if (campos.imagenes.length) return 'Foto';
+    return 'Mensaje';
+}
+
+function cuerpoGuardable(body) {
+    const campos = armarCuerpo(body);
+    if (!campos.titulo && !textoPlanoNoticia(campos.cuerpoHtml) && !campos.imagenes.length) {
+        const err = new Error('Escribe el mensaje antes de guardarlo');
+        err.status = 400;
+        throw err;
+    }
+    return campos;
+}
+
+async function listarGuardados() {
+    const docs = await MensajeGuardado.find({}).sort({ updatedAt: -1 }).limit(TOPE_GUARDADOS).lean();
+    return docs.map(guardadoPublico);
+}
+
+async function crearGuardado(body, autor) {
+    const campos = cuerpoGuardable(body);
+    const total = await MensajeGuardado.countDocuments();
+    if (total >= TOPE_GUARDADOS) {
+        const err = new Error('Ya hay 40 mensajes guardados. Quita uno para guardar otro.');
+        err.status = 400;
+        throw err;
+    }
+    const doc = await MensajeGuardado.create({
+        nombre: nombreGuardado(body, campos),
+        titulo: campos.titulo,
+        cuerpoHtml: campos.cuerpoHtml,
+        imagenes: campos.imagenes,
+        autor: {
+            id: String(autor?.id || ''),
+            nombre: String(autor?.nombre || ''),
+            rol: String(autor?.rol || ''),
+        },
+    });
+    return guardadoPublico(doc.toObject());
+}
+
+async function actualizarGuardado(id, body) {
+    if (!idNoticia(id)) {
+        const err = new Error('Ese mensaje guardado no existe');
+        err.status = 404;
+        throw err;
+    }
+    const campos = cuerpoGuardable(body);
+    const doc = await MensajeGuardado.findByIdAndUpdate(id, {
+        $set: {
+            nombre: nombreGuardado(body, campos),
+            titulo: campos.titulo,
+            cuerpoHtml: campos.cuerpoHtml,
+            imagenes: campos.imagenes,
+        },
+    }, { new: true }).lean();
+    if (!doc) {
+        const err = new Error('Ese mensaje guardado no existe');
+        err.status = 404;
+        throw err;
+    }
+    return guardadoPublico(doc);
+}
+
+async function eliminarGuardado(id) {
+    if (!idNoticia(id)) {
+        const err = new Error('Ese mensaje guardado no existe');
+        err.status = 404;
+        throw err;
+    }
+    const doc = await MensajeGuardado.findByIdAndDelete(id).lean();
+    if (!doc) {
+        const err = new Error('Ese mensaje guardado no existe');
+        err.status = 404;
+        throw err;
+    }
+    return { eliminado: true, _id: String(doc._id) };
+}
+
 async function retirarNoticia(id) {
     const doc = await Noticia.findByIdAndDelete(id).lean();
     if (!doc) {
@@ -461,4 +563,8 @@ module.exports = {
     cancelarProgramada,
     reintentarProgramada,
     parseProgramadaPara,
+    listarGuardados,
+    crearGuardado,
+    actualizarGuardado,
+    eliminarGuardado,
 };

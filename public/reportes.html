@@ -54,17 +54,13 @@ tailwind.config = {
   #modal-tabla-platos tr.fila-contorno-rojo td:first-child { border-left: 2px solid #e74c3c; }
   #modal-tabla-platos tr.fila-contorno-rojo td:last-child { border-right: 2px solid #e74c3c; }
   @media print {
-    @page { size: landscape; margin: 10mm; }
-    body.imprimiendo-tabla-platos { background: #fff !important; }
-    body.imprimiendo-tabla-platos * { visibility: hidden; }
-    body.imprimiendo-tabla-platos #modal-tabla-platos,
-    body.imprimiendo-tabla-platos #modal-tabla-platos * { visibility: visible; }
+    @page { size: A4 portrait; margin: 12mm; }
+    body.imprimiendo-tabla-platos { background: #fff !important; height: auto !important; min-height: 0 !important; }
+    body.imprimiendo-tabla-platos > *:not(#modal-tabla-platos) { display: none !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos {
-      position: absolute !important;
+      position: static !important;
       inset: auto !important;
-      left: 0 !important;
-      top: 0 !important;
-      width: 100% !important;
+      width: auto !important;
       height: auto !important;
       max-height: none !important;
       padding: 0 !important;
@@ -104,10 +100,11 @@ tailwind.config = {
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos tfoot { display: table-footer-group; }
     body.imprimiendo-tabla-platos #modal-tabla-platos tr { break-inside: avoid; }
+    body.imprimiendo-tabla-platos #modal-tabla-platos .col-print-fuera { display: none !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos table {
       min-width: 0 !important;
-      width: 100% !important;
-      font-size: 11px !important;
+      width: auto !important;
+      font-size: 22px !important;
       border-collapse: collapse;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos th,
@@ -115,7 +112,15 @@ tailwind.config = {
       background: #fff !important;
       border-color: #ccc !important;
       border-bottom: 1px solid #ddd !important;
-      padding: 4px 8px !important;
+      padding: 8px 0 !important;
+      font-size: 22px !important;
+    }
+    body.imprimiendo-tabla-platos #modal-tabla-platos th:nth-child(2),
+    body.imprimiendo-tabla-platos #modal-tabla-platos td:nth-child(2) {
+      text-align: left !important;
+      padding-left: 28px !important;
+      font-size: 26px !important;
+      font-weight: 800 !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos thead th { background: #f2f2f2 !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos tfoot td { background: #f7f7f7 !important; font-weight: 700; }
@@ -154,7 +159,7 @@ tailwind.config = {
       padding: 6px 8px !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-print-only h1 {
-      font-size: 18px !important;
+      font-size: 28px !important;
       margin: 0 0 2px !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-print-only p {
@@ -950,13 +955,13 @@ tailwind.config = {
       </div>
     </div>
     <div class="tabla-platos-scroll flex-1 overflow-auto">
-      <table class="w-full text-sm min-w-[860px]">
+      <table class="w-full text-sm min-w-[860px] tabla-platos-grid">
         <thead class="bg-bg-sidebar sticky top-0 z-10">
           <tr class="text-[10px] uppercase text-txt-secondary">
             <th class="text-left px-4 py-2.5 font-semibold">Plato</th>
             <th class="text-right px-3 py-2.5 font-semibold">Cant.</th>
-            <th class="text-right px-3 py-2.5 font-semibold">% Total</th>
-            <th class="text-left px-3 py-2.5 font-semibold">Detalle</th>
+            <th class="text-right px-3 py-2.5 font-semibold col-print-fuera">% Total</th>
+            <th class="text-left px-3 py-2.5 font-semibold col-print-fuera">Detalle</th>
           </tr>
         </thead>
         <tbody>
@@ -967,8 +972,8 @@ tailwind.config = {
             <tr class="border-b border-[rgba(212,175,55,0.08)]" :class="claseFilaModalPlatos(fila)">
               <td class="px-4 py-2.5" :class="fila.tipo === 'seccion' ? 'font-bold uppercase text-[11px] tracking-wide' : 'font-medium'" x-text="fila.tipo === 'seccion' ? fila.titulo : fila.nombre"></td>
               <td class="px-3 py-2.5 text-right font-semibold tabular-nums" x-text="fila.cantidad || 0"></td>
-              <td class="px-3 py-2.5 text-right text-txt-muted tabular-nums" x-text="fila.tipo === 'seccion' ? '' : ((fila.porcentaje || 0) + '%')"></td>
-              <td class="px-3 py-2.5 text-xs text-txt-secondary" x-text="fila.tipo === 'seccion' ? '' : (fila.detalle || '—')"></td>
+              <td class="px-3 py-2.5 text-right text-txt-muted tabular-nums col-print-fuera" x-text="fila.tipo === 'seccion' ? '' : ((fila.porcentaje || 0) + '%')"></td>
+              <td class="px-3 py-2.5 text-xs text-txt-secondary col-print-fuera" x-text="fila.tipo === 'seccion' ? '' : (fila.detalle || '—')"></td>
             </tr>
           </template>
         </tbody>
@@ -976,8 +981,8 @@ tailwind.config = {
           <tr class="fila-contorno-rojo font-bold text-xs">
             <td class="px-4 py-3 uppercase">Total</td>
             <td class="px-3 py-3 text-right tabular-nums" x-text="filasModalPlatos().filter(f => f.tipo === 'fila').reduce((s, p) => s + (p.cantidad || 0), 0)"></td>
-            <td class="px-3 py-3 text-right" x-text="busquedaTablaPlatos.trim() ? '' : '100%'"></td>
-            <td></td>
+            <td class="px-3 py-3 text-right col-print-fuera" x-text="busquedaTablaPlatos.trim() ? '' : '100%'"></td>
+            <td class="col-print-fuera"></td>
           </tr>
         </tfoot>
       </table>

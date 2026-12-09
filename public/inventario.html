@@ -8477,6 +8477,22 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           >
             <span>▦</span> Tabla
           </button>
+          <button
+            type="button"
+            @click="tabConfig = 'mozos'; cargarConfigStockMozos()"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            :class="tabConfig === 'mozos' ? 'bg-[#d4af37] text-[#1a1200] shadow' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'"
+          >
+            <span>🍽</span> Mozos
+          </button>
+          <button
+            type="button"
+            @click="tabConfig = 'cocina'; cargarConfigStockCocina()"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            :class="tabConfig === 'cocina' ? 'bg-[#d4af37] text-[#1a1200] shadow' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'"
+          >
+            <span>🔥</span> Cocina
+          </button>
         </div>
       </div>
 
@@ -8858,6 +8874,119 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   <span>Efectos de sonido en transacciones</span>
                 </label>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div x-show="tabConfig === 'mozos'" class="space-y-4">
+          <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
+            <h3 class="sec-title text-sm">Stock en Mozos</h3>
+            <p class="text-xs text-[#a0a0b8]">Un plato puede mostrar el stock de varios productos. La abreviación acorta el nombre en Mozos: pollo se ve como poll. La app solo consulta los productos habilitados.</p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <label class="flex items-center gap-2 text-sm text-white cursor-pointer">
+                <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :checked="stockMozos.mostrar" @change="guardarMostrarStockMozos($event.target.checked)">
+                <span>Mostrar stock en Mozos</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="guardarEstiloMozos({ estilo: 'modal' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.estilo === 'modal' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Modal</button>
+                <button type="button" @click="guardarEstiloMozos({ estilo: 'inline' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.estilo !== 'modal' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Stc:0</button>
+              </div>
+            </div>
+            <div x-show="stockMozos.estilo !== 'modal'" class="flex flex-wrap gap-2">
+              <button type="button" @click="guardarEstiloMozos({ conAbreviatura: false })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="!stockMozos.conAbreviatura ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Solo Stc:0</button>
+              <button type="button" @click="guardarEstiloMozos({ conAbreviatura: true })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.conAbreviatura ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Con abreviación</button>
+              <button type="button" @click="guardarEstiloMozos({ cero: 'rojo' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.cero !== 'parpadeo' ? 'bg-rose-700 text-white' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Cero en rojo</button>
+              <button type="button" @click="guardarEstiloMozos({ cero: 'parpadeo' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.cero === 'parpadeo' ? 'bg-rose-700 text-white' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Cero parpadea</button>
+            </div>
+            <p x-show="stockMozos.error" class="text-xs text-rose-300" x-text="stockMozos.error"></p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-3 space-y-2">
+              <input type="search" x-model="stockMozos.busquedaPlato" placeholder="Buscar plato de carta" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white">
+              <div class="max-h-56 overflow-y-auto space-y-1">
+                <template x-for="p in stockMozosPlatos()" :key="p.platoId">
+                  <button type="button" @click="stockMozos.platoId = p.platoId" class="w-full text-left px-2 py-1.5 rounded-lg text-xs" :class="stockMozos.platoId === p.platoId ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#0a0a0f] text-white'">
+                    <span x-text="p.nombre"></span>
+                    <span class="block text-[10px] opacity-70" x-text="stockMozosEtiqueta(p.platoId)"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+            <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-3 space-y-2">
+              <div class="flex gap-2">
+                <input type="search" x-model="stockMozos.busquedaProd" placeholder="Buscar producto" class="flex-1 bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white">
+                <select x-model="stockMozos.familia" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-2 py-1.5 text-xs text-white">
+                  <option value="todas">Todas</option>
+                  <template x-for="f in stockMozosFamilias" :key="f.id">
+                    <option :value="f.id" x-text="f.nombre"></option>
+                  </template>
+                </select>
+              </div>
+              <div class="max-h-56 overflow-y-auto space-y-1">
+                <template x-for="it in stockMozosProductos()" :key="it.clave">
+                  <button type="button" @click="stockMozos.clave = it.clave" class="w-full text-left px-2 py-1.5 rounded-lg text-xs flex justify-between gap-2" :class="stockMozos.clave === it.clave ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#0a0a0f] text-white'">
+                    <span x-text="it.nombre"></span>
+                    <span x-text="(it.textoMozo || it.texto) + ' ' + (it.unidad || '')"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" maxlength="12" x-model="stockMozos.abreviatura" placeholder="Abreviación, ej. poll" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white w-40">
+            <button type="button" @click="guardarVinculoStockMozos()" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold" :disabled="stockMozos.guardando">Agregar producto</button>
+          </div>
+          <div class="space-y-1" x-show="stockMozos.platoId">
+            <template x-for="v in stockMozosDelPlato()" :key="v.platoId + '-' + v.clave">
+              <div class="flex items-center justify-between gap-2 rounded-lg bg-[#14141f] border border-[#26263a] px-3 py-2 text-xs text-white">
+                <span>
+                  <span class="font-bold text-[#d4af37]" x-text="v.abreviatura || 'sin abreviación'"></span>
+                  <span class="text-[#a0a0b8]" x-text="' · ' + stockMozosNombreProducto(v.clave)"></span>
+                </span>
+                <button type="button" @click="quitarVinculoStockMozos(v.clave)" class="px-2 py-1 rounded-lg border border-rose-500/40 text-rose-200">Quitar</button>
+              </div>
+            </template>
+            <p x-show="!stockMozosDelPlato().length" class="text-xs text-[#a0a0b8]">Este plato todavía no tiene productos.</p>
+          </div>
+        </div>
+
+        <div x-show="tabConfig === 'cocina'" class="space-y-4">
+          <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
+            <h3 class="sec-title text-sm">Stock en Cocina</h3>
+            <p class="text-xs text-[#a0a0b8]">Cada producto con stock puede llevar un nombre corto y elegir qué saldo ve la cocina: crudo, macerado o cocido.</p>
+            <input type="search" x-model="stockCocina.busqueda" placeholder="Buscar producto" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white">
+            <p x-show="stockCocina.error" class="text-xs text-rose-300" x-text="stockCocina.error"></p>
+            <div class="overflow-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-[10px] uppercase text-[#a0a0b8]">
+                    <th class="text-left py-2 pr-3">Producto</th>
+                    <th class="text-left py-2 pr-3">Nombre en cocina</th>
+                    <th class="text-left py-2">Stock que ve</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="fila in stockCocinaLista()" :key="fila.clave">
+                    <tr class="border-t border-[#26263a]">
+                      <td class="py-2 pr-3">
+                        <span class="font-semibold text-white" x-text="fila.nombre"></span>
+                        <span class="block text-[10px] text-[#a0a0b8]" x-text="fila.familia"></span>
+                      </td>
+                      <td class="py-2 pr-3">
+                        <input type="text" maxlength="40" :value="fila.abreviatura" :placeholder="fila.nombre" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white w-44" @change="guardarFilaStockCocina(fila, { abreviatura: $event.target.value })">
+                      </td>
+                      <td class="py-2">
+                        <select class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-2 py-1.5 text-xs text-white" :value="fila.tipo" @change="guardarFilaStockCocina(fila, { tipo: $event.target.value })">
+                          <template x-for="op in fila.opciones" :key="fila.clave + op.tipo">
+                            <option :value="op.tipo" x-text="op.etiqueta"></option>
+                          </template>
+                        </select>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="!stockCocinaLista().length" class="text-xs text-[#a0a0b8] py-3">No hay productos con stock para esta búsqueda.</p>
             </div>
           </div>
         </div>
@@ -11459,6 +11588,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         filaResaltadaId: '',
         filaReveladaTabla: '',
         tabConfig: 'colores',
+        stockMozos: { mostrar: false, vinculos: [], busquedaPlato: '', busquedaProd: '', familia: 'todas', platoId: '', clave: '', abreviatura: '', estilo: 'inline', conAbreviatura: false, cero: 'rojo', guardando: false, error: '' },
+        stockCocina: { filas: [], busqueda: '', error: '' },
+        stockMozosItems: [],
+        stockMozosFamilias: [],
         filtroColoresTexto: '',
         filtroCategoria: 'todos',
         familiaTransformar: 'todos',
@@ -12323,6 +12456,177 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (/20\s*x\s*20/.test(n)) return 'Pizza 20x20';
           if (n.includes('grande')) return 'Pizza grande 30x30';
           return '';
+        },
+
+        idPlatoStock(p) {
+          const raw = p && (p.id != null ? p.id : p._id);
+          const texto = raw && typeof raw === 'object'
+            ? String(raw.$oid || (typeof raw.toString === 'function' ? raw.toString() : ''))
+            : String(raw || '');
+          return /^[a-f0-9]{24}$/i.test(texto) ? texto : '';
+        },
+        stockMozosPlatos() {
+          if (!this.stockMozos) return [];
+          const q = this.norm(this.stockMozos.busquedaPlato || '');
+          const vistos = new Set();
+          const out = [];
+          (this.platosCarta || []).forEach((p) => {
+            if (out.length >= 40) return;
+            const platoId = this.idPlatoStock(p);
+            if (!platoId || vistos.has(platoId)) return;
+            if (q && !this.norm(p.nombre).includes(q)) return;
+            vistos.add(platoId);
+            out.push({ platoId, nombre: p.nombre || platoId });
+          });
+          return out;
+        },
+        stockMozosProductos() {
+          if (!this.stockMozos) return [];
+          const q = this.norm(this.stockMozos.busquedaProd || '');
+          const fam = this.stockMozos.familia;
+          const vistos = new Set();
+          const out = [];
+          (this.stockMozosItems || []).forEach((it) => {
+            if (out.length >= 80 || !it || !it.clave || vistos.has(it.clave) || it.disponible === false) return;
+            if (fam && fam !== 'todas' && it.familiaId !== fam) return;
+            if (q && !this.norm(it.nombre).includes(q) && !this.norm(it.familia).includes(q)) return;
+            vistos.add(it.clave);
+            out.push(it);
+          });
+          return out;
+        },
+        stockMozosDelPlato() {
+          const id = String(this.stockMozos && this.stockMozos.platoId || '');
+          if (!id) return [];
+          return (this.stockMozos.vinculos || []).filter((x) => String(x.platoId) === id);
+        },
+        stockMozosNombreProducto(clave) {
+          const it = (this.stockMozosItems || []).find((x) => x.clave === clave);
+          return it ? it.nombre : clave;
+        },
+        stockMozosEtiqueta(platoId) {
+          const lista = (this.stockMozos.vinculos || []).filter((x) => String(x.platoId) === String(platoId));
+          if (!lista.length) return 'Sin vínculo';
+          return lista.map((v) => {
+            const nombre = this.stockMozosNombreProducto(v.clave);
+            return v.abreviatura ? (v.abreviatura + ' · ' + nombre) : nombre;
+          }).join('   ');
+        },
+        stockCocinaLista() {
+          const q = String(this.stockCocina.busqueda || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return (this.stockCocina.filas || []).filter((fila) => {
+            if (!q) return true;
+            const nombre = String(fila.nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const corto = String(fila.abreviatura || '').toLowerCase();
+            return nombre.includes(q) || corto.includes(q) || String(fila.familia || '').toLowerCase().includes(q);
+          });
+        },
+        async cargarConfigStockCocina() {
+          try {
+            const data = await this.api('/inventario/stock-cocina');
+            this.stockCocina.filas = Array.isArray(data.filas) ? data.filas : [];
+            this.stockCocina.error = '';
+          } catch (error) {
+            this.stockCocina.error = error.message || 'No se pudo leer la configuración de cocina';
+          }
+        },
+        async guardarFilaStockCocina(fila, patch) {
+          if (!fila || !fila.clave) return;
+          try {
+            const data = await this.api('/inventario/stock-cocina', {
+              method: 'PUT',
+              body: JSON.stringify({
+                clave: fila.clave,
+                abreviatura: patch && patch.abreviatura != null ? patch.abreviatura : fila.abreviatura,
+                tipo: patch && patch.tipo ? patch.tipo : fila.tipo
+              })
+            });
+            this.stockCocina.filas = Array.isArray(data.filas) ? data.filas : this.stockCocina.filas;
+            this.stockCocina.error = '';
+          } catch (error) {
+            this.stockCocina.error = error.message || 'No se pudo guardar';
+          }
+        },
+        async cargarConfigStockMozos() {
+          try {
+            const [cfg, stock] = await Promise.all([
+              this.api('/inventario/stock-mozos'),
+              this.api('/inventario/stock')
+            ]);
+            this.stockMozos.mostrar = cfg.mostrar === true;
+            this.stockMozos.vinculos = Array.isArray(cfg.vinculos) ? cfg.vinculos : [];
+            this.stockMozos.estilo = cfg.estilo === 'modal' ? 'modal' : 'inline';
+            this.stockMozos.conAbreviatura = cfg.conAbreviatura === true;
+            this.stockMozos.cero = cfg.cero === 'parpadeo' ? 'parpadeo' : 'rojo';
+            this.stockMozos.error = '';
+            this.stockMozosItems = stock.items || [];
+            this.stockMozosFamilias = stock.familias || [];
+          } catch (error) {
+            this.stockMozos.error = error.message || 'No se pudo leer la configuración';
+          }
+        },
+        aplicarEstiloMozos(data) {
+          if (!data) return;
+          if (data.estilo === 'modal' || data.estilo === 'inline') this.stockMozos.estilo = data.estilo;
+          if (typeof data.conAbreviatura === 'boolean') this.stockMozos.conAbreviatura = data.conAbreviatura;
+          if (data.cero === 'rojo' || data.cero === 'parpadeo') this.stockMozos.cero = data.cero;
+        },
+        async guardarEstiloMozos(patch) {
+          try {
+            const data = await this.api('/inventario/stock-mozos', { method: 'PUT', body: JSON.stringify(patch || {}) });
+            this.aplicarEstiloMozos(data);
+            this.stockMozos.error = '';
+          } catch (error) {
+            this.stockMozos.error = error.message || 'No se pudo guardar el estilo';
+          }
+        },
+        async guardarMostrarStockMozos(mostrar) {
+          this.stockMozos.mostrar = mostrar === true;
+          try {
+            const data = await this.api('/inventario/stock-mozos', { method: 'PUT', body: JSON.stringify({ mostrar: mostrar === true }) });
+            this.stockMozos.mostrar = data.mostrar === true;
+            this.stockMozos.vinculos = data.vinculos || this.stockMozos.vinculos;
+            this.stockMozos.error = '';
+          } catch (error) {
+            this.stockMozos.error = error.message || 'No se pudo guardar';
+          }
+        },
+        async guardarVinculoStockMozos() {
+          if (!this.stockMozos.platoId || !this.stockMozos.clave) {
+            this.stockMozos.error = 'Elige un plato y un producto';
+            return;
+          }
+          this.stockMozos.guardando = true;
+          try {
+            const data = await this.api('/inventario/stock-mozos', {
+              method: 'PUT',
+              body: JSON.stringify({ poner: { platoId: String(this.stockMozos.platoId), clave: this.stockMozos.clave, abreviatura: this.stockMozos.abreviatura } })
+            });
+            this.stockMozos.vinculos = data.vinculos || [];
+            this.stockMozos.mostrar = data.mostrar === true;
+            this.stockMozos.abreviatura = '';
+            this.stockMozos.error = '';
+          } catch (error) {
+            this.stockMozos.error = error.message || 'No se pudo guardar el vínculo';
+          }
+          this.stockMozos.guardando = false;
+        },
+        async quitarVinculoStockMozos(clave) {
+          if (!this.stockMozos.platoId || !clave) {
+            this.stockMozos.error = 'Elige el producto del plato';
+            return;
+          }
+          try {
+            const data = await this.api('/inventario/stock-mozos', {
+              method: 'PUT',
+              body: JSON.stringify({ quitar: { platoId: String(this.stockMozos.platoId), clave: clave } })
+            });
+            this.stockMozos.vinculos = data.vinculos || [];
+            if (this.stockMozos.clave === clave) this.stockMozos.clave = '';
+            this.stockMozos.error = '';
+          } catch (error) {
+            this.stockMozos.error = error.message || 'No se pudo quitar el vínculo';
+          }
         },
 
         async cargarPlatos() {
@@ -17007,6 +17311,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           socket.on('inventario:alerta', (payload) => {
             if (Date.now() < (this._ignorarAlertaHasta || 0)) return;
             refrescar(payload);
+          });
+          socket.on('inventario:stock-actualizado', () => {
+            if (this.tabConfig === 'mozos') this.cargarConfigStockMozos();
+            if (this.tabConfig === 'cocina') this.cargarConfigStockCocina();
           });
           const eventos = [
             'nueva-comanda',

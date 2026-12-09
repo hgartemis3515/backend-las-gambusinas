@@ -286,6 +286,41 @@ router.patch('/noticias/programadas/:id/reintentar', adminAuth, puedePublicar, a
     }
 });
 
+router.get('/noticias/guardados', adminAuth, puedePublicar, async (req, res) => {
+    try {
+        res.set('Cache-Control', 'no-store');
+        res.json({ guardados: await repo.listarGuardados() });
+    } catch (error) {
+        logger.error('Error al listar mensajes guardados', { error: error.message });
+        res.status(500).json({ error: 'No se pudieron leer los mensajes guardados' });
+    }
+});
+
+router.post('/noticias/guardados', adminAuth, puedePublicar, async (req, res) => {
+    try {
+        const item = await repo.crearGuardado(req.body, autorDe(req));
+        res.status(201).json(item);
+    } catch (error) {
+        res.status(error.status || 500).json({ error: error.message || 'No se pudo guardar' });
+    }
+});
+
+router.put('/noticias/guardados/:id', adminAuth, puedePublicar, async (req, res) => {
+    try {
+        res.json(await repo.actualizarGuardado(req.params.id, req.body));
+    } catch (error) {
+        res.status(error.status || 500).json({ error: error.message || 'No se pudo actualizar' });
+    }
+});
+
+router.delete('/noticias/guardados/:id', adminAuth, puedePublicar, async (req, res) => {
+    try {
+        res.json(await repo.eliminarGuardado(req.params.id));
+    } catch (error) {
+        res.status(error.status || 500).json({ error: error.message || 'No se pudo quitar' });
+    }
+});
+
 router.post('/noticias', adminAuth, puedePublicar, async (req, res) => {
     try {
         const noticia = await repo.crearNoticia(req.body, autorDe(req));
