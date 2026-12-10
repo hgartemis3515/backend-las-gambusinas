@@ -1592,6 +1592,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       .detalle-salida-transformar[open], .detalle-salida-transformar[open]::backdrop { animation: none; }
     }
     .caja-stock-venta { color: #fda4af; }
+    .caja-stock-venta .se-debe-cuadro {
+      border: 1px solid rgba(254, 202, 202, 0.85);
+      letter-spacing: 0.02em;
+    }
     .detalle-cuadro-transformar { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
     .sr-cuadro-etiq { color: #5eead4; letter-spacing: 0.04em; }
     .caja-stock-cocido .caja-stock-etiq { color: #f6d98a; }
@@ -2270,6 +2274,31 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     .rep-num { font-size: 1.75rem; }
     .rep-fila { padding: 0.75rem 0; border-bottom: 1px solid #26263a; }
     .rep-fila:last-child { border-bottom: 0; }
+    .rep-saldo-caja {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      min-width: 4.5rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 0.65rem;
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      background: rgba(45, 212, 191, 0.08);
+      line-height: 1.1;
+    }
+    .rep-saldo-caja .rep-saldo-etiq {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5eead4;
+    }
+    .rep-saldo-caja .rep-saldo-num {
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #99f6e4;
+    }
     .rep-detalle { padding: 0.45rem 0 0.45rem 0.75rem; border-left: 2px solid #303044; }
     .rep-kicker { font-size: 0.85rem; letter-spacing: 0.04em; }
     .rep-panel-ing { border-color: rgba(6, 95, 70, 0.7); }
@@ -2520,11 +2549,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
   </button>
 </template>
 <template x-ref="detalleVentaTransformar">
-  <span x-text="'Venta ' + formatNum(ventaComandasCocido(filaVentaCuadro))"></span>
+  <span x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-text="'Venta ' + formatNum(ventaComandasCocido(filaVentaCuadro))"></span>
   <button type="button" class="btn-lupa-venta lupa-cuadro con-venta w-6 h-6 rounded-md border inline-flex items-center justify-center cursor-pointer shrink-0"
+    x-show="ventaComandasCocido(filaVentaCuadro) > 0"
     :aria-label="'Ver ventas de ' + (filaVentaCuadro?.nombre || '')" title="Ver ventas comandas" @click.stop="abrirVentaFila(filaVentaCuadro)">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
   </button>
+  <button type="button" class="se-debe-cuadro saldo-anterior-alarma px-1.5 py-0.5 rounded text-[11px] font-extrabold cursor-pointer shrink-0"
+    x-show="deudaVisibleCuadro(filaVentaCuadro) > 0"
+    :aria-label="'Ver lo que se debe de ' + (filaVentaCuadro?.nombre || '')"
+    title="Se vendió sin stock. Ingresa lo que se debe para quitar el aviso."
+    @click.stop="abrirDeudaVenta(filaVentaCuadro)"
+    x-text="'Se debe ' + formatNum(deudaVisibleCuadro(filaVentaCuadro))"></button>
 </template>
 <template x-ref="detalleIngresoTransformar">
   <span x-show="ingresoCuadro && ingresoCuadro.total > 0" x-text="ingresoCuadro ? '+' + formatNum(ingresoCuadro.total) + ' ingreso' : ''"></span>
@@ -3617,7 +3653,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </div>
             <span class="text-sm font-extrabold text-white block">Arroz crudo</span>
-            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('arroz') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('arroz') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
             <div class="caja-stock">
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="caja-stock-step">
@@ -3661,7 +3697,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + d.nombre" title="Editar stock" @click="abrirEditarStock(d.id)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                     </span>
                   </span>
-                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(d.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(d.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                   <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar(d.id, tipoArrozDestino(d)) } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                   <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto(d.id) } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                   <span class="flex items-center justify-between gap-2 text-[10px] text-[#a0a0b8]">
@@ -3806,7 +3842,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   </span>
                 </div>
                 <h3 class="text-base font-extrabold text-white">Pollo fresco</h3>
-                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pollo_fresco') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pollo_fresco') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                 <div class="origen-stock-flujo">
                   <div class="caja-stock">
                     <p class="caja-stock-etiq">Stock actual (Crudo):</p>
@@ -3868,7 +3904,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         </span>
                       </div>
                       <h3 class="text-sm font-extrabold text-white">Pecho de pollo</h3>
-                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pechuga') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pechuga') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                       <div class="caja-stock">
                         <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                         <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -3911,7 +3947,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                               </span>
                             </div>
                             <h4 class="text-sm font-bold text-white">Filete de pollo</h4>
-                            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('filete') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('filete') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                             <div class="caja-stock">
                               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -3968,7 +4004,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                           </span>
                                         </span>
                                         <span class="text-[10px] text-[#a0a0b8] block" x-text="'Come ' + plato.cantidad + ' filete'"></span>
-                                        <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                                        <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                                         <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar(plato.id) } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                                         <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto(plato.id) } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                                         <span class="text-[10px] font-mono text-[#a0a0b8] block">Stock crudo <strong class="text-emerald-300" x-text="formatNum(stockPlatoTransformar(plato.id, 'crudo'))"></strong> · cocido <strong class="text-amber-300" x-text="formatNum(stockPlatoTransformar(plato.id, 'cocido'))"></strong></span>
@@ -4050,7 +4086,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                   <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + ad.nombre" title="Editar stock" @click="abrirEditarStock(ad.id)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                 </span>
                               </span>
-                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(ad.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(ad.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                               <div class="caja-stock" x-data="{ tipoStock: ad.id === 'sandwich' ? 'cocido' : 'crudo' }" :class="{ 'caja-stock-cocido': tipoStock === 'cocido' }">
                                 <p class="caja-stock-etiq" x-text="'Stock actual (' + etiquetaTipo(tipoStock, ad.id) + '):'"></p>
                                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -4121,7 +4157,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         </span>
                       </div>
                       <h3 class="text-sm font-extrabold text-white">Pierna de pollo</h3>
-                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pierna') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pierna') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                       <div class="caja-stock">
                         <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                         <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -4172,7 +4208,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                   <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + ad.nombre" title="Editar stock" @click="abrirEditarStock(ad.id)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                 </span>
                               </span>
-                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(ad.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(ad.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                               <div class="caja-stock">
                                 <p class="caja-stock-etiq" x-text="'Stock actual (' + etiquetaTipo('crudo', ad.id) + '):'"></p>
                                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -4243,7 +4279,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         </span>
                       </div>
                       <h4 class="tr-node-title">Octavo de pollo</h4>
-                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('octavo_pollo') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('octavo_pollo') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                       <div class="bg-[#131522] border border-[#282a40] rounded-lg px-3 py-2 text-center">
                         <p class="text-[10.5px] font-semibold text-[#a9adc4]">Stock total (Crudo)</p>
                         <p class="text-xl font-mono font-extrabold text-amber-200 leading-tight mt-0.5" x-text="formatNum(totalOctavosLibres())"></p>
@@ -4319,7 +4355,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                   <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + plato.nombre" title="Editar stock" @click="abrirEditarStock(plato.id)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                                 </span>
                               </div>
-                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                               <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto(plato.id) } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                               <div class="octavo-cortes octavo-cortes-formula">
                                 <template x-for="corte in ['pechugas', 'piernas']" :key="plato.id + '-' + corte">
@@ -4464,7 +4500,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     </span>
                   </div>
                   <h3 class="text-base font-extrabold text-white" x-text="mapa.origen.nombre"></h3>
-                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(idDeClave(mapa.origen.clave)) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(idDeClave(mapa.origen.clave)) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                   <div :class="mapa.id === 'pato-fresco' && cortesDeOrigen(mapa).length && mapa.tipo !== 'directo' ? 'origen-stock-flujo' : 'space-y-3'">
                     <div class="caja-stock">
                       <p class="caja-stock-etiq">Stock actual (Crudo):</p>
@@ -4527,7 +4563,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                               </span>
                             </div>
                             <h3 class="text-sm font-extrabold text-white" x-text="rama.nombre"></h3>
-                            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(idDeClave(rama.corte.clave)) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(idDeClave(rama.corte.clave)) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                             <div class="caja-stock">
                               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false, stockCrudoDirecto: mapa.id === 'pato-fresco' && ['pechuga-pato', 'pierna-pato'].includes(rama.corte.clave) }" @keydown.escape.stop="ingresoVisible = false">
@@ -4602,7 +4638,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                                       <span class="text-xs font-bold text-white block" x-text="plato.nombre"></span>
                                       <span class="text-[10px] text-[#a0a0b8]" x-show="plato.complemento" x-text="'Opción: ' + plato.complemento"></span>
                                       <span class="text-[10px] font-mono text-[#a0a0b8] block">Stock crudo <strong class="text-emerald-300" x-text="formatNum(stockPlatoTransformar(plato.id, 'crudo'))"></strong> · cocido <strong class="text-amber-300" x-text="formatNum(stockPlatoTransformar(plato.id, 'cocido'))"></strong></span>
-                                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                                      <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(plato.id) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                                       <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar(plato.id) } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                                       <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto(plato.id) } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                                     </div>
@@ -4679,7 +4715,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </div>
             <h3 class="text-sm font-extrabold text-white">Pollo Baby</h3>
-            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pollo_baby') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pollo_baby') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
             <div class="caja-stock">
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -4789,7 +4825,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </div>
             <h3 class="text-sm font-extrabold text-white">Panceta entera</h3>
-            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('panceta') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('panceta') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
             <div class="caja-stock">
               <p class="caja-stock-etiq">Stock actual (Crudo):</p>
               <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -4824,7 +4860,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </div>
             <h3 class="text-sm font-extrabold text-white">Tira de panceta</h3>
-            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('tira_panceta') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('tira_panceta') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
             <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('tira_panceta') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
             <template x-for="tipoTira in ['crudo', 'cocido']" :key="tipoTira">
               <div class="caja-stock" :class="{ 'caja-stock-cocido': tipoTira === 'cocido' }" x-data="{ get formulaTira() { return tipoTira === 'crudo' ? 'tira' : 'cocido|tira_panceta' } }">
@@ -4871,7 +4907,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             </div>
             <h3 class="text-sm font-extrabold text-white">Pieza de panceta</h3>
             <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('trozo_panceta') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
-            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('trozo_panceta') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+            <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('trozo_panceta') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
             <div class="grid grid-cols-2 gap-2">
               <div class="bg-[#14141f] border border-rose-400/40 rounded-lg p-1.5 space-y-1">
                 <span class="text-[10px] font-bold text-rose-200 block">Tiras usadas</span>
@@ -4986,7 +5022,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pieza_pescado', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pieza_pescado') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pescado_entero') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
-                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pieza_pescado') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pieza_pescado') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
               </div>
               <button type="button" class="ingreso-chip" x-show="!ingresoAbierto.pieza_pescado" x-transition @click="abrirIngreso('pieza_pescado'); $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
               <div class="ingreso-panel" x-show="ingresoAbierto.pieza_pescado" x-cloak>
@@ -5026,7 +5062,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('pieza_pota', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pieza_pota') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('pota') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
-                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pieza_pota') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('pieza_pota') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
               </div>
               <button type="button" class="ingreso-chip" x-show="!ingresoAbierto.pieza_pota" x-transition @click="abrirIngreso('pieza_pota'); $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
               <div class="ingreso-panel" x-show="ingresoAbierto.pieza_pota" x-cloak>
@@ -5072,7 +5108,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </div>
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('chicharron_chancho', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('chicharron_chancho') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
-                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('chicharron_chancho') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('chicharron_chancho') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
               </div>
             </div>
         </div>
@@ -5106,7 +5142,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </div>
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('cuy', 'crudo') } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
                 <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('cuy') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
-                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('cuy') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('cuy') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
               </div>
             </div>
         </div>
@@ -5139,7 +5175,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </span>
               </div>
               <span class="text-sm font-bold text-white block">Seco de carnero</span>
-              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('seco_carnero') } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+              <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('seco_carnero') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
               <div class="caja-stock">
                 <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                 <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -5234,7 +5270,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + getRow(corteId).nombre" title="Editar stock" @click="abrirEditarStock(corteId)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                       </span>
                     </span>
-                    <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(corteId) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                    <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(corteId) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                     <div class="caja-stock">
                       <p class="caja-stock-etiq">Stock actual (Crudo):</p>
                       <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -5309,7 +5345,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <button type="button" class="btn-lapiz-stock" :aria-label="'Editar stock de ' + getRow(corteId).nombre" title="Editar stock" @click="abrirEditarStock(corteId)"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                     </span>
                   </span>
-                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(corteId) } }" x-show="ventaComandasCocido(filaVentaCuadro) > 0" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
+                  <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro(corteId) } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
                   <div class="caja-stock">
                     <p class="caja-stock-etiq" x-text="'Stock actual (' + etiquetaTipo('crudo', corteId) + '):'"></p>
                     <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
@@ -8954,7 +8990,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
             <h3 class="sec-title text-sm">Stock en Cocina</h3>
             <p class="text-xs text-[#a0a0b8]">Cada producto con stock puede llevar un nombre corto y elegir qué saldo ve la cocina: crudo, macerado o cocido.</p>
-            <input type="search" x-model="stockCocina.busqueda" placeholder="Buscar producto" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white">
+            <div class="flex flex-wrap gap-2">
+              <input type="search" x-model="stockCocina.busqueda" placeholder="Buscar producto" class="flex-1 min-w-[12rem] bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white">
+              <select x-model="stockCocina.familia" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-2 py-2 text-sm text-white">
+                <option value="todas">Todas las familias</option>
+                <template x-for="f in stockCocina.familias" :key="'cocina-fam-' + f.id">
+                  <option :value="f.id" x-text="f.nombre"></option>
+                </template>
+              </select>
+            </div>
             <p x-show="stockCocina.error" class="text-xs text-rose-300" x-text="stockCocina.error"></p>
             <div class="overflow-auto">
               <table class="w-full text-sm">
@@ -9834,7 +9878,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <article class="rep-fila">
                   <div class="flex items-center justify-between gap-3">
                     <h5 class="rep-nombre font-bold text-white leading-snug" x-text="f.nombre"></h5>
-                    <button type="button" class="rep-num font-mono font-extrabold text-rose-200 underline decoration-dotted underline-offset-2 shrink-0 cursor-pointer" @click="abrirVenta(f, reporteDiaVista, true)" :aria-label="'Ver el detalle de ventas de ' + f.nombre" x-text="formatNum(f.venta)"></button>
+                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                      <button type="button" class="rep-num font-mono font-extrabold text-rose-200 underline decoration-dotted underline-offset-2 cursor-pointer" @click="abrirVenta(f, reporteDiaVista, true)" :aria-label="'Ver el detalle de ventas de ' + f.nombre" x-text="formatNum(f.venta)"></button>
+                      <span class="rep-saldo-caja" :title="'Saldo actual de ' + f.nombre">
+                        <span class="rep-saldo-etiq">Saldo</span>
+                        <span class="rep-saldo-num" x-text="formatNum(f.saldo == null ? 0 : f.saldo)"></span>
+                      </span>
+                    </div>
                   </div>
                   <template x-if="reporteDetalles.venta">
                     <ul class="mt-1">
@@ -11589,7 +11639,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         filaReveladaTabla: '',
         tabConfig: 'colores',
         stockMozos: { mostrar: false, vinculos: [], busquedaPlato: '', busquedaProd: '', familia: 'todas', platoId: '', clave: '', abreviatura: '', estilo: 'inline', conAbreviatura: false, cero: 'rojo', guardando: false, error: '' },
-        stockCocina: { filas: [], busqueda: '', error: '' },
+        stockCocina: { filas: [], busqueda: '', familia: 'todas', familias: [], error: '' },
         stockMozosItems: [],
         stockMozosFamilias: [],
         filtroColoresTexto: '',
@@ -12514,7 +12564,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
         stockCocinaLista() {
           const q = String(this.stockCocina.busqueda || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const fam = this.stockCocina.familia || 'todas';
           return (this.stockCocina.filas || []).filter((fila) => {
+            if (fam !== 'todas' && String(fila.familiaId || '') !== fam) return false;
             if (!q) return true;
             const nombre = String(fila.nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             const corto = String(fila.abreviatura || '').toLowerCase();
@@ -12525,6 +12577,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try {
             const data = await this.api('/inventario/stock-cocina');
             this.stockCocina.filas = Array.isArray(data.filas) ? data.filas : [];
+            this.stockCocina.familias = Array.isArray(data.familias) ? data.familias : [];
             this.stockCocina.error = '';
           } catch (error) {
             this.stockCocina.error = error.message || 'No se pudo leer la configuración de cocina';
@@ -14058,6 +14111,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return partes;
         },
 
+        saboresPachamancaReporte() {
+          return ['pachamanca-pollo', 'pachamanca-pollo-pecho', 'pachamanca-chancho', 'pachamanca-res', 'pachamanca-cordero'];
+        },
+
         vistaReporteHoja(k, movs) {
           const movimientos = (movs || []).filter(Boolean);
           const ventas = ((k && k.ventas) || []).filter((v) => v && !this.esRubroRetirado(v.rubro || v.plato));
@@ -14070,15 +14127,36 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           movimientos.forEach((m) => nombrar(m.rubro, m.nombre));
           ventas.forEach((v) => nombrar(v.origen || v.rubro || v.plato, v.nombre));
           const nombreDe = (clave) => nombres.get(clave) || clave;
+          const saboresPacha = new Set(this.saboresPachamancaReporte());
 
           const familias = new Map();
           const asignar = (padre, hijos) => {
             if (!padre) return;
-            hijos.forEach((clave) => { if (clave && !familias.has(clave)) familias.set(clave, padre); });
+            hijos.forEach((clave) => {
+              if (!clave || familias.has(clave) || saboresPacha.has(clave)) return;
+              familias.set(clave, padre);
+            });
           };
           this.rows.forEach((row) => asignar(this.claveDeFila[row.id], this.miembrosGrupo(row).map((h) => this.claveDeFila[h.id])));
           asignar('filete', ['filete-pollo', 'filete-junior']);
-          catalogo.forEach((item) => asignar(item.clave, item.suma || []));
+          // No agrupar los 4 sabores bajo "Pachamanca": cada sabor lleva su propia fila y modal de venta.
+          catalogo.forEach((item) => {
+            if (!item || item.clave === 'pachamanca') return;
+            asignar(item.clave, item.suma || []);
+          });
+          const saldosPorClave = new Map();
+          ((k && k.filas) || []).forEach((f) => {
+            const clave = f && (f.rubro || f.plato);
+            if (!clave) return;
+            const queda = f.queda != null ? Number(f.queda) : Number(f.saldoFinal);
+            if (!Number.isFinite(queda)) return;
+            saldosPorClave.set(clave, this.redondear3((saldosPorClave.get(clave) || 0) + queda));
+          });
+          this.rows.forEach((row) => {
+            const clave = this.claveDeFila[row.id];
+            if (!clave || saldosPorClave.has(clave)) return;
+            saldosPorClave.set(clave, this.redondear3(this.calcSaldoReal(row)));
+          });
           const esOctavo = (clave) => clave === 'octavo-pollo' || familias.get(clave) === 'octavo-pollo';
           const grupos = new Map();
           const productos = new Map();
@@ -14086,8 +14164,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             if (!clave || !cantidad) return;
             const grupo = familias.get(clave) || clave;
             const nombre = nombreDe(clave);
-            if (!grupos.has(grupo)) grupos.set(grupo, { clave: grupo, nombre: nombreDe(grupo), ingreso: new Map(), venta: new Map() });
-            if (!productos.has(clave)) productos.set(clave, { clave, nombre, ingreso: 0, venta: 0 });
+            if (!grupos.has(grupo)) grupos.set(grupo, { clave: grupo, nombre: nombreDe(grupo), ingreso: new Map(), venta: new Map(), saldo: saldosPorClave.get(grupo) });
+            if (!productos.has(clave)) productos.set(clave, { clave, nombre, ingreso: 0, venta: 0, saldo: saldosPorClave.get(clave) });
             const producto = productos.get(clave);
             producto[seccion] = this.redondear3(producto[seccion] + cantidad);
             const lineas = grupos.get(grupo)[seccion];
@@ -14128,7 +14206,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const nombreOrden = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
           const ordenar = (lineas) => Array.from(lineas.values()).filter((l) => l.cantidad).sort(nombreOrden);
           const filas = Array.from(grupos.values()).sort(nombreOrden).map((f) => ({
-            clave: f.clave, nombre: f.nombre, ingreso: ordenar(f.ingreso), venta: ordenar(f.venta)
+            clave: f.clave,
+            nombre: f.nombre,
+            ingreso: ordenar(f.ingreso),
+            venta: ordenar(f.venta),
+            saldo: saldosPorClave.has(f.clave) ? saldosPorClave.get(f.clave) : f.saldo
           }));
           const saldosReales = [];
           movimientos.forEach((m) => {
@@ -14144,7 +14226,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               nota: paso.nota || ''
             });
           });
-          return { filas, productos: Array.from(productos.values()).sort(nombreOrden), ventas, movimientos, saldosReales };
+          return { filas, productos: Array.from(productos.values()).sort(nombreOrden), ventas, movimientos, saldosReales, saldosPorClave: Object.fromEntries(saldosPorClave) };
         },
 
         async abrirReporteDia(fecha) {
@@ -14162,9 +14244,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           await this.cargarReporteDia();
         },
 
-        async cargarReporteDia() {
+        async cargarReporteDia(opts) {
+          const silencioso = !!(opts && opts.silencioso);
           const solicitud = ++this.reporteDiaSolicitud;
-          this.reporteDiaCargando = true;
+          if (!silencioso) this.reporteDiaCargando = true;
           this.reporteDiaError = '';
           try {
             const f = this.reporteDiaFecha;
@@ -14177,8 +14260,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           } catch (e) {
             if (solicitud === this.reporteDiaSolicitud) this.reporteDiaError = e.message || 'No se pudo cargar el reporte';
           } finally {
-            if (solicitud === this.reporteDiaSolicitud) this.reporteDiaCargando = false;
+            if (solicitud === this.reporteDiaSolicitud && !silencioso) this.reporteDiaCargando = false;
           }
+        },
+
+        refrescarReporteDiaSiAbierto() {
+          if (!this.reporteDiaAbierto) return;
+          if (this.reporteDiaFecha !== this.ymdOperativo()) return;
+          this.cargarReporteDia({ silencioso: true });
         },
 
         setReporteDetalle(seccion, visible) {
@@ -14222,9 +14311,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         filasReporteVenta() {
-          return this.filasReporteVisibles('venta').map((f) => ({
-            ...f, reporte: true, claves: Array.from(new Set(f.lineas.map((l) => l.clave)))
-          }));
+          const saldos = (this.reporteDiaVista && this.reporteDiaVista.saldosPorClave) || {};
+          return this.filasReporteVisibles('venta').map((f) => {
+            const claves = Array.from(new Set(f.lineas.map((l) => l.clave)));
+            let saldo = f.saldo;
+            if (saldo == null && saldos[f.clave] != null) saldo = saldos[f.clave];
+            if (saldo == null) {
+              saldo = this.redondear3(claves.reduce((a, c) => a + (Number(saldos[c]) || 0), 0));
+            }
+            return { ...f, reporte: true, claves, saldo };
+          });
         },
 
         totalReporteIngreso() {
@@ -15446,6 +15542,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               octavo: this.movimientosOctavoDia
             };
             this._kardexVista = vista;
+            this.refrescarReporteDiaSiAbierto();
           } catch (e) {
             this.cargandoDatosTabla = false;
             this.toastMessage = e.message;
@@ -17315,6 +17412,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           socket.on('inventario:stock-actualizado', () => {
             if (this.tabConfig === 'mozos') this.cargarConfigStockMozos();
             if (this.tabConfig === 'cocina') this.cargarConfigStockCocina();
+            this.refrescarReporteDiaSiAbierto();
           });
           const eventos = [
             'nueva-comanda',
@@ -17871,7 +17969,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'panceta', grupo: 'panceta', nombre: 'Panceta', detalle: '1 panceta = 6 tiras', unidad: 'unid', saldoAnterior: 5, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 3, transformacion: 1, destinoTrans: '→ tiras', inventario: null, crudo: 4, cocido: 0 },
             { id: 'tira_panceta', grupo: 'panceta', nombre: 'Tira de panceta', detalle: 'Sale de la panceta. No se vende', unidad: 'tiras', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 0, transformacion: 0, destinoTrans: '→ trozos', inventario: null, crudo: 0, cocido: 0 },
             { id: 'trozo_panceta', grupo: 'panceta', nombre: 'Pieza de panceta', detalle: 'Sale de las tiras. Solo cocido', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, ingresoCocido: 12, correccion: 0, venta: 0, ritmoVentaDiario: 12, transformacion: 0, destinoTrans: '', inventario: null, soloCocido: true, tieneCocido: false, crudo: 0, cocido: 12 },
-            { id: 'chicharron_chancho', grupo: null, nombre: 'Chicharrón de chancho crudo', detalle: 'Ingreso por unidad. No sale de la panceta', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
+            { id: 'chicharron_chancho', grupo: 'panceta', nombre: 'Chicharrón de chancho crudo', detalle: 'Ingreso por unidad. Pertenece a la familia Panceta', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'cuy', grupo: null, nombre: 'Cuy', detalle: 'Ingreso por unidad. El medio vale 0.5', unidad: 'unid', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 1, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'pieza_pescado', grupo: 'pescados', nombre: 'Pieza de pescado', detalle: 'Ingreso directo. Los platos vinculados restan esta pieza', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 2, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
             { id: 'mariscos', grupo: 'pescados', nombre: 'Mariscos', detalle: 'Ingreso directo. En Relación de platos se vincula a los platos que crees', unidad: 'pzas', saldoAnterior: 0, ingreso: 0, correccion: 0, venta: 0, ritmoVentaDiario: 0, transformacion: 0, destinoTrans: '', inventario: null, crudo: 0, cocido: 0 },
@@ -18873,6 +18971,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         deudaCubierta(row, tipo) {
           if (!(this.deudaSaldoAnteriorCelda(row, tipo) > 0)) return false;
           return !(this.faltanteCelda(row, tipo) < -0.0004);
+        },
+
+        // Transformar: aviso rojo solo mientras aún falta ingresar lo debido.
+        deudaVisibleCuadro(row) {
+          if (!row || this.deudaCubierta(row)) return 0;
+          return this.deudaSaldoAnteriorCelda(row) || 0;
+        },
+
+        mostrarDetalleVentaCuadro(row) {
+          return this.ventaComandasCocido(row) > 0 || this.deudaVisibleCuadro(row) > 0;
         },
 
         claseSaldoAnterior(row, tipo) {
@@ -25845,16 +25953,22 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!row) return { id: 'suelto', nombre: 'Otros / Directos', icono: '🍽️' };
           const g = String(row.grupo || '').toLowerCase();
           const id = String(row.id || '').toLowerCase();
+          if (g === 'pachamanca' || this.filaPachamanca(row) || id.includes('pachamanca') || id === 'humita') {
+            return { id: 'pachamanca', nombre: 'Pachamanca', icono: '🍲' };
+          }
           if (g === 'pollo' || id.includes('pollo') || id === 'pechuga' || id === 'pierna') {
             return { id: 'pollo', nombre: 'Pollo y Aves', icono: '🐔' };
           }
           if (g === 'pato' || id.includes('pato')) {
             return { id: 'pato', nombre: 'Pato', icono: '🦆' };
           }
-          if (g === 'panceta' || id.includes('panceta') || id.includes('chancho')) {
+          if (g === 'panceta' || id.includes('panceta') || id.includes('chancho') || id === 'chicharron_chancho') {
             return { id: 'panceta', nombre: 'Panceta y Chancho', icono: '🥓' };
           }
-          if (g === 'carnes' || g === 'carnero' || id.includes('carne') || id.includes('lomo') || id.includes('bistec') || id.includes('cuy') || id.includes('carnero') || id.includes('chuleta')) {
+          if (g === 'carnero' || id.includes('carnero')) {
+            return { id: 'carnero', nombre: 'Carnero', icono: '🍖' };
+          }
+          if (g === 'carnes' || id.includes('carne') || id.includes('lomo') || id.includes('bistec') || id.includes('cuy') || id.includes('chuleta')) {
             return { id: 'carnes', nombre: 'Carnes y Res/Cordero', icono: '🥩' };
           }
           if (g === 'pescados' || g === 'trucha' || id === 'mariscos' || id.includes('marisco') || id.includes('trucha') || id.includes('pescado')) {
@@ -25882,8 +25996,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             { id: 'carnes', nombre: 'Carnes y Res/Cordero', icono: '🥩' },
             { id: 'pescados', nombre: 'Pescados', icono: '🐟' },
             { id: 'marinos', nombre: 'Pota', icono: '🦑' },
+            { id: 'carnero', nombre: 'Carnero', icono: '🍖' },
             { id: 'arroz', nombre: 'Arroces y Guarniciones', icono: '🍚' },
             { id: 'bebidas', nombre: 'Bebidas y Refrescos', icono: '🍹' },
+            { id: 'pachamanca', nombre: 'Pachamanca', icono: '🍲' },
             { id: 'suelto', nombre: 'Otros / Directos', icono: '🍽️' }
           ];
           const conteo = {};

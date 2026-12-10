@@ -144,11 +144,16 @@ function completarClaves(items, claves) {
     return out;
 }
 
-function familiasDe(items) {
+function familiasDe(items, grupos) {
     const map = new Map();
+    // Siempre listar las familias del inventario (aunque hoy no tengan filas con stock).
+    (grupos || []).forEach((g) => {
+        if (!g || !g.id) return;
+        map.set(g.id, { id: g.id, nombre: g.nombre || g.id });
+    });
     (items || []).forEach((it) => {
         if (!it || !it.familiaId || it.disponible === false) return;
-        if (!map.has(it.familiaId)) map.set(it.familiaId, { id: it.familiaId, nombre: it.familia });
+        if (!map.has(it.familiaId)) map.set(it.familiaId, { id: it.familiaId, nombre: it.familia || it.familiaId });
     });
     return Array.from(map.values()).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
 }

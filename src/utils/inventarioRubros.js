@@ -112,21 +112,18 @@ const PIEZAS = [
     { clave: 'perico-origen', nombre: 'Pescado Perico o ojo de uva' }
 ];
 
+/** Familias alineadas con inventario.html → familiasTabla (filtros de stock cocina/mozos). */
 const GRUPOS = [
-    {
-        id: 'pachamanca',
-        nombre: 'Pachamanca',
-        hijos: ['pachamanca-pollo', 'pachamanca-chancho', 'pachamanca-res', 'pachamanca-cordero']
-    },
     {
         id: 'pollo',
         nombre: 'Pollo',
-        hijos: ['pollada', 'presas-arroz-pollo', 'presas-pollo-olla', 'pollo-lena']
-    },
-    {
-        id: 'pescado',
-        nombre: 'Pescado',
-        hijos: ['ceviche', 'chicharron-pescado', 'pescado-frito']
+        hijos: [
+            'pollo-origen', 'pierna-pollo', 'pechuga-pollo', 'filete', 'filete-pollo', 'filete-junior',
+            'octavo-pollo', 'caldo-pollo', 'pollada', 'pollo-lena', 'pierna-lena', 'pollo-baby',
+            'menu', 'menu-pecho', 'menu-pierna', 'sandwiches', 'milanesa', 'milanesa-junior',
+            'chi-pollo-bbq', 'chi-pollo-acevichada', 'chicharron-pollo', 'salt-pollo', 'chaufa-pollo',
+            'arroz-pollo', 'pollo-olla', 'presas-arroz-pollo', 'presas-pollo-olla'
+        ]
     },
     {
         id: 'pato',
@@ -137,7 +134,48 @@ const GRUPOS = [
         id: 'panceta',
         nombre: 'Panceta',
         panceta: true,
-        hijos: ['panceta']
+        hijos: [
+            'panceta', 'tira-panceta', 'trozo-panceta', 'chicharron-chancho',
+            'chancho-lena', 'chancho-lena-bbq', 'mix-lena'
+        ]
+    },
+    {
+        id: 'carnes',
+        nombre: 'Carnes',
+        hijos: ['bisteck', 'lomo-fino', 'carne-guiso', 'salt-bistec', 'chaufa-bistec', 'cuy']
+    },
+    {
+        id: 'pescados',
+        nombre: 'Pescados',
+        hijos: [
+            'pescado-origen', 'pieza-pescado', 'mariscos', 'pieza-pota', 'trucha', 'filete-trucha',
+            'ceviche', 'chicharron-pescado', 'pescado-frito', 'chicha-trucha', 'ceviche-trucha',
+            'duo-marino', 'duo-truchero', 'chicha-pescado', 'jalea-pescado', 'chicha-pota',
+            'tollo-origen', 'perico-origen'
+        ]
+    },
+    {
+        id: 'carnero',
+        nombre: 'Carnero',
+        hijos: ['seco-cordero']
+    },
+    {
+        id: 'arroz',
+        nombre: 'Arroces',
+        hijos: ['arroz', 'arroz-blanco', 'arroz-verde', 'arroz-beata', 'arroz-rio-lindo']
+    },
+    {
+        id: 'bebidas',
+        nombre: 'Bebidas',
+        hijos: ['gaseosas', 'frugos-1-5l']
+    },
+    {
+        id: 'pachamanca',
+        nombre: 'Pachamanca',
+        hijos: [
+            'pachamanca-pollo', 'pachamanca-pollo-pecho', 'pachamanca-chancho',
+            'pachamanca-res', 'pachamanca-cordero', 'humita'
+        ]
     }
 ];
 

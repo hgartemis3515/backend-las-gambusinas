@@ -58,7 +58,7 @@ async function calcular() {
     return {
         dia: ymdOperativo(),
         items,
-        familias: familiasDe(items)
+        familias: familiasDe(items, GRUPOS)
     };
 }
 
@@ -442,6 +442,7 @@ function armarStockCocina(base, filas) {
             clave: it.clave,
             nombre: it.nombre,
             familia: it.familia,
+            familiaId: it.familiaId || '',
             unidad: it.unidad,
             abreviatura,
             tipo,
