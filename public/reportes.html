@@ -47,6 +47,35 @@ tailwind.config = {
     filter: brightness(1.12);
   }
   .tabla-platos-print-only { display: none; }
+  /* Flecha fija abajo a la derecha (misma idea que inventario.html). */
+  .btn-scroll-pagina {
+    position: fixed;
+    z-index: 60;
+    right: 1rem;
+    bottom: 1rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 2px solid #d4af37;
+    background: #14141f;
+    color: #d4af37;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    transition: background-color 160ms, color 160ms, transform 160ms;
+  }
+  .btn-scroll-pagina:hover,
+  .btn-scroll-pagina:focus-visible {
+    background: #d4af37;
+    color: #1a1200;
+    outline: none;
+  }
+  .btn-scroll-pagina:active { transform: scale(0.96); }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-scroll-pagina { transition: none; }
+  }
   #modal-tabla-platos tr.fila-contorno-rojo td {
     border-top: 2px solid #e74c3c;
     border-bottom: 2px solid #e74c3c;
@@ -54,7 +83,8 @@ tailwind.config = {
   #modal-tabla-platos tr.fila-contorno-rojo td:first-child { border-left: 2px solid #e74c3c; }
   #modal-tabla-platos tr.fila-contorno-rojo td:last-child { border-right: 2px solid #e74c3c; }
   @media print {
-    @page { size: A4 portrait; margin: 12mm; }
+    /* Tipografía e impresión de tabla platos: ~25% más compacta que la versión anterior */
+    @page { size: A4 portrait; margin: 9mm; }
     body.imprimiendo-tabla-platos { background: #fff !important; height: auto !important; min-height: 0 !important; }
     body.imprimiendo-tabla-platos > *:not(#modal-tabla-platos) { display: none !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos {
@@ -103,8 +133,8 @@ tailwind.config = {
     body.imprimiendo-tabla-platos #modal-tabla-platos .col-print-fuera { display: none !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos table {
       min-width: 0 !important;
-      width: auto !important;
-      font-size: 22px !important;
+      width: 100% !important;
+      font-size: 16.5px !important;
       border-collapse: collapse;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos th,
@@ -112,15 +142,23 @@ tailwind.config = {
       background: #fff !important;
       border-color: #ccc !important;
       border-bottom: 1px solid #ddd !important;
-      padding: 8px 0 !important;
-      font-size: 22px !important;
+      padding: 6px 4px !important;
+      font-size: 16.5px !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos th:nth-child(2),
     body.imprimiendo-tabla-platos #modal-tabla-platos td:nth-child(2) {
       text-align: left !important;
-      padding-left: 28px !important;
-      font-size: 26px !important;
+      padding-left: 21px !important;
+      font-size: 19.5px !important;
       font-weight: 800 !important;
+    }
+    body.imprimiendo-tabla-platos #modal-tabla-platos th:nth-child(4),
+    body.imprimiendo-tabla-platos #modal-tabla-platos td:nth-child(4) {
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+      max-width: 42%;
+      white-space: normal !important;
+      word-break: break-word;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos thead th { background: #f2f2f2 !important; }
     body.imprimiendo-tabla-platos #modal-tabla-platos tfoot td { background: #f7f7f7 !important; font-weight: 700; }
@@ -147,8 +185,8 @@ tailwind.config = {
     body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-resumen {
       display: grid !important;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin: 0 0 12px;
+      gap: 6px;
+      margin: 0 0 9px;
       padding: 0 !important;
       border: none !important;
     }
@@ -156,20 +194,53 @@ tailwind.config = {
       background: #f7f7f7 !important;
       border: 1px solid #ccc !important;
       border-radius: 0 !important;
-      padding: 6px 8px !important;
+      padding: 4.5px 6px !important;
+    }
+    body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-resumen p:first-child {
+      font-size: 7.5px !important;
+      margin: 0 !important;
+    }
+    body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-resumen p:last-child {
+      font-size: 13.5px !important;
+      margin: 0 !important;
+      line-height: 1.2 !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-print-only h1 {
-      font-size: 28px !important;
+      font-size: 21px !important;
       margin: 0 0 2px !important;
     }
     body.imprimiendo-tabla-platos #modal-tabla-platos .tabla-platos-print-only p {
-      font-size: 11px !important;
-      margin: 0 0 8px !important;
+      font-size: 8.25px !important;
+      margin: 0 0 6px !important;
     }
   }
 </style>
 </head>
 <body class="bg-bg-primary text-white font-sans antialiased min-h-screen" x-data="reportesApp()" x-cloak>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="icono-acceso-abajo" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6"/></symbol>
+  <symbol id="icono-acceso-arriba" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+</svg>
+
+<button
+  type="button"
+  x-show="repTab === 'Platos' && puedeScrollPagina"
+  x-cloak
+  class="no-print btn-scroll-pagina"
+  data-testid="btn-scroll-pagina"
+  @click="alternarScrollPagina()"
+  @scroll.window="medirScrollPagina()"
+  @resize.window="medirScrollPagina()"
+  :aria-label="paginaScrolleada ? 'Subir al inicio de la página' : 'Bajar al final de la página'"
+  :title="paginaScrolleada ? 'Subir en la página' : 'Bajar en la página'"
+>
+  <svg x-show="!paginaScrolleada" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <use href="#icono-acceso-abajo"></use>
+  </svg>
+  <svg x-show="paginaScrolleada" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <use href="#icono-acceso-arriba"></use>
+  </svg>
+</button>
 
 <div id="topbar-container"></div>
 <div class="flex pt-[72px] min-h-screen">
@@ -937,8 +1008,8 @@ tailwind.config = {
       </label>
     </div>
     <div class="tabla-platos-print-only px-1 pt-1 pb-2">
-      <h1 style="font-size:18px;font-weight:700;margin:0;" x-text="contadorPlatosActivo ? 'Contador de platos' : 'Tabla de platos'"></h1>
-      <p style="font-size:12px;margin:4px 0 0;" x-text="textoPeriodoImpresionPlatos()"></p>
+      <h1 style="font-size:13.5px;font-weight:700;margin:0;" x-text="contadorPlatosActivo ? 'Contador de platos' : 'Tabla de platos'"></h1>
+      <p style="font-size:9px;margin:3px 0 0;" x-text="textoPeriodoImpresionPlatos()"></p>
     </div>
     <div class="tabla-platos-resumen px-5 py-3 border-b border-[rgba(212,175,55,0.1)] grid grid-cols-3 gap-2 shrink-0" x-show="contadorPlatosActivo" :class="contadorPlatosActivo ? '' : 'oculto-clasico'">
       <div class="bg-bg-sidebar rounded-lg px-3 py-2">
@@ -961,7 +1032,7 @@ tailwind.config = {
             <th class="text-left px-4 py-2.5 font-semibold">Plato</th>
             <th class="text-right px-3 py-2.5 font-semibold">Cant.</th>
             <th class="text-right px-3 py-2.5 font-semibold col-print-fuera">% Total</th>
-            <th class="text-left px-3 py-2.5 font-semibold col-print-fuera">Detalle</th>
+            <th class="text-left px-3 py-2.5 font-semibold">Detalle</th>
           </tr>
         </thead>
         <tbody>
@@ -973,7 +1044,7 @@ tailwind.config = {
               <td class="px-4 py-2.5" :class="fila.tipo === 'seccion' ? 'font-bold uppercase text-[11px] tracking-wide' : 'font-medium'" x-text="fila.tipo === 'seccion' ? fila.titulo : fila.nombre"></td>
               <td class="px-3 py-2.5 text-right font-semibold tabular-nums" x-text="fila.cantidad || 0"></td>
               <td class="px-3 py-2.5 text-right text-txt-muted tabular-nums col-print-fuera" x-text="fila.tipo === 'seccion' ? '' : ((fila.porcentaje || 0) + '%')"></td>
-              <td class="px-3 py-2.5 text-xs text-txt-secondary col-print-fuera" x-text="fila.tipo === 'seccion' ? '' : (fila.detalle || '—')"></td>
+              <td class="px-3 py-2.5 text-xs text-txt-secondary" x-text="fila.tipo === 'seccion' ? '' : (fila.detalle || '—')"></td>
             </tr>
           </template>
         </tbody>
@@ -982,7 +1053,7 @@ tailwind.config = {
             <td class="px-4 py-3 uppercase">Total</td>
             <td class="px-3 py-3 text-right tabular-nums" x-text="filasModalPlatos().filter(f => f.tipo === 'fila').reduce((s, p) => s + (p.cantidad || 0), 0)"></td>
             <td class="px-3 py-3 text-right col-print-fuera" x-text="busquedaTablaPlatos.trim() ? '' : '100%'"></td>
-            <td class="col-print-fuera"></td>
+            <td></td>
           </tr>
         </tfoot>
       </table>
@@ -1328,6 +1399,9 @@ function reportesApp() {
     
     // Cache de datos de cocineros desde API
     cocinerosApiData: null,
+    puedeScrollPagina: false,
+    paginaScrolleada: false,
+    _obsScrollPagina: null,
     modalTablaPlatos: false,
     busquedaTablaPlatos: '',
     contadorPlatos: null,
@@ -1376,11 +1450,40 @@ function reportesApp() {
       });
       
       this.initSocket();
+      this.vigilarScrollPagina();
+      this.$watch('repTab', () => this.$nextTick(() => this.medirScrollPagina()));
+      this.$watch('loading', () => this.$nextTick(() => this.medirScrollPagina()));
 
       this._onAparienciaMuted = () => {
         if (this.chartData1 || this.cachedBouchers?.length) this.renderCurrentTab();
       };
       window.addEventListener('gambusinas-apariencia-muted', this._onAparienciaMuted);
+    },
+
+    medirScrollPagina() {
+      if (typeof document === 'undefined') return;
+      const doc = document.scrollingElement || document.documentElement;
+      const enPlatos = this.repTab === 'Platos' && !this.loading;
+      const pos = window.scrollY || doc.scrollTop || 0;
+      this.puedeScrollPagina = enPlatos && (doc.scrollHeight - doc.clientHeight > 48);
+      this.paginaScrolleada = pos > 48;
+    },
+
+    alternarScrollPagina() {
+      if (typeof document === 'undefined') return;
+      const doc = document.scrollingElement || document.documentElement;
+      const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      const arriba = (window.scrollY || doc.scrollTop || 0) > 48;
+      window.scrollTo({ top: arriba ? 0 : doc.scrollHeight, behavior: suave });
+    },
+
+    vigilarScrollPagina() {
+      this.medirScrollPagina();
+      if (typeof document === 'undefined' || typeof ResizeObserver === 'undefined' || this._obsScrollPagina) return;
+      const doc = document.scrollingElement || document.documentElement;
+      this._obsScrollPagina = new ResizeObserver(() => this.medirScrollPagina());
+      this._obsScrollPagina.observe(doc);
+      if (document.body) this._obsScrollPagina.observe(document.body);
     },
     
     // ==================== SOCKET.IO EN TIEMPO REAL ====================
@@ -1942,7 +2045,7 @@ function reportesApp() {
           subtotal: r.soles,
           porcentaje: r.porcentaje,
           complementos: r.detalle ? [r.detalle] : []
-        }));
+        })).sort((a, b) => (b.cantidad || 0) - (a.cantidad || 0) || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
         this.chartData1 = {
           type: 'bar',
           labels: top.map((p) => String(p.nombre || '').substring(0, 22)),
