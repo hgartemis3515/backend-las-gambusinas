@@ -14,7 +14,7 @@ const { emitir } = require('../services/emisionService');
 const motorTributario = require('../services/motorTributario');
 const { consultarPadron } = require('../services/padronService');
 const { asegurarSerie } = require('../services/serieService');
-const { obtenerConfiguracionFiscal } = require('../services/configuracionFiscal');
+const { obtenerConfiguracionFiscal, faltantesEnvioProduccion } = require('../services/configuracionFiscal');
 const { leerCatalogo } = require('../constants/catalogosSunat');
 const { construirPreCuenta } = require('../services/precuentaService');
 const { imprimir, destinoDesdeEnv } = require('../print/imprimir');
@@ -320,7 +320,12 @@ router.get('/facturacion/catalogos/:nombre', adminAuth, async (req, res) => {
 router.get('/facturacion/configuracion', adminAuth, async (req, res) => {
     try {
         const cfg = await obtenerConfiguracionFiscal();
-        res.json({ ...cfg, ambiente: process.env.SUNAT_AMBIENTE || 'beta', certificado: leerCertificado() });
+        res.json({
+            ...cfg,
+            ambiente: process.env.SUNAT_AMBIENTE || 'beta',
+            certificado: leerCertificado(),
+            faltantesEnvioProduccion: faltantesEnvioProduccion(process.env, cfg.series),
+        });
     } catch (err) {
         responderError(res, err);
     }
