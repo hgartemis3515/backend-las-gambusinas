@@ -79,6 +79,31 @@ function armarConfiguracionFiscal(cfg = {}, env = process.env) {
     };
 }
 
+const URL_PRODUCCION = 'https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService';
+
+function destinoProduccion(env = process.env) {
+    const url = texto(env.SUNAT_BILL_SERVICE_URL);
+    if (url) return url.startsWith('https://e-factura.sunat.gob.pe/');
+    return env.SUNAT_AMBIENTE === 'produccion';
+}
+
+/**
+ * Piezas que impiden el envío a producción. En beta o mock no bloquea.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {{'01'?: string, '03'?: string}} [series]
+ * @returns {string[]}
+ */
+function faltantesEnvioProduccion(env = process.env, series = {}) {
+    if (!destinoProduccion(env)) return [];
+    const faltan = [];
+    if (!texto(env.CERT_PATH) || !texto(env.CERT_PASSWORD)) faltan.push('certificado');
+    const usuario = texto(env.SUNAT_SOL_USUARIO);
+    if (!usuario || usuario.toUpperCase() === 'MODDATOS' || !texto(env.SUNAT_SOL_CLAVE)) faltan.push('usuario SOL');
+    if (!texto(series['01']) || !texto(series['03'])) faltan.push('series');
+    if (!texto(env.FACTURACION_PADRON_URL)) faltan.push('padrón');
+    return faltan;
+}
+
 const FISCAL_TTL = 300;
 
 /** @returns {Promise<ConfiguracionFiscal>} */
@@ -97,4 +122,11 @@ async function invalidarConfiguracionFiscal() {
     await redisCache.invalidateCustom('facturacion', 'fiscal');
 }
 
-module.exports = { obtenerConfiguracionFiscal, armarConfiguracionFiscal, invalidarConfiguracionFiscal };
+module.exports = {
+    obtenerConfiguracionFiscal,
+    armarConfiguracionFiscal,
+    invalidarConfiguracionFiscal,
+    faltantesEnvioProduccion,
+    destinoProduccion,
+    URL_PRODUCCION,
+};

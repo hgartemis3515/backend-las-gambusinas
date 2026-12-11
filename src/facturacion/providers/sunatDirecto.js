@@ -115,12 +115,26 @@ class SunatDirecto extends ProveedorFiscal {
         this.persistirLote = opciones.persistirLote !== false;
     }
 
+    async exigirListo() {
+        if (this.exigirProduccion) return this.exigirProduccion();
+        const { destinoProduccion, obtenerConfiguracionFiscal, faltantesEnvioProduccion } = require('../services/configuracionFiscal');
+        if (!destinoProduccion(process.env)) return;
+        const fiscal = await obtenerConfiguracionFiscal();
+        const faltan = faltantesEnvioProduccion(process.env, fiscal.series);
+        if (!faltan.length) return;
+        const error = new Error(`Envío de producción incompleto: ${faltan.join(', ')}`);
+        error.codigo = 'ENVIO_PRODUCCION_INCOMPLETO';
+        error.faltan = faltan;
+        throw error;
+    }
+
     get nombre() {
         return 'sunat';
     }
 
     /** @param {Object} comprobante XML ya firmado en comprobante.xml.ruta */
     async emitir(comprobante) {
+        await this.exigirListo();
         const porResumen = comprobante.tipo === '03' || (comprobante.tipo === '07' && comprobante.referencia?.tipo === '03');
         if (porResumen) {
             if (comprobante.envio?.ticket) return this.consultarTicket(comprobante.envio.ticket);
@@ -136,6 +150,7 @@ class SunatDirecto extends ProveedorFiscal {
 
     /** @param {string} nombreSinExtension @param {string} xml */
     async sendBill(nombreSinExtension, xml) {
+        await this.exigirListo();
         const zip = comprimir(`${nombreSinExtension}.xml`, xml).toString('base64');
         const soap = envelope('sendBill', `<fileName>${nombreSinExtension}.zip</fileName><contentFile>${zip}</contentFile>`);
         const respuesta = await this.post(soap, 'sendBill');
@@ -187,6 +202,7 @@ class SunatDirecto extends ProveedorFiscal {
 
     /** Envía un resumen ya firmado y devuelve el ticket, sin esperar el CDR. */
     async enviarResumenFirmado(nombre, xmlFirmado) {
+        await this.exigirListo();
         const zip = comprimir(`${nombre}.xml`, xmlFirmado).toString('base64');
         const soap = envelope('sendSummary', `<fileName>${nombre}.zip</fileName><contentFile>${zip}</contentFile>`);
         const respuesta = await this.post(soap, 'sendSummary');
@@ -205,6 +221,7 @@ class SunatDirecto extends ProveedorFiscal {
     }
 
     async consultarTicket(ticket) {
+        await this.exigirListo();
         const soap = envelope('getStatus', `<ticket>${ticket}</ticket>`);
         const respuesta = await this.post(soap, 'getStatus');
         if (/0127/.test(respuesta) && !/applicationResponse/.test(respuesta)) {
