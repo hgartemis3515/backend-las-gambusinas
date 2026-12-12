@@ -93,6 +93,22 @@
       <span class="text-xs text-st-preparado font-medium">Online</span>
       <span class="text-[10px] text-txt-muted ml-1">8 mozos</span>
     </div>
+    <div id="reload-update-wrap" class="hidden flex items-center gap-1" aria-hidden="true">
+      <button
+        type="button"
+        id="reload-update-btn"
+        title="Hay una actualización. Se recargará para aplicarla. Clic para recargar ya."
+        aria-label="Recargar actualización"
+      >
+        <svg id="reload-update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.6-6.3"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+        <span id="reload-update-label">RECARGAR ACTUALIZACIÓN</span>
+        <span id="reload-update-count" class="sr-only">8</span>
+      </button>
+      <button type="button" id="reload-update-snooze" title="Posponer 1 minuto">Posponer</button>
+    </div>
     <div class="w-px h-8 bg-[rgba(212,175,55,0.15)] hidden lg:block"></div>
     <!-- Shortcuts -->
     <div class="relative" x-data="{open:false}">

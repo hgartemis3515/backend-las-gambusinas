@@ -12235,6 +12235,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this._turnosTimer = setInterval(() => this.refrescarTurnos(true), 45000);
           this.initSocket();
           this.vigilarScrollPagina();
+          if (window.ReloadUpdate && typeof window.ReloadUpdate.restoreSnapshot === 'function') {
+            // Reaplicar tras cargas async (activeTab transformar, modales, borradores).
+            setTimeout(() => window.ReloadUpdate.restoreSnapshot({ force: true }), 0);
+          }
         },
 
         // La flecha mueve la ventana de la página. No lee ni mueve la tabla.
