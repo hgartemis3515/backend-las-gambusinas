@@ -466,6 +466,74 @@ describe('Teclado calculadora', () => {
         expect(app.tirasUsadasHoy()).toBe(1);
     });
 
+    test('tiras cocidas a piezas vuelve a 0, se revierte y queda en los modales y el reporte', async () => {
+        const { app, recargar, guardados } = escenario([['panceta', 2]]);
+        expect(await app.cuadroFormulaTransformar('tira', input(6))).toBe(true);
+        recargar();
+        expect(await app.cuadroFormulaTransformar('cocido|tira_panceta', input(6))).toBe(true);
+        recargar();
+        expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(6);
+        expect(app.puedeRevertirTiraPanceta()).toBe(false);
+
+        const piezasAntes = input(8);
+        expect(app.aplicarEntradaPiezasPanceta(piezasAntes)).toBe(false);
+        expect(piezasAntes.value).toBe('0');
+        expect(app.entradaPiezasPanceta).toBe(0);
+        expect(app.trozosHoy()).toBe(0);
+        expect(app.toastMessage).toMatch(/tiras cocidas/);
+
+        const tiras = input(2);
+        expect(app.aplicarEntradaTirasPanceta(tiras)).toBe(true);
+        expect(tiras.value).toBe('0');
+        expect(app.entradaTirasPanceta).toBe(0);
+        expect(app.tirasUsadasHoy()).toBe(2);
+        expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(4);
+        expect(app.puedeRevertirTiraPanceta()).toBe(true);
+
+        const piezas = input(13);
+        expect(app.aplicarEntradaPiezasPanceta(piezas)).toBe(true);
+        expect(piezas.value).toBe('0');
+        expect(app.entradaPiezasPanceta).toBe(0);
+        expect(app.trozosHoy()).toBe(13);
+        expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(13);
+        expect(app.textoRelacionTiraPieza(app.tirasUsadasHoy(), app.trozosHoy())).toBe('2 tiras → 13 piezas');
+        recargar();
+
+        const tira = app.filaReal('tira_panceta');
+        const pieza = app.filaReal('trozo_panceta');
+        expect(app.origenIngresoDe(tira, 'cocido', true).lineas).toEqual(expect.arrayContaining([
+            expect.objectContaining({ clase: 'transformacion', salida: true, cantidad: -2, texto: '2 tiras → 13 piezas' })
+        ]));
+        expect(app.origenIngresoDe(pieza, 'cocido', true).lineas).toEqual(expect.arrayContaining([
+            expect.objectContaining({ clase: 'transformacion', cantidad: 13, texto: '2 tiras → 13 piezas' })
+        ]));
+        expect(app.construirDetalleTransformacion(tira).resumenConversion).toBe('2 tiras → 13 piezas');
+
+        app.reporteDiaVista = app.vistaReporteHoja({}, app.movimientosPeriodo);
+        const lineas = app.filasReporteIngreso().flatMap((f) => f.lineas);
+        expect(lineas).toEqual(expect.arrayContaining([
+            expect.objectContaining({ clave: 'tira-panceta', tipo: 'Cocido', cantidad: 4 }),
+            expect.objectContaining({ clave: 'trozo-panceta', cantidad: 13, detalle: '2 tiras → 13 piezas' })
+        ]));
+
+        const piezaFila = app.filaReal('trozo_panceta');
+        piezaFila.ingresoCocido = 1;
+        expect(app.puedeRevertirTiraPanceta()).toBe(false);
+        expect(app.revertirTransformacionTiraPanceta()).toBe(false);
+        expect(app.toastMessage).toMatch(/ya se usaron/);
+        expect(app.trozosHoy()).toBe(13);
+        piezaFila.ingresoCocido = 13;
+
+        expect(app.revertirTransformacionTiraPanceta()).toBe(true);
+        recargar();
+        expect(app.tirasUsadasHoy()).toBe(0);
+        expect(app.trozosHoy()).toBe(0);
+        expect(app.puedeRevertirTiraPanceta()).toBe(false);
+        expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(6);
+        expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(0);
+        expect(guardados.some((m) => m.rubro === 'trozo-panceta' && m.cantidad === -13)).toBe(true);
+    });
+
     test('en Ingreso: lo escrito es el ingreso del período y Stock lo que había sin él', () => {
         const { app, recargar } = escenario(octavoBase);
         conTeclado(app);
@@ -509,6 +577,10 @@ describe('HTML', () => {
             expect(b).not.toMatch(/kg|porciones/);
         });
         expect(transformar).toContain('fijarIngresoArrozCuadro(d.campo, $event.target.value)');
+        expect(transformar).toContain('data-testid="revertir-tira-panceta"');
+        expect(transformar).toContain('data-testid="cuadro-tiras-piezas"');
+        expect(transformar).toContain('aplicarEntradaTirasPanceta($event.target)');
+        expect(transformar).toContain('aplicarEntradaPiezasPanceta($event.target)');
     });
 
     test('el grupo Pachamanca usa la fórmula de cocido para cada corte y conserva el campo de macerado', () => {
