@@ -500,6 +500,13 @@ app.get('/dashboard', (req, res, next) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard', 'lasgambusinas-dashboard.html'));
 });
 
+// Versión de cliente: reinicio del proceso (bootId) o cambio de assets del panel
+const { getClientVersion } = require('./src/utils/clientVersion');
+app.get('/api/client-version', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(getClientVersion());
+});
+
 // FASE 7: Health Check Endpoint Enterprise Grade (Deep Health Checks)
 app.get('/health', async (req, res) => {
   const startTime = Date.now();

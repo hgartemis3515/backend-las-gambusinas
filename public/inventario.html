@@ -1030,6 +1030,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       transition: transform 0.2s ease, background 0.2s ease;
     }
     .ingreso-chip:hover { transform: translateY(-1px); background: #26263a; }
+    .comprobacion-carnero { border: 1px solid rgba(212, 175, 55, 0.35); background: #0a0a0f; border-radius: 12px; padding: 10px 12px; }
+    .comprobacion-carnero-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 12px; color: #f4d87a; }
+    .comprobacion-carnero table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .comprobacion-carnero th, .comprobacion-carnero td { padding: 4px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+    .comprobacion-carnero th:first-child { text-align: left; color: #a0a0b8; font-weight: 600; }
+    .comprobacion-carnero thead th { color: #d4af37; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .comprobacion-carnero tr.queda td { color: #fff; font-weight: 800; font-size: 14px; }
+    .comprobacion-carnero .aviso-pase { margin-top: 6px; font-size: 11px; color: #f4d87a; }
     .ingreso-chip svg { width: 14px; height: 14px; margin-right: 5px; flex-shrink: 0; }
     .arroz-ingreso-accion { display: inline-flex; align-items: center; gap: 3px; color: #d4af37; cursor: pointer; }
     .arroz-ingreso-accion svg { width: 12px; height: 12px; }
@@ -1214,6 +1222,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     .stock-editor-stat { min-width: 0; border: 1px solid #292939; border-radius: 14px; background: #1a1a26; padding: 12px; }
     .stock-editor-stat span { display: block; font-size: 10px; color: #a8a8bc; margin-bottom: 5px; }
     .stock-editor-stat strong { font: 700 21px 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
+    button.stock-editor-cantidad { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    button.stock-editor-cantidad:hover, button.stock-editor-cantidad:focus-visible { border-color: #d4af3790; background: #221c12; }
+    button.stock-editor-cantidad[data-cut="pecho"] { border-top: 2px solid #7dd3fc99; }
+    button.stock-editor-cantidad[data-cut="pierna"] { border-top: 2px solid #6ee7b799; }
+    button.stock-editor-cantidad strong { color: #f3d781; }
+    button.stock-editor-cantidad small { display: block; margin-top: 4px; color: #8e8ea6; font-size: 10px; font-weight: 600; }
     .stock-editor-stat-new { background: linear-gradient(135deg, #d4af3719, #1a1a26); border-color: #d4af3755; color: #f3d781; }
     .stock-editor-positive { color: #6ee7b7; }
     .stock-editor-negative { color: #fda4af; }
@@ -5165,6 +5179,29 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <span class="px-2.5 py-1 rounded bg-[#0a0a0f] border border-[#d4af37]/50 text-[#d4af37]">Cocido: <strong x-text="formatNum(stockCuadro('seco_carnero', 'cocido'))"></strong></span>
             </div>
           </div>
+          <div class="comprobacion-carnero" data-testid="comprobacion-seco-carnero" x-effect="comprobacionCarnero = comprobacionSecoCarnero()">
+            <template x-if="comprobacionCarnero">
+              <div>
+                <div class="comprobacion-carnero-cabecera">
+                  <span x-text="comprobacionCarnero.dia"></span>
+                  <span :class="comprobacionCarnero.cierra ? 'text-emerald-300' : 'text-rose-300'" x-text="comprobacionCarnero.cierra ? 'La cuenta cierra.' : 'La suma no coincide con el stock.'"></span>
+                </div>
+                <table>
+                  <thead><tr><th></th><th>Crudo</th><th>Cocido</th></tr></thead>
+                  <tbody>
+                    <tr><th>Abrió el día</th><td x-text="formatNum(comprobacionCarnero.crudo.abrio)"></td><td x-text="formatNum(comprobacionCarnero.cocido.abrio)"></td></tr>
+                    <tr><th>Ingreso</th><td x-text="formatNum(comprobacionCarnero.crudo.ingreso)"></td><td x-text="formatNum(comprobacionCarnero.cocido.ingreso)"></td></tr>
+                    <tr><th>Pasó a cocido</th><td x-text="formatNum(-comprobacionCarnero.paso)"></td><td x-text="formatNum(comprobacionCarnero.paso)"></td></tr>
+                    <tr><th>Ventas</th><td x-text="formatNum(-comprobacionCarnero.crudo.ventas)"></td><td x-text="formatNum(-comprobacionCarnero.cocido.ventas)"></td></tr>
+                    <tr x-show="comprobacionCarnero.crudo.ajuste || comprobacionCarnero.cocido.ajuste"><th>Ajuste</th><td x-text="formatNum(comprobacionCarnero.crudo.ajuste)"></td><td x-text="formatNum(comprobacionCarnero.cocido.ajuste)"></td></tr>
+                    <tr class="queda"><th>Queda</th><td x-text="formatNum(comprobacionCarnero.crudo.queda)"></td><td x-text="formatNum(comprobacionCarnero.cocido.queda)"></td></tr>
+                  </tbody>
+                </table>
+                <p class="aviso-pase" x-show="comprobacionCarnero.pasoDentro" x-text="'Pasaste ' + formatNum(comprobacionCarnero.paso) + ' de crudo a cocido. Ya está dentro de Abrió el día o de Ingreso, así que no se resta otra vez.'"></p>
+                <p class="aviso-pase" x-show="comprobacionCarnero.cocido.ingresoDirecto > 0">El cocido tiene un ingreso directo. Solo debe subir al transformar crudo.</p>
+              </div>
+            </template>
+          </div>
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div class="sm:w-56 bg-[#0a0a0f] border-2 border-emerald-500/70 rounded-xl p-3 shrink-0 space-y-2">
               <div class="flex items-center justify-between gap-2">
@@ -5204,7 +5241,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <span class="text-sm font-bold text-white block">Seco de carnero cocido</span>
               <div class="caja-stock caja-stock-cocido">
                 <p class="caja-stock-etiq">Stock actual (Cocido):</p>
-                <div class="control-ingreso-stock" x-data="{ ingresoVisible: false }" @keydown.escape.stop="ingresoVisible = false">
+                <div class="control-ingreso-stock">
                   <div class="tf-bloque" x-data="{ ft: formulaTransformar('cocido|seco_carnero'), monto: null }" x-effect="ft = formulaTransformar('cocido|seco_carnero')">
                     <div class="tf-formula">
                       <div class="tf-campo"><span class="tf-etiq">Stock</span><span class="tf-num" x-text="formatNum(ft.stock)"></span></div>
@@ -5212,13 +5249,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <label class="tf-campo tf-campo-ing"><span class="tf-etiq">Transformar</span><input type="number" class="tf-num" min="0" :value="ft.transformado" :step="ft.paso" :disabled="!ft.fijar" aria-label="Transformar Seco de carnero crudo en cocido" :data-formula="'cocido|seco_carnero'" @input="monto = Number($el.value) || 0; ajustarCajaDigitos($el)" @change="cuadroFormulaTransformar('cocido|seco_carnero', $event.target).finally(() => { monto = null; })"></label>
                       <span class="tf-op" aria-hidden="true" x-text="ft.sr == null ? '=' : '+'"></span>
                       <div class="tf-campo"><span class="tf-etiq">Total</span><span class="tf-num" x-text="formatNum(redondear3(ft.stock + (monto === null ? ft.transformado : monto)))"></span></div><template x-if="ft.sr != null"><span class="tf-sr-cola"><span class="tf-op" aria-hidden="true">=</span><span class="tf-campo tf-campo-sr"><span class="tf-etiq">SR</span><span class="tf-sr-valor"><span class="tf-num" x-text="formatNum(ft.sr)"></span><button type="button" class="lupa-sr" @click.stop="abrirMotivoSaldoReal(filaReal(ft.srId), ft.srTipo)" :aria-label="'Ver motivo del saldo real ' + formatNum(ft.sr)" title="Ver el motivo del saldo real"><svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg></button></span></span></span></template>
-                    </div>
-                  </div>
-                  <button type="button" class="ingreso-chip" x-show="!ingresoVisible" :aria-label="'Abrir ingreso: Pasar Seco de carnero de crudo a cocido'" :aria-expanded="ingresoVisible" @click="ingresoVisible = true; $nextTick(() => { const campo = $el.parentElement.querySelector('.ingreso-panel input'); campo.focus(); })"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Ingreso</button>
-                  <div class="ingreso-panel" x-show="ingresoVisible" x-cloak>
-                    <div class="ingreso-panel-cabecera"><span>Ingreso</span><button type="button" @click="ingresoVisible = false">Cerrar</button></div>
-                    <div class="caja-stock-step">
-                      <input type="number" class="ingreso-num" min="0" step="any" :value="ingresoDirectoPeriodo('seco_carnero', 'cocido')" :data-ingreso="['directo', 'seco_carnero', 'cocido'].join('|')" @change="registrarIngresoDirecto('seco_carnero', 'cocido', $event.target)" aria-label="Ingreso cocido de Seco de carnero" @input="ajustarCajaDigitos($el)">
                     </div>
                   </div>
                 </div>
@@ -8180,7 +8210,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
   <!-- ===================================================================== -->
   <dialog class="modal-descarga-sector" x-ref="modalDescargaSector" aria-labelledby="descarga-sector-titulo"
     aria-describedby="descarga-sector-detalle" @click.self="$el.close()"
-    @close="if (!$el.open) descargaSector = { destino: null, motivo: '' }">
+    @close="if (!$el.open) descargaSector = { destino: null, motivo: '', pechugas: 0, piernas: 0 }">
     <form class="modal-editar-stock" @submit.prevent="confirmarDescargaSector()">
       <div class="stock-editor-header">
         <div class="stock-editor-icon" aria-hidden="true">
@@ -8194,9 +8224,20 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       </div>
       <div class="stock-editor-body">
         <div class="stock-editor-grid">
-          <div class="stock-editor-stat"><span>Pecho</span><strong x-text="formatNum(octavosSeparadosDestino(descargaSector.destino?.id, 'pechugas'))"></strong></div>
-          <div class="stock-editor-stat"><span>Pierna</span><strong x-text="formatNum(octavosSeparadosDestino(descargaSector.destino?.id, 'piernas'))"></strong></div>
+          <button type="button" class="stock-editor-stat stock-editor-cantidad" data-cut="pecho" @click="abrirCantidadDescarga('pechugas')"
+            :aria-label="'Cambiar pechos a descargar. Ahora ' + formatNum(descargaSector.pechugas)">
+            <span>Pecho</span>
+            <strong x-text="formatNum(descargaSector.pechugas)"></strong>
+            <small x-text="'de ' + formatNum(octavosSeparadosDestino(descargaSector.destino?.id, 'pechugas'))"></small>
+          </button>
+          <button type="button" class="stock-editor-stat stock-editor-cantidad" data-cut="pierna" @click="abrirCantidadDescarga('piernas')"
+            :aria-label="'Cambiar piernas a descargar. Ahora ' + formatNum(descargaSector.piernas)">
+            <span>Pierna</span>
+            <strong x-text="formatNum(descargaSector.piernas)"></strong>
+            <small x-text="'de ' + formatNum(octavosSeparadosDestino(descargaSector.destino?.id, 'piernas'))"></small>
+          </button>
         </div>
+        <p class="stock-editor-note">Toca el número para cambiar cuántos se descargan. Empieza con todo lo separado.</p>
         <p class="stock-editor-notice" x-show="octavosSeparadosSector(descargaSector.destino?.id) <= 0">Separa octavos en el cuadro para descargarlos.</p>
         <label class="stock-editor-reason">Motivo <span>(opcional)</span>
           <input type="text" maxlength="155" placeholder="Escribe por qué se hace la descarga" x-model="descargaSector.motivo" autofocus>
@@ -8206,7 +8247,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <div class="stock-editor-actions">
           <button type="button" class="stock-editor-button" @click="$refs.modalDescargaSector.close()">Cancelar</button>
           <button type="submit" class="stock-editor-button stock-editor-save"
-            :disabled="octavosSeparadosSector(descargaSector.destino?.id) <= 0">Descargar</button>
+            :disabled="redondear3((Number(descargaSector.pechugas) || 0) + (Number(descargaSector.piernas) || 0)) <= 0">Descargar</button>
         </div>
       </div>
     </form>
@@ -11677,6 +11718,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
         showCountModal: false,
         toastMessage: '',
+        comprobacionCarnero: null,
         transformWarning: '',
         editorMapasAbierto: false,
         editorModo: 'lista',
@@ -12193,6 +12235,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this._turnosTimer = setInterval(() => this.refrescarTurnos(true), 45000);
           this.initSocket();
           this.vigilarScrollPagina();
+          if (window.ReloadUpdate && typeof window.ReloadUpdate.restoreSnapshot === 'function') {
+            // Reaplicar tras cargas async (activeTab transformar, modales, borradores).
+            setTimeout(() => window.ReloadUpdate.restoreSnapshot({ force: true }), 0);
+          }
         },
 
         // La flecha mueve la ventana de la página. No lee ni mueve la tabla.
@@ -12957,7 +13003,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         saldoRealCuadroGuardando: false,
         saldoRealCuadro: null,
         saldoRealCuadroGuardando: false,
-        descargaSector: { destino: null, motivo: '' },
+        descargaSector: { destino: null, motivo: '', pechugas: 0, piernas: 0 },
         sectoresAbierto: false,
         sectoresCargando: false,
         sectoresMovs: [],
@@ -14458,6 +14504,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         fijarIngresoTabla(row, tipo, el) {
+          if (row && row.id === 'seco_carnero' && tipo === 'cocido') {
+            el.value = String(this.ingresoVisibleTipo(row, tipo));
+            this.toastMessage = 'El cocido de Seco de carnero solo sube al transformar crudo.';
+            return false;
+          }
           const actual = this.ingresoVisibleTipo(row, tipo);
           const valor = this.redondear3(Number(el.value));
           const ctx = this.contextoIngresoDirecto(row.id, tipo);
@@ -14472,6 +14523,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.ajustarCajaDigitos(el);
           if (ok && row.id === 'pollo_fresco') this.convertirFrescosEntrantes(cambio);
           if (ok && row.id === 'pato_fresco') this.convertirPatosEntrantes(cambio);
+          if (ok && row.id === 'seco_carnero') this.avisarQuedaSecoCarnero();
           return ok;
         },
 
@@ -15956,13 +16008,50 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         abrirDescargaSector(dest) {
           if (!dest) return;
-          this.descargaSector = { destino: dest, motivo: '' };
+          this.descargaSector = {
+            destino: dest,
+            motivo: '',
+            pechugas: this.octavosSeparadosDestino(dest.id, 'pechugas'),
+            piernas: this.octavosSeparadosDestino(dest.id, 'piernas')
+          };
           this.$nextTick(() => this.$refs.modalDescargaSector.showModal());
         },
 
+        abrirCantidadDescarga(corte) {
+          const dest = this.descargaSector.destino;
+          if (!dest || (corte !== 'pechugas' && corte !== 'piernas')) return;
+          const max = this.octavosSeparadosDestino(dest.id, corte);
+          const actual = this.redondear3(Math.min(max, Math.max(0, Number(this.descargaSector[corte]) || 0)));
+          const nombre = corte === 'piernas' ? 'Pierna' : 'Pecho';
+          campoTecladoTransformar = {
+            isConnected: true,
+            value: String(actual),
+            min: '0',
+            max: String(max),
+            step: 'any',
+            dataset: {},
+            dispatchEvent() {}
+          };
+          this.tecladoTransformar = {
+            etiqueta: nombre + ' a descargar',
+            etiquetaMonto: 'Cantidad',
+            cantidad: String(actual),
+            decimales: true,
+            error: '',
+            formula: null,
+            descargaCorte: corte,
+            motivo: ''
+          };
+          const dialogo = this.$refs.dialogoTecladoTransformar;
+          const entrada = this.$refs.valorTecladoTransformar;
+          entrada.value = this.tecladoTransformar.cantidad;
+          dialogo.showModal();
+          entrada.select();
+        },
+
         confirmarDescargaSector() {
-          const { destino, motivo } = this.descargaSector;
-          if (this.descargarSectorOctavo(destino, motivo)) this.$refs.modalDescargaSector.close();
+          const { destino, motivo, pechugas, piernas } = this.descargaSector;
+          if (this.descargarSectorOctavo(destino, motivo, { pechugas, piernas })) this.$refs.modalDescargaSector.close();
         },
 
         abrirVentaManual(row, sector = null) {
@@ -21025,7 +21114,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               ids.forEach((id) => this.pulseRowTotal(id));
               this.anotarHistorial(editarApertura ? 'Editar saldo anterior' : 'Editar stock', f.nombre, this.formatNum(this.stockEditarNuevo()));
             }
-            this.toastMessage = movs.length ? ((editarApertura ? 'Saldo anterior de ' : 'Stock de ') + f.nombre + ' actualizado.') : 'No hubo cambios.';
+            const tocaCarnero = lineas.some((linea) => linea.id === 'seco_carnero');
+            this.toastMessage = tocaCarnero && movs.length
+              ? (this.textoQuedaSecoCarnero() || ((editarApertura ? 'Saldo anterior de ' : 'Stock de ') + f.nombre + ' actualizado.'))
+              : (movs.length ? ((editarApertura ? 'Saldo anterior de ' : 'Stock de ') + f.nombre + ' actualizado.') : 'No hubo cambios.');
             f.guardando = false;
             this.cerrarEditarStock();
             return true;
@@ -23496,6 +23588,57 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return this.ingresadoHoy('pieza_pota', this.motivoDesde('pota'));
         },
 
+        nombreDiaVista() {
+          const ymd = String((this.rangoVista() || {}).desde || this.ymdOperativo() || '').slice(0, 10);
+          const fecha = new Date(ymd + 'T12:00:00-05:00');
+          if (!ymd || Number.isNaN(fecha.getTime())) return ymd;
+          const texto = fecha.toLocaleDateString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long' });
+          return texto.charAt(0).toUpperCase() + texto.slice(1);
+        },
+
+        // La cuenta que se ve en el mapa: Abrió + Ingreso + Ajuste − Ventas, y el pase del día aparte.
+        // Si el pase ya entró en Abrió o en Ingreso, la suma cierra sin restarlo otra vez.
+        comprobacionSecoCarnero() {
+          const row = this.filaReal('seco_carnero');
+          if (!row) return null;
+          const lado = (tipo) => ({
+            abrio: this.redondear3(this.valorTipo(row, 'saldoAnterior', tipo)),
+            ingreso: this.redondear3(this.valorTipo(row, 'ingreso', tipo)),
+            ingresoDirecto: this.ingresoDirectoPeriodo('seco_carnero', tipo),
+            ventas: this.redondear3(this.ventaColumnaTipo(row, tipo)),
+            ajuste: this.redondear3(this.valorTipo(row, 'correccion', tipo)),
+            transformacion: this.redondear3(Math.max(0, this.valorTipo(row, 'transformacion', tipo))),
+            queda: this.stockCuadro('seco_carnero', tipo)
+          });
+          const crudo = lado('crudo');
+          const cocido = lado('cocido');
+          const paso = this.redondear3(Math.max(0, this.paseNetoHacia(row, 'cocido')));
+          const esperado = (parte, restaPaso) => this.redondear3(parte.abrio + parte.ingreso + parte.ajuste - parte.ventas - (restaPaso ? paso : 0));
+          const cerca = (a, b) => Math.abs(a - b) < 0.001;
+          const cierraCrudo = cerca(esperado(crudo, true), crudo.queda) || cerca(esperado(crudo, false), crudo.queda);
+          const cierraCocido = cerca(esperado(cocido, false) + paso, cocido.queda) || cerca(esperado(cocido, false), cocido.queda);
+          const pasoDentro = paso > 0 && !cerca(esperado(crudo, true), crudo.queda) && cerca(esperado(crudo, false), crudo.queda);
+          return {
+            dia: this.nombreDiaVista(),
+            crudo, cocido, paso, pasoDentro,
+            cierra: cierraCrudo && cierraCocido
+          };
+        },
+
+        textoQuedaSecoCarnero() {
+          const c = this.comprobacionSecoCarnero();
+          if (!c) return '';
+          const base = c.dia + '. Quedó crudo ' + this.formatNum(c.crudo.queda) + ', cocido ' + this.formatNum(c.cocido.queda) + '.';
+          if (c.cocido.ingresoDirecto > 0) return base + ' El cocido tiene un ingreso directo: solo debe subir al transformar.';
+          if (!c.cierra) return base + ' La suma no coincide con el stock.';
+          return base;
+        },
+
+        avisarQuedaSecoCarnero() {
+          const texto = this.textoQuedaSecoCarnero();
+          if (texto) this.toastMessage = texto;
+        },
+
         platosDelCarnero() {
           return [
             { id: 'seco_carnero', nombre: 'Seco de carnero', clave: 'seco-cordero', factor: 1, nota: 'Plato Seco de carnero o de cordero' }
@@ -23553,11 +23696,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const hasta = instante(rango.hasta, true);
           const unificado = ctx.row.soloCocido && (ctx.clave === 'sandwiches' || this.semillaCocido[ctx.clave]?.soloCocido);
           const motivoAnterior = unificado ? ctx.motivo.replace('Ingreso independiente cocido', 'Ingreso independiente crudo') : '';
+          // La tabla guarda «Ingreso crudo/cocido» y Transformar «Ingreso independiente». Es el mismo ingreso del día.
+          const motivoTabla = 'Ingreso ' + ctx.tipo;
+          const motivoTablaAnterior = unificado ? 'Ingreso crudo' : '';
           const total = (this.movimientosPeriodo || []).reduce((suma, m) => {
             if (!m || m.rubro !== ctx.clave || m.clase !== 'ingreso') return suma;
             const tipoMovimiento = m.tipoProducto || 'crudo';
-            const ingresoAnterior = motivoAnterior && tipoMovimiento === 'crudo' && this.motivoIngresoDirecto(m.motivo, motivoAnterior);
-            if (!ingresoAnterior && (!this.motivoIngresoDirecto(m.motivo, ctx.motivo) || tipoMovimiento !== ctx.tipo)) return suma;
+            const ingresoAnterior = motivoAnterior && tipoMovimiento === 'crudo' && (this.motivoIngresoDirecto(m.motivo, motivoAnterior) || this.motivoIngresoDirecto(m.motivo, motivoTablaAnterior));
+            const ingresoDeEste = this.motivoIngresoDirecto(m.motivo, ctx.motivo) || this.motivoIngresoDirecto(m.motivo, motivoTabla);
+            if (!ingresoAnterior && (!ingresoDeEste || tipoMovimiento !== ctx.tipo)) return suma;
             const t = new Date(m.fecha).getTime();
             if (Number.isFinite(t) && (t < desde || t > hasta)) return suma;
             if ((rango.excluir || []).some((r) => t >= new Date(r.desde).getTime()
@@ -23626,6 +23773,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!el) return false;
           const escrito = Number(el && el.value);
           if (!Number.isFinite(escrito) || escrito < 0) return false;
+          const rowId = this.filaIdDePlatoTransformar(id) || id;
+          if (rowId === 'seco_carnero' && tipo === 'cocido') {
+            this.toastMessage = 'El cocido de Seco de carnero solo sube al transformar crudo.';
+            this.transformWarning = this.toastMessage;
+            return false;
+          }
           const ctx = this.contextoIngresoDirecto(id, tipo, corte, sectorId);
           if (!ctx) return this.avisoTransformar('Este producto no tiene una fila de inventario para recibir el ingreso.');
           const { guardado, cantidad } = this.fijarIngresoDirectoPeriodo(ctx, escrito);
@@ -23633,6 +23786,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           el.dataset.valorAlEnfocar = el.value;
           delete el.dataset.ceroAntesDeEditar;
           this.ajustarCajaDigitos(el);
+          if (guardado && rowId === 'seco_carnero') this.avisarQuedaSecoCarnero();
           return guardado;
         },
 
@@ -23662,6 +23816,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           el.dataset.valorAlEnfocar = guardado || !diferencia ? String(this.redondear3(escrito)) : String(actual);
           delete el.dataset.ceroAntesDeEditar;
           this.ajustarCajaDigitos(el);
+          if (guardado && ctx.row.id === 'seco_carnero') this.avisarQuedaSecoCarnero();
           return guardado;
         },
 
@@ -24328,7 +24483,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return true;
         },
 
-        descargarSectorOctavo(dest, motivo) {
+        descargarSectorOctavo(dest, motivo, cantidades) {
           const row = this.filaReal('octavo_pollo');
           const clave = this.claveDeFila.octavo_pollo;
           if (!row || !clave || !dest) return false;
@@ -24339,8 +24494,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const lote = this.loteVentaManual();
           const movs = [];
           let total = 0;
+          const pedido = cantidades || null;
           ['pechugas', 'piernas'].forEach((corte) => {
-            const n = this.octavosSeparadosDestino(dest.id, corte);
+            const disponible = this.octavosSeparadosDestino(dest.id, corte);
+            let n = pedido ? Number(pedido[corte]) : disponible;
+            if (!Number.isFinite(n)) n = 0;
+            n = this.redondear3(Math.min(disponible, Math.max(0, n)));
             if (!(n > 0.0004)) return;
             total = this.redondear3(total + n);
             movs.push({
@@ -25045,6 +25204,20 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const texto = this.tecladoTransformar.cantidad.trim().replace(',', '.');
           const valor = Number(texto);
           const formula = this.tecladoTransformar.formula;
+          if (this.tecladoTransformar.descargaCorte) {
+            const corte = this.tecladoTransformar.descargaCorte;
+            const max = el.max === '' ? Infinity : Number(el.max);
+            if (texto === '') {
+              this.descargaSector[corte] = 0;
+              return this.cerrarTecladoTransformar();
+            }
+            if (!/^(?:\d+\.?\d*|\.\d+)$/.test(texto) || !Number.isFinite(valor) || valor < 0 || valor - max > 0.0001) {
+              this.tecladoTransformar.error = 'Ingresa una cantidad entre 0 y ' + this.formatNum(max) + '.';
+              return;
+            }
+            this.descargaSector[corte] = this.redondear3(Math.min(valor, max));
+            return this.cerrarTecladoTransformar();
+          }
           const nota = (formula?.tipo === 'Ingreso' || formula?.cierre) ? this.limpiarNotaIngreso(this.tecladoTransformar.motivo) : '';
           if (formula?.saldoReal) {
             if (!/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(texto) || !Number.isFinite(valor) || valor < 0) {
@@ -28038,6 +28211,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.pulseRowTotal(row.id);
           this.anotarHistorial('transforma', row.nombre + (n > 0 ? ' (Crudo → Cocido)' : ' (Cocido → Crudo)'), (n > 0 ? '+' : '−') + cant + ' cocido');
           this.encolarMovimientos([movs[1]]);
+          if (row.id === 'seco_carnero') this.avisarQuedaSecoCarnero();
           return true;
         },
 

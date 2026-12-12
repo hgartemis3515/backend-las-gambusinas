@@ -574,6 +574,7 @@ async function loadComponents() {
     syncLayoutStoreFromBody();
     initClock();
     if (typeof sincronizarBotonesFullscreen === 'function') sincronizarBotonesFullscreen();
+    ensureReloadUpdateScript();
 
     // Re-inicializar iconos Lucide si está disponible
     if (typeof lucide !== 'undefined') {
@@ -582,6 +583,19 @@ async function loadComponents() {
   } catch (err) {
     console.error('Error cargando componentes:', err);
   }
+}
+
+function ensureReloadUpdateScript() {
+  if (window.ReloadUpdate) {
+    try { window.ReloadUpdate.start(); } catch (_) {}
+    return;
+  }
+  if (document.querySelector('script[data-reload-update]')) return;
+  const s = document.createElement('script');
+  s.src = '/assets/js/reload-update.js';
+  s.async = true;
+  s.dataset.reloadUpdate = '1';
+  document.head.appendChild(s);
 }
 
 function urlAppCocinaLocal() {
