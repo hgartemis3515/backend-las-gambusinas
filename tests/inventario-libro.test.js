@@ -193,6 +193,30 @@ test('el último Saldo real con la misma fecha efectiva se decide por el orden d
     }
 });
 
+test('el cierre de turno no inventa ajuste: las ventas restan aunque el pase crudo→cocido sea después', () => {
+    // Caso real pachamanca: cocido en 0, se vende, cierra caja, y recién después pasa de crudo.
+    // El +ajuste automático del cierre cancelaba la venta sin movimiento humano en el kardex.
+    const ymd = '2026-12-09';
+    const rubro = 'pachamanca-res';
+    const corte = new Date(hora(ymd, '18:00'));
+    const movs = [
+        mov(rubro, 'ingreso', 25, hora(ymd, '05:00'), 'Ingreso crudo', 'crudo'),
+        {
+            ...mov(rubro, 'ingreso', 15, hora(ymd, '18:30'), 'Pasa de crudo Carne Pachamanca', 'cocido'),
+            paseTipo: true
+        }
+    ];
+    const ventas = [venta(rubro, 9, hora(ymd, '14:00'), 'Carne Pachamanca')];
+    const libro = dia(ymd, movs, ventas, {
+        cortesTurno: [corte],
+        opciones: { [rubro]: { tieneCocido: true } }
+    });
+    const cocido = fila(libro, rubro, 'cocido');
+    expect(cocido).toMatchObject({ venta: 9, ajuste: 0, regulacion: 0 });
+    expect(cocido.queda).toBe(6);
+    expect(cocido.sinTope).toBe(6);
+});
+
 test('un faltante no se arrastra aunque hayan pasado varios días', () => {
     // Antes solo se miraba un día atrás: el 12 abría con 10, pero el 13 volvía a perder el faltante viejo.
     const movs = [

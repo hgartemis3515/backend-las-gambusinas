@@ -389,18 +389,22 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
     const cerrarTurnoDia = () => {
         cubetas.forEach((c) => {
             const calculado = saldoDe(c);
-            const cierre = Math.max(0, c.saldoRealDeclarado ?? calculado);
-            const ajuste = cierre - calculado;
-            const antes = Math.max(0, calculado);
-            c.mov += ajuste;
+            const declarado = c.saldoRealDeclarado;
             c.saldoRealDeclarado = undefined;
             c.ajusteEmergencia = 0;
             c.ventasDia = [];
-            if (c.pecho !== undefined) ajustarPecho(c, antes, '');
-            if (enVentana) {
-                c.w.ajuste += ajuste;
-                c.w.saldoReal = null;
+            // Solo un Saldo real humano mueve el corte de turno. No se inventa ajuste
+            // para perdonar faltantes: eso cancelaba ventas sin movimiento en el kardex.
+            // El faltante sigue la regla Debes / apertura en 0 al cerrar el día operativo.
+            if (declarado != null) {
+                const cierre = Math.max(0, r3(declarado));
+                const ajuste = r3(cierre - calculado);
+                const antes = Math.max(0, calculado);
+                c.mov += ajuste;
+                if (c.pecho !== undefined) ajustarPecho(c, antes, '');
+                if (enVentana) c.w.ajuste += ajuste;
             }
+            if (enVentana) c.w.saldoReal = null;
         });
         cerrarCortes(true);
     };
