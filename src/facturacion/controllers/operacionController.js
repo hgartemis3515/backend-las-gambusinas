@@ -171,6 +171,7 @@ router.get('/facturacion/comprobantes', adminAuth, async (req, res) => {
         const filtro = {};
         if (req.query.tipo) filtro.tipo = req.query.tipo;
         if (req.query.estado) filtro.estado = req.query.estado;
+        if (req.query.baja) filtro['envio.baja.estado'] = req.query.baja;
         if (req.query.desde || req.query.hasta) {
             filtro.fechaEmision = {};
             if (req.query.desde) filtro.fechaEmision.$gte = new Date(req.query.desde);

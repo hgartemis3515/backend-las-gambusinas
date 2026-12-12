@@ -1,4 +1,4 @@
-const { armarConfiguracionFiscal } = require('../../src/facturacion/services/configuracionFiscal');
+const { armarConfiguracionFiscal, faltantesEnvioProduccion } = require('../../src/facturacion/services/configuracionFiscal');
 
 const RUC_LOCAL = '20131312955';
 const ENV_BETA = {
@@ -43,4 +43,45 @@ test('sin datos del local usa el RUC de entorno', () => {
 test('sin RUC válido no queda listo para emitir', () => {
     const fiscal = armarConfiguracionFiscal({ datosFiscales: { nombreComercial: 'SAN BENITO' } }, {});
     expect(fiscal.listoParaEmitir).toBe(false);
+});
+
+const ENV_PRODUCCION = {
+    SUNAT_AMBIENTE: 'produccion',
+    SUNAT_BILL_SERVICE_URL: 'https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService',
+    CERT_PATH: 'C:/cert/emisor.pfx',
+    CERT_PASSWORD: 'secreto',
+    SUNAT_SOL_USUARIO: 'EMISOR01',
+    SUNAT_SOL_CLAVE: 'clave-real',
+    FACTURACION_PADRON_URL: 'https://padrón.example/consulta',
+};
+
+test('producción sin certificado no puede enviar', () => {
+    const fiscal = armarConfiguracionFiscal({
+        datosFiscales: { ruc: RUC_LOCAL, razonSocial: 'SAN BENITO' },
+        numeracion: { serieFactura: 'F001', serieBoleta: 'B001' },
+    }, ENV_PRODUCCION);
+    const faltan = faltantesEnvioProduccion({ ...ENV_PRODUCCION, CERT_PATH: '', CERT_PASSWORD: '' }, fiscal.series);
+    expect(faltan).toContain('certificado');
+    expect(fiscal.listoParaEmitir).toBe(true);
+});
+
+test('producción completa no tiene faltantes', () => {
+    const fiscal = armarConfiguracionFiscal({
+        numeracion: { serieFactura: 'F001', serieBoleta: 'B001' },
+    }, ENV_PRODUCCION);
+    expect(faltantesEnvioProduccion(ENV_PRODUCCION, fiscal.series)).toEqual([]);
+});
+
+test('beta sin certificado sí puede guardar el comprobante local', () => {
+    const fiscal = armarConfiguracionFiscal({
+        datosFiscales: { ruc: RUC_LOCAL, razonSocial: 'SAN BENITO' },
+    }, ENV_BETA);
+    expect(fiscal.listoParaEmitir).toBe(true);
+    expect(faltantesEnvioProduccion(ENV_BETA, fiscal.series)).toEqual([]);
+});
+
+test('URL de producción sin padrón no puede enviar', () => {
+    const env = { ...ENV_PRODUCCION, SUNAT_AMBIENTE: 'beta', FACTURACION_PADRON_URL: '' };
+    const fiscal = armarConfiguracionFiscal({}, env);
+    expect(faltantesEnvioProduccion(env, fiscal.series)).toContain('padrón');
 });
