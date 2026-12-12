@@ -15,7 +15,8 @@ const { ESTADO_COMPROBANTE, MOTIVO_NOTA_CREDITO } = require('../constants/catalo
 const MOTIVOS = new Set(Object.values(MOTIVO_NOTA_CREDITO));
 const COMPLETOS = new Set(['01', '02', '06']);
 const PARCIALES = new Set(['04', '05', '07', '09']);
-const ANULAN_ORIGEN = new Set(['01', '06']);
+const ANULAN_ORIGEN = new Set(['01', '02', '06']);
+const MAX_NOMBRE_NC = 1000;
 const BLOQUEADOS = new Set([
     ESTADO_COMPROBANTE.RECHAZADO,
     ESTADO_COMPROBANTE.ANULADO_NC,
@@ -95,6 +96,13 @@ function cuerpoNota(origen, motivo, solicitud) {
  * @param {{ comprobanteOrigenId: string, motivoCodigo: string, sustento: string, cajero?: string, lineas?: Object[], monto?: number }} solicitud
  * @param {Object} [deps]
  */
+function validarNombreReceptorNc(receptor) {
+    const nombre = String(receptor?.nombre || '').trim();
+    if (nombre.length < 3 || nombre.length > MAX_NOMBRE_NC) {
+        throw new ErrorNota(`El nombre del receptor debe tener entre 3 y ${MAX_NOMBRE_NC} caracteres`, 'NOMBRE_LONGITUD');
+    }
+}
+
 async function emitirNotaCredito(solicitud, deps = {}) {
     const motivoCodigo = validarMotivo(solicitud.motivoCodigo);
     if (!solicitud.sustento || String(solicitud.sustento).trim().length < 3) {
@@ -108,6 +116,7 @@ async function emitirNotaCredito(solicitud, deps = {}) {
     const origen = await Modelo.findById(solicitud.comprobanteOrigenId);
     if (!origen) throw new ErrorNota('Comprobante origen no encontrado', 'NO_ENCONTRADO', 404);
     if (BLOQUEADOS.has(origen.estado)) throw new ErrorNota('El comprobante no admite una nota de crédito', 'ORIGEN_NO_ADMISIBLE', 409);
+    validarNombreReceptorNc(origen.receptor);
     const serie = serieDeNota(origen.tipo);
     const fecha = deps.ahora ? deps.ahora() : new Date();
     const cuerpo = cuerpoNota(origen, motivoCodigo, solicitud);
@@ -170,4 +179,13 @@ async function emitirNotaCredito(solicitud, deps = {}) {
     return { nc, cola, envio: origen.tipo === '01' ? 'sendBill' : 'resumen' };
 }
 
-module.exports = { emitirNotaCredito, serieDeNota, validarMotivo, cuerpoNota, ErrorNota, ANULAN_ORIGEN };
+module.exports = {
+    emitirNotaCredito,
+    serieDeNota,
+    validarMotivo,
+    cuerpoNota,
+    validarNombreReceptorNc,
+    ErrorNota,
+    ANULAN_ORIGEN,
+    MAX_NOMBRE_NC,
+};

@@ -20,6 +20,39 @@ function comprimir(nombre, contenido) {
     return zip.toBuffer();
 }
 
+/** @param {Buffer} buffer @param {string} nombreXml */
+function exigirZipValido(buffer, nombreXml) {
+    let zip;
+    try {
+        zip = new AdmZip(buffer);
+    } catch {
+        const error = new Error('El archivo ZIP está corrupto');
+        error.codigo = '0156';
+        throw error;
+    }
+    const archivos = zip.getEntries().filter((item) => !item.isDirectory);
+    if (!archivos.length) {
+        const error = new Error('El archivo ZIP no contiene el XML');
+        error.codigo = '0157';
+        throw error;
+    }
+    if (archivos.length > 1) {
+        const error = new Error('El archivo ZIP tiene más de un XML');
+        error.codigo = '0158';
+        throw error;
+    }
+    if (!archivos[0].getData().length) {
+        const error = new Error('El XML dentro del ZIP está vacío');
+        error.codigo = '0160';
+        throw error;
+    }
+    if (archivos[0].entryName !== nombreXml) {
+        const error = new Error('El nombre del XML no coincide con el ZIP');
+        error.codigo = '0161';
+        throw error;
+    }
+}
+
 /** @param {Buffer} buffer @returns {{ nombre: string, contenido: Buffer }} */
 function descomprimir(buffer) {
     const zip = new AdmZip(buffer);
@@ -28,4 +61,4 @@ function descomprimir(buffer) {
     return { nombre: entry.entryName, contenido: entry.getData() };
 }
 
-module.exports = { comprimir, descomprimir, nombreEnRaiz };
+module.exports = { comprimir, descomprimir, exigirZipValido, nombreEnRaiz };

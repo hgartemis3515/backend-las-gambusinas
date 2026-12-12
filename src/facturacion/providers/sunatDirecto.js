@@ -7,11 +7,13 @@
 const fs = require('fs');
 const https = require('https');
 const ProveedorFiscal = require('./ProveedorFiscal');
-const { comprimir, descomprimir } = require('./zipSunat');
+const { comprimir, descomprimir, exigirZipValido } = require('./zipSunat');
 const { nombreArchivo } = require('../services/ublBuilder');
 const { firmarXml } = require('../services/firmaService');
 const { reservarEnvio } = require('../services/correlativoEnvio');
 const { xmlResumen, lineaDesdeComprobante, fechaLima } = require('../services/resumenDiario');
+const { guardarXmlLote } = require('../services/persistenciaCdr');
+const { validarAntesDeEnviar } = require('../services/validarXmlSalon');
 
 const BETA = 'https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService';
 const PRODUCCION = 'https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService';
@@ -121,6 +123,15 @@ class SunatDirecto extends ProveedorFiscal {
         if (!destinoProduccion(process.env)) return;
         const fiscal = await obtenerConfiguracionFiscal();
         const faltan = faltantesEnvioProduccion(process.env, fiscal.series);
+        const { revisarCertificadoComercial } = require('../services/certificadoComercial');
+        const cert = revisarCertificadoComercial({
+            ruta: process.env.CERT_PATH,
+            password: process.env.CERT_PASSWORD,
+            rucEsperado: fiscal.emisor.ruc,
+        });
+        for (const falta of cert.faltan) {
+            if (!faltan.includes(falta)) faltan.push(falta);
+        }
         if (!faltan.length) return;
         const error = new Error(`Envío de producción incompleto: ${faltan.join(', ')}`);
         error.codigo = 'ENVIO_PRODUCCION_INCOMPLETO';
@@ -151,7 +162,10 @@ class SunatDirecto extends ProveedorFiscal {
     /** @param {string} nombreSinExtension @param {string} xml */
     async sendBill(nombreSinExtension, xml) {
         await this.exigirListo();
-        const zip = comprimir(`${nombreSinExtension}.xml`, xml).toString('base64');
+        validarAntesDeEnviar(xml, { nombre: nombreSinExtension, produccion: await this.esProduccion() });
+        const zipBin = comprimir(`${nombreSinExtension}.xml`, xml);
+        exigirZipValido(zipBin, `${nombreSinExtension}.xml`);
+        const zip = zipBin.toString('base64');
         const soap = envelope('sendBill', `<fileName>${nombreSinExtension}.zip</fileName><contentFile>${zip}</contentFile>`);
         const respuesta = await this.post(soap, 'sendBill');
         const cdrZip = extraerAplicacion(respuesta);
@@ -178,8 +192,19 @@ class SunatDirecto extends ProveedorFiscal {
         });
         const firmado = this.firmar(xml);
         const nombre = `${ruc}-${id}`;
+        const xmlRuta = this.persistirLote ? guardarXmlLote(ruc, nombre, firmado.xml) : null;
         const enviado = await this.enviarResumenFirmado(nombre, firmado.xml);
-        if (this.persistirLote) await this.guardarLote({ ruc, tipo: 'RC', codigo: id, fechaReferencia: referencia, comprobantes: [comprobante.idCompleto], ticket: enviado.ticket });
+        if (this.persistirLote) {
+            await this.guardarLote({
+                ruc,
+                tipo: 'RC',
+                codigo: id,
+                fechaReferencia: referencia,
+                comprobantes: [comprobante.idCompleto],
+                ticket: enviado.ticket,
+                xmlRuta,
+            });
+        }
         return {
             aceptado: false,
             codigo: '98',
@@ -191,6 +216,7 @@ class SunatDirecto extends ProveedorFiscal {
             cdrBase64: null,
             ticket: enviado.ticket,
             loteId: id,
+            xmlRuta,
         };
     }
 
@@ -201,9 +227,17 @@ class SunatDirecto extends ProveedorFiscal {
     }
 
     /** Envía un resumen ya firmado y devuelve el ticket, sin esperar el CDR. */
+    async esProduccion() {
+        const { destinoProduccion } = require('../services/configuracionFiscal');
+        return destinoProduccion(process.env);
+    }
+
     async enviarResumenFirmado(nombre, xmlFirmado) {
         await this.exigirListo();
-        const zip = comprimir(`${nombre}.xml`, xmlFirmado).toString('base64');
+        validarAntesDeEnviar(xmlFirmado, { nombre, produccion: await this.esProduccion() });
+        const zipBin = comprimir(`${nombre}.xml`, xmlFirmado);
+        exigirZipValido(zipBin, `${nombre}.xml`);
+        const zip = zipBin.toString('base64');
         const soap = envelope('sendSummary', `<fileName>${nombre}.zip</fileName><contentFile>${zip}</contentFile>`);
         const respuesta = await this.post(soap, 'sendSummary');
         const ticket = (respuesta.match(/<(?:\w+:)?ticket[^>]*>([^<]+)/i) || [])[1];

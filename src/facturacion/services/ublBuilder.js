@@ -76,7 +76,7 @@ function moneda(parent, comprobante) {
     parent.ele('cbc:DocumentCurrencyCode', {
         listID: 'ISO 4217 Alpha',
         listName: 'Currency',
-        listAgencyName: 'European Committee for Standardization',
+        listAgencyName: 'United Nations Economic Commission for Europe',
     }).txt(comprobante.moneda || 'PEN');
 }
 

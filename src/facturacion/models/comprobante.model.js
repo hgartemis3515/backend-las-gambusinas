@@ -222,11 +222,13 @@ const comprobanteSchema = new Schema({
         jobId: { type: String, default: null },
         dependeDe: { type: Schema.Types.ObjectId, ref: 'Comprobante', default: null },
         baja: {
-            estado: { type: String, enum: ['RECHAZADA', null], default: null },
+            estado: { type: String, enum: ['ACEPTADA', 'RECHAZADA', null], default: null },
             codigo: { type: String, default: null },
             descripcion: { type: String, default: null },
             estadoAnterior: { type: String, default: null },
             cdrRuta: { type: String, default: null },
+            loteId: { type: String, default: null },
+            xmlRuta: { type: String, default: null },
         },
     },
     anulacion: {

@@ -24,8 +24,10 @@ const contingenciaSchema = new mongoose.Schema({
         importe: { type: Number, required: true, min: 0 },
     }],
     total: { type: Number, required: true, min: 0 },
-    estado: { type: String, enum: ['REGISTRADO', 'ENVIADO', 'INFORMADO_RESUMEN'], default: 'REGISTRADO' },
+    estado: { type: String, enum: ['REGISTRADO', 'ENVIADO', 'INFORMADO_RESUMEN', 'RECHAZADO'], default: 'REGISTRADO' },
     ticketSunat: { type: String, default: null },
+    codigoRespuesta: { type: String, default: null },
+    descripcionRespuesta: { type: String, default: null },
     registradoPor: { type: String, default: null },
 }, { timestamps: true, collection: 'comprobantes_contingencia' });
 

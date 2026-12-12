@@ -99,15 +99,39 @@ async function comunicarBaja(solicitud, deps = {}) {
     const { id } = await reservar({ ruc: doc.ruc, tipo: 'RA', fecha: generacion });
     const built = xmlBaja(doc, motivo, { id, fechaReferencia: referencia, fechaGeneracion: generacion < referencia ? referencia : generacion });
     const firmado = deps.firmar ? deps.firmar(built.xml) : firmarSiHay(built.xml);
+    const nombreArchivo = `${doc.ruc}-${built.id}`;
+    let xmlRuta = null;
+    if (deps.guardarXmlLote || process.env.FACTURACION_PROVEEDOR === 'sunat') {
+        const { guardarXmlLote } = require('./persistenciaCdr');
+        const persistir = deps.guardarXmlLote || guardarXmlLote;
+        xmlRuta = persistir(doc.ruc, nombreArchivo, firmado.xml || firmado);
+    }
     const enviar = deps.enviar || enviarPorDefecto;
-    const enviado = await enviar({ nombre: `${doc.ruc}-${built.id}`, xml: firmado.xml || firmado });
+    const enviado = await enviar({ nombre: nombreArchivo, xml: firmado.xml || firmado });
+    if (deps.guardarLote || process.env.FACTURACION_PROVEEDOR === 'sunat') {
+        const Lote = deps.Lote || require('../models/loteSunat.model');
+        const guardar = deps.guardarLote || ((datos) => Lote.findOneAndUpdate(
+            { ruc: datos.ruc, codigo: datos.codigo },
+            { $set: { ...datos, estado: 'EN_PROCESO', intentos: 1 } },
+            { upsert: true },
+        ));
+        await guardar({
+            ruc: doc.ruc,
+            tipo: 'RA',
+            codigo: id,
+            fechaReferencia: referencia,
+            comprobantes: [doc.idCompleto],
+            ticket: enviado.ticket,
+            xmlRuta,
+        });
+    }
     const anterior = doc.estado;
     doc.estado = 'BAJA_PENDIENTE';
     doc.envio = doc.envio || {};
     doc.envio.ticket = enviado.ticket;
-    doc.envio.baja = { estadoAnterior: anterior };
+    doc.envio.baja = { estadoAnterior: anterior, loteId: id, xmlRuta };
     if (typeof doc.save === 'function') await doc.save();
-    return { id: built.id, ticket: enviado.ticket, estado: doc.estado };
+    return { id: built.id, ticket: enviado.ticket, estado: doc.estado, xmlRuta };
 }
 
 function firmarSiHay(xml) {

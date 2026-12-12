@@ -5,6 +5,7 @@
  */
 
 const { create } = require('xmlbuilder2');
+const { MAX_NOMBRE_RESUMEN } = require('./validacionCliente');
 
 const SUMMARY = 'urn:sunat:names:specification:ubl:peru:schema:xsd:SummaryDocuments-1';
 const CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
@@ -146,9 +147,17 @@ function xmlResumen(datos) {
         linea.ele('cbc:DocumentTypeCode').txt(item.tipo || '03');
         linea.ele('cbc:ID').txt(`${item.serie}-${Number(item.numero)}`);
         if (identifica && total > 700) {
+            const razon = String(receptor.nombre || '').trim();
+            if (razon.length < 3 || razon.length > MAX_NOMBRE_RESUMEN) {
+                throw new ErrorResumen(
+                    `El receptor del resumen (> S/ 700) requiere razón social de 3 a ${MAX_NOMBRE_RESUMEN} caracteres`,
+                    'RESUMEN_NOMBRE_RECEPTOR',
+                );
+            }
             const cliente = linea.ele('cac:AccountingCustomerParty');
             cliente.ele('cbc:CustomerAssignedAccountID').txt(receptor.numDoc);
             cliente.ele('cbc:AdditionalAccountID').txt(receptor.tipoDoc);
+            cliente.ele('cac:Party').ele('cac:PartyLegalEntity').ele('cbc:RegistrationName').txt(razon);
         }
         if (item.referencia?.serie) {
             const ref = linea.ele('cac:BillingReference').ele('cac:InvoiceDocumentReference');

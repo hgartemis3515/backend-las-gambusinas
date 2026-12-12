@@ -4,14 +4,12 @@
  * @module facturacion/jobs/firmarEnviar.worker
  */
 
-const fs = require('fs');
-const path = require('path');
 const { Worker, UnrecoverableError } = require('bullmq');
 const Comprobante = require('../models/comprobante.model');
-const { descomprimir } = require('../providers/zipSunat');
 const { ESTADO_COMPROBANTE } = require('../constants/catalogosSunat');
 const { obtenerProveedorFiscal } = require('../providers');
 const { NOMBRE_COLA_FIRMAR_ENVIAR, obtenerConexion } = require('./queues');
+const { guardarCdr, actualizarLotePorTicket } = require('../services/persistenciaCdr');
 
 const ESTADOS_FINALES = new Set([
     ESTADO_COMPROBANTE.ACEPTADO,
@@ -28,22 +26,6 @@ const ESTADOS_FINALES = new Set([
  * @param {{codigo: string, observaciones?: string[]}} cdr
  * @returns {{estado: string, reintentar: boolean}}
  */
-/** @param {Object} doc @param {string} base64 @param {string} sufijo */
-function guardarCdr(doc, base64, sufijo) {
-    if (!base64) return null;
-    let xml;
-    try {
-        xml = descomprimir(Buffer.from(base64, 'base64')).contenido;
-    } catch {
-        xml = Buffer.from(base64, 'base64');
-    }
-    const dir = doc.xml?.ruta ? path.dirname(doc.xml.ruta) : path.join(process.cwd(), 'uploads', 'cpe', doc.ruc || 'sin-ruc');
-    fs.mkdirSync(dir, { recursive: true });
-    const ruta = path.join(dir, `${doc.idCompleto || 'lote'}${sufijo}.xml`);
-    fs.writeFileSync(ruta, xml);
-    return ruta;
-}
-
 function interpretarCdr(cdr) {
     const crudo = String(cdr.codigo ?? '');
     if (crudo === '98') return { estado: ESTADO_COMPROBANTE.ENVIADO, reintentar: true, enProceso: true };
@@ -99,6 +81,9 @@ async function procesarFirmarEnviar(job, deps = {}) {
     if (resp.ticket) doc.envio.ticket = resp.ticket;
     const rutaCdr = guardarCdr(doc, resp.cdrBase64, '');
     if (rutaCdr) doc.cdr.ruta = rutaCdr;
+    if (resp.ticket) {
+        await actualizarLotePorTicket(resp.ticket, resp).catch(() => null);
+    }
     const { estado, reintentar, enProceso, ticketInexistente } = interpretarCdr(resp);
     if (enProceso) {
         doc.estado = ESTADO_COMPROBANTE.ENVIADO;

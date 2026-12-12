@@ -50,6 +50,8 @@ describe('ubl y firma local', () => {
         const xml = construir(doc);
         expect(xml).toContain('ExtensionContent');
         expect(xml).toContain('>03<');
+        expect(xml).toContain('United Nations Economic Commission for Europe');
+        expect(xml).not.toContain('European Committee for Standardization');
         expect(xml).toContain('PaymentMeansCode');
         expect(xml).not.toContain('>46<');
         expect(nombreArchivo(doc)).toBe('20000000001-03-B001-00000001');

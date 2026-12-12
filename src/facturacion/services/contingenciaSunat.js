@@ -65,4 +65,34 @@ async function declararContingencia(solicitud, deps = {}) {
     return { enviados: pendientes.length, lotes, ticket: lotes[0]?.ticket || null, id: lotes[0]?.id || null };
 }
 
-module.exports = { declararContingencia, lineaTalonario };
+/**
+ * Consulta los tickets del talonario ya enviados y cierra el estado.
+ * @param {{ consultarTicket: Function, Modelo?: import('mongoose').Model }} deps
+ */
+async function cerrarTicketsContingencia(deps) {
+    const Modelo = deps.Modelo || Contingencia;
+    const pendientes = await Modelo.find({ estado: 'ENVIADO', ticketSunat: { $nin: [null, ''] } });
+    const porTicket = new Map();
+    for (const doc of pendientes) {
+        const lista = porTicket.get(doc.ticketSunat) || [];
+        lista.push(doc);
+        porTicket.set(doc.ticketSunat, lista);
+    }
+    const cerrados = [];
+    for (const [ticket, docs] of porTicket) {
+        const resp = await deps.consultarTicket(ticket);
+        const codigo = String(resp.codigo ?? '');
+        const numero = Number(codigo.replace(/\D/g, '') || NaN);
+        if (codigo === '98' || codigo === '') continue;
+        const estado = codigo === '0' || numero >= 4000 ? 'INFORMADO_RESUMEN' : (numero >= 2000 ? 'RECHAZADO' : 'ENVIADO');
+        if (estado === 'ENVIADO') continue;
+        await Modelo.updateMany(
+            { _id: { $in: docs.map((doc) => doc._id) } },
+            { $set: { estado, codigoRespuesta: codigo, descripcionRespuesta: resp.descripcion || null } },
+        );
+        cerrados.push({ ticket, estado, codigo, cantidad: docs.length });
+    }
+    return cerrados;
+}
+
+module.exports = { declararContingencia, lineaTalonario, cerrarTicketsContingencia };

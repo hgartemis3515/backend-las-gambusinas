@@ -7,6 +7,9 @@ const { TIPO_DOCUMENTO, TIPO_DOC_IDENTIDAD } = require('../constants/catalogosSu
 const { aCentimos } = require('../utils/dinero');
 
 const LIMITE_BOLETA_ANONIMA_DEFECTO = 700;
+const MAX_NOMBRE_FACTURA_BOLETA = 1500;
+const MAX_NOMBRE_NOTA_CREDITO = 1000;
+const MAX_NOMBRE_RESUMEN = 250;
 const PESOS_RUC = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
 const PREFIJOS_RUC = ['10', '15', '16', '17', '20'];
 
@@ -77,9 +80,21 @@ function validarCliente(tipoComprobante, cliente, importeTotal, config = {}) {
         if (c.tipoDoc && c.tipoDoc !== TIPO_DOC_IDENTIDAD.RUC) throw new ErrorCliente('La factura requiere RUC', 'FACTURA_REQUIERE_RUC');
         if (!esRucValido(numDoc)) throw new ErrorCliente('RUC inválido (11 dígitos y dígito verificador)', 'RUC_INVALIDO');
         if (!nombre) throw new ErrorCliente('La factura requiere razón social', 'RAZON_SOCIAL_REQUERIDA');
-        validarNombre(nombre, 1500);
+        validarNombre(nombre, MAX_NOMBRE_FACTURA_BOLETA);
         if (!extra.direccion) throw new ErrorCliente('La factura requiere dirección fiscal', 'DIRECCION_REQUERIDA');
         return { tipoDoc: TIPO_DOC_IDENTIDAD.RUC, numDoc, nombre, ...extra, validacionPadron: c.validacionPadron || 'pendiente' };
+    }
+
+    if (tipoComprobante === TIPO_DOCUMENTO.NOTA_CREDITO || tipoComprobante === '07') {
+        if (!nombre) throw new ErrorCliente('Nombre del cliente requerido en la nota de crédito', 'NOMBRE_REQUERIDO');
+        validarNombre(nombre, MAX_NOMBRE_NOTA_CREDITO);
+        return {
+            tipoDoc: c.tipoDoc || TIPO_DOC_IDENTIDAD.DNI,
+            numDoc: numDoc || '-',
+            nombre,
+            ...extra,
+            validacionPadron: c.validacionPadron || 'no_aplica',
+        };
     }
 
     if (tipoComprobante !== TIPO_DOCUMENTO.BOLETA) {
@@ -104,9 +119,19 @@ function validarCliente(tipoComprobante, cliente, importeTotal, config = {}) {
     }
     if (!Object.values(TIPO_DOC_IDENTIDAD).includes(tipoDoc)) throw new ErrorCliente(`Tipo de documento no soportado: ${tipoDoc}`, 'DOCUMENTO_INVALIDO');
     if (!nombre) throw new ErrorCliente('Nombre del cliente requerido cuando se identifica', 'NOMBRE_REQUERIDO');
-    validarNombre(nombre, 1500);
+    validarNombre(nombre, MAX_NOMBRE_FACTURA_BOLETA);
     const padron = c.validacionPadron === 'ok' || c.validacionPadron === 'pendiente' ? c.validacionPadron : 'no_aplica';
     return { tipoDoc, numDoc: numDoc.toUpperCase(), nombre, ...extra, validacionPadron: padron };
 }
 
-module.exports = { validarCliente, esRucValido, esDniValido, ErrorCliente, LIMITE_BOLETA_ANONIMA_DEFECTO };
+module.exports = {
+    validarCliente,
+    esRucValido,
+    esDniValido,
+    validarNombre,
+    ErrorCliente,
+    LIMITE_BOLETA_ANONIMA_DEFECTO,
+    MAX_NOMBRE_FACTURA_BOLETA,
+    MAX_NOMBRE_NOTA_CREDITO,
+    MAX_NOMBRE_RESUMEN,
+};

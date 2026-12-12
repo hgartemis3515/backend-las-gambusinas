@@ -3,9 +3,14 @@ const { xmlResumen, ErrorResumen } = require('../../src/facturacion/services/res
 const { xmlBaja, validarMotivoBaja, ErrorBaja } = require('../../src/facturacion/services/bajaService');
 const { construir } = require('../../src/facturacion/services/ublBuilder');
 const { calcular } = require('../../src/facturacion/services/motorTributario');
-const { cuerpoNota, ErrorNota } = require('../../src/facturacion/services/notaCreditoService');
+const {
+    cuerpoNota, ErrorNota, emitirNotaCredito, ANULAN_ORIGEN, MAX_NOMBRE_NC, validarNombreReceptorNc,
+} = require('../../src/facturacion/services/notaCreditoService');
 const { candidatos, reconciliar } = require('../../src/facturacion/jobs/reconciliacion.worker');
 const SunatDirecto = require('../../src/facturacion/providers/sunatDirecto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const EMISOR = { ruc: '20131312955', razonSocial: 'LAS GAMBUSINAS SAC' };
 
@@ -69,18 +74,24 @@ describe('resumen diario', () => {
         expect(xml).toContain('>B001-8<');
     });
 
-    test('S/ 700.01 sin documento no se arma; con DNI el receptor va en la línea', () => {
+    test('S/ 700.01 sin documento no se arma; con DNI el receptor va en la línea con razón social', () => {
         const linea = { tipo: '03', serie: 'B001', numero: 9, importeTotal: 700.01, gravadas: 633.49, igv: 66.52, porcentajeIgv: 10.5, receptor: { tipoDoc: '0', numDoc: '-' } };
         expect(() => xmlResumen({ id: 'RC-20261107-2', fechaReferencia: '2026-11-07', fechaGeneracion: '2026-11-07', emisor: EMISOR, lineas: [linea] })).toThrow(ErrorResumen);
+        expect(() => xmlResumen({
+            id: 'RC-20261107-2', fechaReferencia: '2026-11-07', fechaGeneracion: '2026-11-07', emisor: EMISOR,
+            lineas: [{ ...linea, receptor: { tipoDoc: '1', numDoc: '45678912' } }],
+        })).toThrow(ErrorResumen);
         const xml = xmlResumen({
             id: 'RC-20261107-2',
             fechaReferencia: '2026-11-07',
             fechaGeneracion: '2026-11-07',
             emisor: EMISOR,
-            lineas: [{ ...linea, receptor: { tipoDoc: '1', numDoc: '45678912' } }],
+            lineas: [{ ...linea, receptor: { tipoDoc: '1', numDoc: '45678912', nombre: 'Ana Ruiz' } }],
         });
         expect(xml).toContain('>45678912<');
         expect(xml).toContain('<cbc:AdditionalAccountID>1</cbc:AdditionalAccountID>');
+        expect(xml).toContain('>Ana Ruiz<');
+        expect(xml).toContain('RegistrationName');
     });
 
     test('razón social de un carácter se rechaza', () => {
@@ -223,11 +234,127 @@ describe('envío y reconciliación', () => {
         expect(candidatos([pendiente])).toHaveLength(1);
         const guardados = [];
         await reconciliar([pendiente], {
-            proveedor: { consultarTicket: async () => ({ codigo: '2335', descripcion: 'rechazo' }) },
+            proveedor: { consultarTicket: async () => ({ codigo: '2335', descripcion: 'rechazo', cdrBase64: Buffer.from('<cdr/>').toString('base64') }) },
             guardar: async (doc) => guardados.push(doc.estado),
+            guardarCdr: () => path.join(os.tmpdir(), 'F001-1-baja.xml'),
+            actualizarLote: async () => null,
         });
         expect(pendiente.estado).toBe('ACEPTADO');
         expect(pendiente.envio.baja.estado).toBe('RECHAZADA');
+        expect(pendiente.envio.baja.cdrRuta).toContain('baja');
         expect(guardados).toEqual(['ACEPTADO']);
+    });
+
+    test('reconciliación de boleta ENVIADA guarda cdr.ruta', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdr-'));
+        const doc = {
+            estado: 'ENVIADO',
+            idCompleto: 'B001-9',
+            ruc: EMISOR.ruc,
+            xml: { ruta: path.join(dir, 'B001-9.xml') },
+            envio: { ticket: 'T-RC' },
+            cdr: {},
+        };
+        fs.writeFileSync(doc.xml.ruta, '<xml/>');
+        await reconciliar([doc], {
+            proveedor: {
+                consultarTicket: async () => ({
+                    codigo: '0',
+                    descripcion: 'ok',
+                    cdrBase64: Buffer.from('<ApplicationResponse/>').toString('base64'),
+                }),
+            },
+            guardar: async () => null,
+            actualizarLote: async () => null,
+        });
+        expect(doc.estado).toBe('ACEPTADO');
+        expect(doc.cdr.ruta).toBeTruthy();
+        expect(fs.existsSync(doc.cdr.ruta)).toBe(true);
+    });
+
+    test('enviarBoleta persiste xmlRuta del lote cuando persistirLote', async () => {
+        const lotes = [];
+        const sunat = new SunatDirecto({
+            persistirLote: true,
+            reservarEnvio: async () => ({ id: 'RC-20261107-10', numero: 10 }),
+            firmar: (xml) => ({ xml, hash: 'abc' }),
+            post: async () => '<ticket>T-XML</ticket>',
+        });
+        sunat.guardarLote = async (datos) => { lotes.push(datos); };
+        const resp = await sunat.emitir({ ...base, idCompleto: 'B001-00000008', envio: {} });
+        expect(resp.codigo).toBe('98');
+        expect(resp.xmlRuta).toBeTruthy();
+        expect(lotes[0].xmlRuta).toBe(resp.xmlRuta);
+        expect(fs.existsSync(resp.xmlRuta)).toBe(true);
+    });
+});
+
+describe('nota de crédito reglas Excel', () => {
+    test('nombre de 1001 caracteres se rechaza antes de reservar', async () => {
+        expect(() => validarNombreReceptorNc({ nombre: 'X'.repeat(MAX_NOMBRE_NC + 1) })).toThrow(ErrorNota);
+        expect(ANULAN_ORIGEN.has('02')).toBe(true);
+        const origen = {
+            _id: 'o1',
+            estado: 'ACEPTADO',
+            tipo: '03',
+            ruc: EMISOR.ruc,
+            serie: 'B001',
+            numero: '1',
+            fechaEmision: new Date(),
+            porcentajeIgv: 10.5,
+            preciosIncluyenIGV: true,
+            emisor: EMISOR,
+            receptor: { tipoDoc: '1', numDoc: '45678912', nombre: 'Y'.repeat(1001) },
+            items: [{ orden: 1, descripcion: 'X', unidad: 'NIU', cantidad: 1, precioUnitario: 10, tipoAfectacionIgv: '10', gratuita: false }],
+            totales: { importeTotal: 10 },
+            moneda: 'PEN',
+        };
+        await expect(emitirNotaCredito(
+            { comprobanteOrigenId: 'o1', motivoCodigo: '02', sustento: 'Error de RUC' },
+            {
+                Modelo: { findById: async () => origen, create: async () => { throw new Error('no debe reservar'); }, updateOne: async () => null },
+                reservar: async () => { throw new Error('no debe reservar'); },
+                firmar: async () => null,
+                encolar: async () => ({ encolado: false }),
+                iniciarSesion: null,
+            },
+        )).rejects.toThrow(/1000/);
+    });
+
+    test('motivo 02 anula el origen aceptado', async () => {
+        const updates = [];
+        const origen = {
+            _id: 'o2',
+            estado: 'ACEPTADO',
+            tipo: '03',
+            ruc: EMISOR.ruc,
+            serie: 'B001',
+            numero: '2',
+            fechaEmision: new Date(),
+            porcentajeIgv: 10.5,
+            preciosIncluyenIGV: true,
+            emisor: EMISOR,
+            receptor: { tipoDoc: '1', numDoc: '45678912', nombre: 'Ana Ruiz' },
+            items: [{ orden: 1, descripcion: 'X', unidad: 'NIU', cantidad: 1, precioUnitario: 10, tipoAfectacionIgv: '10', gratuita: false, valorUnitario: 9, baseImponible: 9, igv: 1, valorVenta: 9 }],
+            totales: { gravadas: 9, igv: 1, importeTotal: 10 },
+            leyendas: [],
+            moneda: 'PEN',
+        };
+        const { nc } = await emitirNotaCredito(
+            { comprobanteOrigenId: 'o2', motivoCodigo: '02', sustento: 'Error de RUC' },
+            {
+                Modelo: {
+                    findById: async () => origen,
+                    create: async (docs) => [{ ...docs[0], _id: 'nc1', idCompleto: docs[0].idCompleto }],
+                    updateOne: async (filtro, update) => { updates.push({ filtro, update }); },
+                },
+                reservar: async () => ({ serie: 'BC01', numero: '00000001', idCompleto: 'BC01-00000001' }),
+                firmar: async () => null,
+                encolar: async () => ({ encolado: true }),
+                iniciarSesion: null,
+            },
+        );
+        expect(nc.referencia.motivoCodigo).toBe('02');
+        expect(updates[0].update.$set.estado).toBe('ANULADO_NC');
     });
 });
