@@ -1629,6 +1629,50 @@ describe('descarga manual de octavos en el modal de ventas', () => {
         expect(app.stockCuadro('octavo_pollo', 'crudo')).toBe(9);
         comprobarIngreso(9, 3);
     });
+
+    test('Beata descarga solo los pechos y piernas elegidos en el teclado', () => {
+        const app = crearApp();
+        app.pulseRowTotal = () => {};
+        app.$refs.modalDescargaSector = { showModal() {}, close() {} };
+        app.$refs.dialogoTecladoTransformar = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+        app.$refs.valorTecladoTransformar = { value: '', select() {}, focus() {}, setSelectionRange() {} };
+        const movimientos = [
+            mov(8, 'Ingreso · pecho', { clase: 'ingreso' }),
+            mov(7, 'Ingreso · pierna', { clase: 'ingreso' }),
+            mov(-2, 'Separado · Beata · pecho', { clase: 'regulacion' }),
+            mov(-3, 'Separado · Beata · pierna', { clase: 'regulacion' })
+        ];
+        pintar(app, movimientos, []);
+        const dest = app.destinosOctavoExtra().find((d) => d.id === 'beata');
+        app.abrirDescargaSector(dest);
+        expect(app.descargaSector.pechugas).toBe(2);
+        expect(app.descargaSector.piernas).toBe(3);
+
+        app.abrirCantidadDescarga('pechugas');
+        expect(app.$refs.dialogoTecladoTransformar.open).toBe(true);
+        expect(app.tecladoTransformar.etiqueta).toBe('Pecho a descargar');
+        expect(app.tecladoTransformar.cantidad).toBe('2');
+        app.tecladoTransformar.cantidad = '5';
+        app.aplicarTecladoTransformar();
+        expect(app.tecladoTransformar.error).toMatch(/0 y 2/);
+        expect(app.$refs.dialogoTecladoTransformar.open).toBe(true);
+        app.tecladoTransformar.cantidad = '1';
+        app.aplicarTecladoTransformar();
+        expect(app.descargaSector.pechugas).toBe(1);
+        expect(app.$refs.dialogoTecladoTransformar.open).toBe(false);
+
+        app.abrirCantidadDescarga('piernas');
+        app.tecladoTransformar.cantidad = '0';
+        app.aplicarTecladoTransformar();
+        expect(app.descargaSector.piernas).toBe(0);
+
+        expect(app.descargarSectorOctavo(dest, 'Parcial', { pechugas: 1, piernas: 0 })).toBe(true);
+        expect(app.movimientosPeriodo.filter((m) => m.clase === 'egreso').map((m) => [m.cantidad, m.motivo])).toEqual([
+            [1, 'Venta manual · Beata · Motivo: Parcial · pecho']
+        ]);
+        expect(app.octavosEnDestino('beata', 'pechugas')).toBe(1);
+        expect(app.octavosEnDestino('beata', 'piernas')).toBe(3);
+    });
 });
 
 describe('Procedimiento saldo real de Octavo de pollo', () => {

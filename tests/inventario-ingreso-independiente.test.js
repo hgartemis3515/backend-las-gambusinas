@@ -170,6 +170,36 @@ test.each([
     expect(el.dispatchEvent).not.toHaveBeenCalled();
 });
 
+test('la comprobación de Seco de carnero cierra al transformar y el cocido no acepta ingreso directo', () => {
+    const { app, guardados } = escenario([
+        { rubro: 'seco-cordero', cantidad: 55, motivo: 'Ingreso crudo' }
+    ]);
+    expect(html.includes('Ingreso cocido de Seco de carnero')).toBe(false);
+    expect(html.includes('data-testid="comprobacion-seco-carnero"')).toBe(true);
+    expect(app.registrarIngresoDirecto('seco_carnero', 'cocido', input('7'))).toBe(false);
+    expect(guardados).toHaveLength(1);
+    expect(app.toastMessage).toMatch(/solo sube al transformar/);
+
+    expect(app.pasarCrudoACocido('seco_carnero', 10)).toBe(true);
+    const c = app.comprobacionSecoCarnero();
+    expect(c.crudo.queda).toBe(45);
+    expect(c.cocido.queda).toBe(10);
+    expect(c.paso).toBe(10);
+    expect(c.cierra).toBe(true);
+    expect(app.toastMessage).toMatch(/Quedó crudo 45, cocido 10/);
+});
+
+test('el ingreso de la tabla de Seco de carnero ya se ve en Transformar y repetir 27 no lo suma otra vez', () => {
+    const { app, guardados } = escenario([
+        { rubro: 'seco-cordero', cantidad: 27, motivo: 'Ingreso crudo' }
+    ]);
+    expect(app.ingresoDirectoPeriodo('seco_carnero', 'crudo')).toBe(27);
+    const el = input('27');
+    expect(app.registrarIngresoDirecto('seco_carnero', 'crudo', el)).toBe(false);
+    expect(guardados).toHaveLength(1);
+    expect(app.stockCuadro('seco_carnero', 'crudo')).toBe(27);
+});
+
 test('el modal de Pecho reduce y quita su ingreso sin reducir el saldo que ya existía', () => {
     const { app, guardados, recargar } = escenario([
         { rubro: 'pechuga-pollo', cantidad: 20 },
