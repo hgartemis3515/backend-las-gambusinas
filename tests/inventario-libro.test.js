@@ -193,6 +193,32 @@ test('el último Saldo real con la misma fecha efectiva se decide por el orden d
     }
 });
 
+test('la noche sigue mostrando las comandas del Debes después del cierre de turno', () => {
+    const ymd = '2026-12-12';
+    const corte = new Date(hora(ymd, '18:00'));
+    const ventaCmd = (cant, h, nro, id) => ({
+        rubro: 'gaseosa-inca-kola-300ml',
+        cantidad: cant,
+        fecha: hora(ymd, h),
+        nombre: 'Inca Kola 300ml',
+        motivo: 'Venta (reportes)',
+        detalle: [{ nombre: 'Inca Kola 300ml', cantidad: cant, comanda: 'Comanda ' + nro, comandaId: id, hora: hora(ymd, h) }]
+    });
+    const libro = armarLibro({
+        movimientos: [],
+        ventas: [ventaCmd(10, '12:10', 3, 'c3'), ventaCmd(15, '14:40', 8, 'c8')],
+        desde: corte,
+        hasta: boundsDiaOperativo(ymd).fin,
+        cortesTurno: [corte]
+    });
+    const row = fila(libro, 'gaseosa-inca-kola-300ml');
+    expect(row.saldoInicial).toBe(-25);
+    expect(row.deudaPlatos).toEqual([
+        expect.objectContaining({ comanda: 'Comanda 3', comandaId: 'c3', cantidad: 10 }),
+        expect.objectContaining({ comanda: 'Comanda 8', comandaId: 'c8', cantidad: 15 })
+    ]);
+});
+
 test('el cierre de turno no inventa ajuste: las ventas restan aunque el pase crudo→cocido sea después', () => {
     // Caso real pachamanca: cocido en 0, se vende, cierra caja, y recién después pasa de crudo.
     // El +ajuste automático del cierre cancelaba la venta sin movimiento humano en el kardex.

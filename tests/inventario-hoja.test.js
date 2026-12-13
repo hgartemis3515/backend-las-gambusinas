@@ -868,6 +868,42 @@ test('Debes del 30/11/2026 dice la comanda y el día, y omite el 26 de noviembre
     expect(app.ymdOperativo(app.deudaLupa.lineas[0].hora)).toBe(hoy);
 });
 
+test('Debes de Inca Kola 300ml lista cada comanda, no solo el total', () => {
+    const app = crearApp();
+    const hoy = app.ymdOperativo();
+    app.rangoVista = () => ({ desde: hoy, hasta: hoy });
+    app.asegurarFilasVendidas([{ rubro: 'gaseosa-inca-kola-300ml', nombre: 'Inca Kola 300ml', cantidad: 1 }]);
+    const row = app.filaPorClave('gaseosa-inca-kola-300ml');
+    expect(row.tieneCocido).toBe(false);
+    const horaD = (h) => hoy + 'T' + h + ':00-05:00';
+    // Simula lo que el kardex trae al unir crudo+cocido: varias comandas del mismo producto.
+    const vals = app.valoresKardexFila({
+        porClave: {
+            'gaseosa-inca-kola-300ml': [{
+                tipoProducto: 'crudo',
+                saldoInicial: -25,
+                deudaPlatos: [
+                    { nombre: 'Inca Kola 300ml', cantidad: 10, comanda: 'Comanda 3', comandaId: 'c3', fecha: horaD('12:10') },
+                    { nombre: 'Inca Kola 300ml', cantidad: 15, comanda: 'Comanda 8', comandaId: 'c8', fecha: horaD('14:40') }
+                ],
+                ingresoBruto: 0, egreso: 0, venta: 0, transformacion: 0, regulacion: 0, ajuste: 0,
+                cubierta: 0, queda: 0, sinTope: 0, tieneConteo: false, tieneSaldoReal: false
+            }]
+        }
+    }, 'gaseosa-inca-kola-300ml', row);
+    Object.assign(row, vals);
+    expect(row.deudaPlatos).toEqual([
+        expect.objectContaining({ comanda: 'Comanda 3', comandaId: 'c3', cantidad: 10 }),
+        expect.objectContaining({ comanda: 'Comanda 8', comandaId: 'c8', cantidad: 15 })
+    ]);
+    expect(app.textoSaldoAnteriorCelda(row)).toBe('Debes 25');
+    app.abrirDeudaVenta(row);
+    expect(app.deudaLupa.lineas).toEqual([
+        expect.objectContaining({ nombre: 'Inca Kola 300ml', comanda: 'Comanda 3', cantidad: 10 }),
+        expect.objectContaining({ nombre: 'Inca Kola 300ml', comanda: 'Comanda 8', cantidad: 15 })
+    ]);
+});
+
 test('ingreso total no baja de 0 cuando Debes supera al ingreso', () => {
     const app = crearApp();
     const row = app.filaReal('delicias');

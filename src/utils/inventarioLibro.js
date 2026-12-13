@@ -377,7 +377,7 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
             if (enVentana) c.w.ajuste += faltante;
             c.faltanteCierre = faltante;
             c.ymdFaltante = ymdCierre;
-            c.platosDeuda = faltante > 0.0004 ? (c.ventasDia || []).map((p) => ({ ...p })) : [];
+            c.platosDeuda = faltante > 0.0004 ? recortarDeuda(c.ventasDia, faltante) : [];
             c.ventasDia = [];
             c.cierreAnterior = Math.max(0, cierre);
             c.abre = c.cierreAnterior;
@@ -392,7 +392,8 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
             const declarado = c.saldoRealDeclarado;
             c.saldoRealDeclarado = undefined;
             c.ajusteEmergencia = 0;
-            c.ventasDia = [];
+            // No se borran las ventas del día: la noche y el Debes de mañana
+            // tienen que seguir diciendo de qué comanda salió cada unidad.
             // Solo un Saldo real humano mueve el corte de turno. No se inventa ajuste
             // para perdonar faltantes: eso cancelaba ventas sin movimiento en el kardex.
             // El faltante sigue la regla Debes / apertura en 0 al cerrar el día operativo.
@@ -429,15 +430,15 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
         enVentana = true;
         abreAlInicioDelDia = Math.abs(desdeMs - inicioDia) < 1500;
         finPrimerDia = finDia;
-        const ymdVentana = ymdOperativo(new Date(inicioDia));
-        const ayer = ymdOperativo(new Date(boundsDiaOperativo(ymdVentana).inicio.getTime() - 1000));
-        // El faltante solo entra en la hoja de hoy, y solo si ese día anterior ya es del 30 de noviembre de 2026 en adelante.
-        const arrastrarDeuda = abreAlInicioDelDia && ymdVentana === ymdOperativo(new Date()) && ayer >= CORTE_DEBES;
         cubetas.forEach((c) => {
-            const deuda = arrastrarDeuda && c.ymdFaltante === ayer ? r3(c.faltanteCierre || 0) : 0;
-            c.w.inicial = saldoDe(c);
+            const inicial = saldoDe(c);
+            c.w.inicial = inicial;
             c.w.cierreAnterior = abreAlInicioDeNoche ? c.w.inicial : c.cierreAnterior;
-            c.w.platosDeuda = deuda > 0.0004 ? (c.platosDeuda || []) : [];
+            // Hoy, Día y Noche: si se abre en negativo, la lupa lista las comandas
+            // (las de ayer que quedaron debiendo y las de hoy que el turno no debe borrar).
+            const debe = inicial < -0.0004 ? r3(-inicial) : 0;
+            const fuente = [].concat(c.platosDeuda || [], c.ventasDia || []);
+            c.w.platosDeuda = debe > 0.0004 ? recortarDeuda(fuente, debe) : [];
         });
         cortesIniciales = { ...cortes };
     };
@@ -599,20 +600,44 @@ function armarLibro({ movimientos = [], ventas, opciones, umbrales, extras, desd
         });
     };
 
+    const recortarDeuda = (lista, deuda) => {
+        const out = [];
+        let falta = r3(deuda);
+        const items = Array.isArray(lista) ? lista : [];
+        for (let i = items.length - 1; i >= 0 && falta > 0.0004; i--) {
+            const p = items[i];
+            const n = Math.min(Number(p && p.cantidad) || 0, falta);
+            if (!(n > 0.0004)) continue;
+            out.push(Object.assign({}, p, { cantidad: r3(n) }));
+            falta = r3(falta - n);
+        }
+        return out.reverse();
+    };
+
     const anotarVentaDia = (c, v, n) => {
         if (!c || !(n > 0) || !v) return;
         if (ymdOperativo(v.fecha) < CORTE_DEBES) return;
-        const d0 = (Array.isArray(v.detalle) && v.detalle[0]) || {};
-        const nombre = String(d0.nombre || v.nombre || v.plato || '').trim();
-        if (!nombre) return;
-        const comanda = String(d0.comanda || v.comanda || '').trim();
-        const comandaId = String(d0.comandaId || v.comandaId || '').trim();
-        const fecha = v.fecha || d0.hora || null;
+        const partes = (Array.isArray(v.detalle) ? v.detalle : []).filter((p) => p && (Number(p.cantidad) || 0) > 0);
+        const items = partes.length
+            ? partes
+            : [{ nombre: v.nombre || v.plato, cantidad: n, comanda: v.comanda, comandaId: v.comandaId, hora: v.fecha }];
         if (!c.ventasDia) c.ventasDia = [];
-        const clave = (comandaId || comanda || 'sin') + '|' + nombre;
-        const ya = c.ventasDia.find((p) => p.clave === clave);
-        if (ya) ya.cantidad = r3(ya.cantidad + n);
-        else c.ventasDia.push({ clave, nombre, cantidad: r3(n), comanda, comandaId, fecha });
+        let resto = n;
+        items.forEach((p, i) => {
+            let cant = Number(p.cantidad) || 0;
+            cant = i === items.length - 1 ? resto : Math.min(cant, resto);
+            if (!(cant > 0)) return;
+            resto = r3(resto - cant);
+            const nombre = String(p.nombre || v.nombre || v.plato || '').trim();
+            if (!nombre) return;
+            const comanda = String(p.comanda || v.comanda || '').trim();
+            const comandaId = String(p.comandaId || v.comandaId || '').trim();
+            const fecha = p.hora || p.fecha || v.fecha || null;
+            const clave = (comandaId || comanda || 'sin') + '|' + nombre;
+            const ya = c.ventasDia.find((x) => x.clave === clave);
+            if (ya) ya.cantidad = r3(ya.cantidad + cant);
+            else c.ventasDia.push({ clave, nombre, cantidad: r3(cant), comanda, comandaId, fecha });
+        });
     };
 
     const aplicarVenta = (v, t) => {

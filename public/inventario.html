@@ -5238,8 +5238,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <span class="px-2.5 py-1 rounded bg-[#0a0a0f] border border-[#d4af37]/50 text-[#d4af37]">Cocido: <strong x-text="formatNum(stockCuadro('seco_carnero', 'cocido'))"></strong></span>
             </div>
           </div>
-          <div class="comprobacion-carnero" data-testid="comprobacion-seco-carnero" x-effect="comprobacionCarnero = comprobacionSecoCarnero()">
-            <template x-if="comprobacionCarnero">
+          <div class="comprobacion-carnero" data-testid="comprobacion-seco-carnero" hidden x-show="false" x-cloak>
+            <template x-if="false">
               <div>
                 <div class="comprobacion-carnero-cabecera">
                   <span x-text="comprobacionCarnero.dia"></span>
@@ -12957,7 +12957,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               const tipoBebidaPlato = this.tipoBebida(p);
               if (tipoBebidaPlato && !ya(p.nombre)) push(p, p.nombre, 1, tipoBebidaPlato);
               if (!opcionesGuarni.some((g) => this.norm(g).includes('yuca')) && this.consumeYuca(n) && !ya('Yuca')) push(p, 'Yuca', 1, 'yuca');
-              if (this.consumeInca300(n) && !ya('Inca Kola 300ml')) push(p, 'Inca Kola 300ml', 1, 'inca kola 300ml');
+              if (this.consumeInca300(n) && !ya('Inca Kola 300ml')) {
+                push(p, 'Inca Kola 300ml', 1, 'inca kola 300ml', 'Solo si el mozo elige Inka cola 300ml');
+              }
               if (this.consumeCarnero(n) && !ya('Seco de carnero') && !ya('Seco de cordero')) push(p, 'Seco de carnero', 1, 'porción');
               if (n.includes('frugos') && !ya('Frugos 1.5L')) push(p, 'Frugos 1.5L', 1, 'frugos');
               const pizza = this.nombrePizza(n);
@@ -15939,9 +15941,25 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             (a || []).concat(b || []).forEach((p) => {
               const nombre = String(p && p.nombre || '').trim();
               if (!nombre) return;
-              const ya = acc.find((x) => x.nombre === nombre);
-              if (ya) ya.cantidad = this.redondear3(ya.cantidad + (Number(p.cantidad) || 0));
-              else acc.push({ nombre, cantidad: Number(p.cantidad) || 0 });
+              const comanda = String(p.comanda || '').trim();
+              const comandaId = String(p.comandaId || '').trim();
+              const fecha = p.fecha || p.hora || null;
+              // Misma comanda + mismo plato se suman. Distintas comandas se listan aparte.
+              const clave = (comandaId || comanda || 'sin') + '|' + nombre;
+              const ya = acc.find((x) => x.clave === clave);
+              if (ya) {
+                ya.cantidad = this.redondear3(ya.cantidad + (Number(p.cantidad) || 0));
+                if (!ya.fecha && fecha) ya.fecha = fecha;
+                return;
+              }
+              acc.push({
+                clave,
+                nombre,
+                cantidad: Number(p.cantidad) || 0,
+                comanda,
+                comandaId,
+                fecha
+              });
             });
             return acc;
           };
@@ -19322,29 +19340,43 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         ventasDeuda(row) {
           const claves = new Set(this.clavesVentaDe(row));
           const out = [];
+          const partesDe = (v) => {
+            const d = v && v.detalle;
+            if (Array.isArray(d) && d.length) return d;
+            if (d && typeof d === 'object') {
+              const vals = Object.values(d).filter((p) => p && typeof p === 'object');
+              if (vals.length) return vals;
+            }
+            return [{
+              nombre: (v && v.nombre) || row.nombre,
+              cantidad: v && v.cantidad,
+              comanda: (v && v.comanda) || '',
+              comandaId: (v && v.comandaId) || '',
+              hora: v && v.fecha
+            }];
+          };
           (this.ventasPeriodo || []).forEach((v) => {
             const rubro = v && (v.rubro || v.plato);
             if (!v || !claves.has(rubro)) return;
             if (v.fecha && !this.diaEnCorteDebes(v.fecha)) return;
-            const partes = Array.isArray(v.detalle) && v.detalle.length
-              ? v.detalle
-              : [{ nombre: v.nombre || row.nombre, cantidad: v.cantidad, comanda: '', comandaId: '', hora: v.fecha }];
-            partes.forEach((p) => {
+            partesDe(v).forEach((p) => {
               const cantidad = Number(p && p.cantidad) || 0;
               if (!(cantidad > 0)) return;
               const hora = (p && (p.hora || p.fecha)) || v.fecha;
               if (hora && !this.diaEnCorteDebes(hora) && v.fecha && !this.diaEnCorteDebes(v.fecha)) return;
+              const comanda = String((p && p.comanda) || v.comanda || '').trim();
+              const comandaId = String((p && p.comandaId) || v.comandaId || '').trim();
               out.push({
                 nombre: (p && p.nombre) || v.nombre || row.nombre,
                 cantidad,
-                comanda: (p && p.comanda) || '—',
-                comandaId: (p && p.comandaId) || '',
+                comanda: comanda || '—',
+                comandaId,
                 hora,
                 manual: false
               });
             });
           });
-          return out.sort((a, b) => new Date(a.hora) - new Date(b.hora));
+          return out.sort((a, b) => new Date(a.hora || 0) - new Date(b.hora || 0));
         },
 
         platoDeudaPorDefecto(row) {
@@ -19359,7 +19391,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!(deuda > 0) || !row) return [];
           const ventas = this.ventasDeuda(row);
           const llevadas = this.platosDeudaDe(row);
-          const pool = (ventas.length ? ventas : llevadas).slice();
+          // Preferir la lista que trae número de comanda (p. ej. Inca Kola 300ml).
+          const conComanda = (lista) => (lista || []).some((l) => l && l.comanda && l.comanda !== '—');
+          let pool;
+          if (conComanda(ventas)) pool = ventas.slice();
+          else if (conComanda(llevadas)) pool = llevadas.slice();
+          else pool = (ventas.length ? ventas : llevadas).slice();
           let falta = deuda;
           const out = [];
           for (let i = pool.length - 1; i >= 0 && falta > 0.0004; i--) {

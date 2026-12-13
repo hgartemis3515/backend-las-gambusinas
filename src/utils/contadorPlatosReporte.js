@@ -96,6 +96,25 @@ function complementosDe(linea) {
   return Array.isArray(raw) ? raw.filter((c) => c && !c.eliminado) : [];
 }
 
+function esOpcionInka300(texto) {
+  const o = norm(texto);
+  if (!o) return false;
+  const marca = o.includes('inka') || o.includes('inca') || o.includes('kola');
+  return marca && o.includes('300');
+}
+
+/** Unidades de Inka cola 300ml que el mozo dejó marcadas en la línea. */
+function unidadesInka300(linea) {
+  let n = 0;
+  const base = cantidadLinea(linea);
+  for (const c of complementosDe(linea)) {
+    if (!esOpcionInka300(c.grupo) && !esOpcionInka300(c.opcion || c.nombre)) continue;
+    const q = Number(c.cantidad);
+    n += q > 0 ? q : base;
+  }
+  return n;
+}
+
 function delGrupo(linea, grupoNorm) {
   if (!grupoNorm) return [];
   return complementosDe(linea).filter((c) => norm(c.grupo) === grupoNorm);
@@ -325,6 +344,7 @@ function asegurarFila(map, piezaRow) {
   row.soles = round2(row.soles + (Number(piezaRow.soles) || 0));
     row.delMixto += Number(piezaRow.delMixto) || 0;
     if (piezaRow.guarnicionOpcional) row.guarnicionOpcional = true;
+    if (piezaRow.inca300 != null) row.inca300 = round2((row.inca300 || 0) + (Number(piezaRow.inca300) || 0));
     for (const [k, v] of Object.entries(piezaRow.cortes || {})) row.cortes[k] = (row.cortes[k] || 0) + v;
   for (const [k, v] of Object.entries(piezaRow.fuentes || {})) row.fuentes[k] = (row.fuentes[k] || 0) + v;
   for (const [k, v] of Object.entries(piezaRow.notas || {})) row.notas[k] = (row.notas[k] || 0) + v;
@@ -354,6 +374,7 @@ function filasDeMapa(map, bloque, totalSoles) {
       detalle: textoDetalle(r),
       cortes: r.cortes && Object.keys(r.cortes).length ? r.cortes : null,
       guarnicionOpcional: !!r.guarnicionOpcional,
+      ...(r.inca300 != null ? { inca300: r.inca300 } : {}),
       porcentaje: totalSoles > 0 ? Math.round((r.soles / totalSoles) * 1000) / 10 : 0,
     }))
     .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, 'es'));
@@ -429,7 +450,9 @@ function armarContadorPlatos(lineas, catalogo) {
     const tieneGuarnicion = gruposDe(cat || { complementos: linea.complementosCatalogo })
       .some((g) => norm(g && g.grupo).includes('guarnicion'));
     soles = round2(soles + solesLinea(linea));
-    for (const p of piezasDeLinea(ficha, linea)) {
+    const piezas = piezasDeLinea(ficha, linea);
+    if (piezas[0]) piezas[0].inca300 = unidadesInka300(linea);
+    for (const p of piezas) {
       if (tieneGuarnicion) p.guarnicionOpcional = true;
       asegurarFila(piezasMap, p);
     }

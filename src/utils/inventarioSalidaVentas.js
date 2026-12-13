@@ -217,6 +217,12 @@ function aplicarFactoresRelacion(nombre, lista, relaciones, fila, extras) {
         if (!clave || clave === 'humita') return;
         const lado = clave === 'sandwiches' ? '' : ladoRelacion(rel);
         if (lado && !filaEligeCorte(fila, lado)) return;
+        // Inka cola 300ml solo si el mozo marcó ese complemento en el plato.
+        if (clave === 'gaseosa-inca-kola-300ml' && fila && fila.inca300 != null) {
+            if (!(Number(fila.inca300) > 0)) return;
+            factorPorRubro[clave] = Number(fila.inca300) / (Number(fila.cantidad) || 1);
+            return;
+        }
         factorPorRubro[clave] = cant;
     });
     const claves = Object.keys(factorPorRubro);
@@ -489,7 +495,14 @@ function rubrosDeFila(fila, mapas, bebidas) {
     if (humitas && !lista.some((x) => x.rubro === 'humita')) add('humita', humitas);
     const opcional = !!(fila && fila.guarnicionOpcional);
     if (!opcional && consumeYuca(n) && !lista.some((x) => x.rubro === 'yuca')) add('yuca');
-    if (consumeInca300(n) && !lista.some((x) => x.rubro === 'gaseosa-inca-kola-300ml')) add('gaseosa-inca-kola-300ml');
+    if (consumeInca300(n) && !lista.some((x) => x.rubro === 'gaseosa-inca-kola-300ml')) {
+        // inca300 lo pone el contador de la comanda: 0 si el mozo desmarcó el complemento.
+        if (fila && fila.inca300 != null) {
+            if (Number(fila.inca300) > 0) add('gaseosa-inca-kola-300ml', null, Number(fila.inca300));
+        } else {
+            add('gaseosa-inca-kola-300ml');
+        }
+    }
     // Seco de carnero: la venta cae en su propia fila. El cocido se gasta; no sale de Carnero crudo.
     if (consumeCarneroCrudo(n) && !lista.some((x) => x.rubro === 'seco-cordero' || x.rubro === 'carnero')) add('seco-cordero');
     if (n.includes('frugos') && !lista.some((x) => x.rubro === 'frugos-1-5l')) add('frugos-1-5l');

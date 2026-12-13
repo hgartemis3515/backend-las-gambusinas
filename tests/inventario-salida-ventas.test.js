@@ -554,6 +554,33 @@ test('yuca, inca 300, carnero, frugos y pizza descuentan su fila', () => {
     expect(otros['pizza-30x30']).toBe(1);
 });
 
+test('Inka cola 300ml solo se vende si el mozo marca el complemento', () => {
+    const { armarContadorPlatos } = require('../src/utils/contadorPlatosReporte');
+    const nombre = 'Seco de Res + frijoles + arroz';
+    const catalogo = [{
+        _id: 'seco',
+        nombre,
+        complementos: [
+            { grupo: 'GUARNICIONES', opciones: [{ nombre: 'Arroz' }] },
+            { grupo: 'Inka cola 300ml', seleccionFija: false, opciones: [{ nombre: 'Inka cola 300ml' }] }
+        ]
+    }];
+    const linea = (conInka) => ({
+        platoId: 'seco',
+        nombre,
+        cantidad: 2,
+        complementos: conInka ? [{ grupo: 'Inka cola 300ml', opcion: 'Inka cola 300ml', cantidad: 2 }] : [{ grupo: 'GUARNICIONES', opcion: 'Arroz' }]
+    });
+    const relaciones = [{ plato: nombre, rubro: 'Inca Kola 300ml', cantidad: 1, complemento: 'Solo si el mozo elige Inka cola 300ml' }];
+    const marcado = partirSalida(filasDelContador(armarContadorPlatos([linea(true)], catalogo)), 'Comanda 9', null, { relaciones });
+    const desmarcado = partirSalida(filasDelContador(armarContadorPlatos([linea(false)], catalogo)), 'Comanda 10', null, { relaciones });
+    expect(marcado.porRubro['gaseosa-inca-kola-300ml']).toBe(2);
+    expect(marcado.detalle['gaseosa-inca-kola-300ml']).toEqual([
+        expect.objectContaining({ comanda: 'Comanda 9', cantidad: 2 })
+    ]);
+    expect(desmarcado.porRubro['gaseosa-inca-kola-300ml']).toBeUndefined();
+});
+
 test('la relación de platos cambia la cantidad y suma los otros productos vinculados', () => {
     const relaciones = [
         { plato: '1/2 Chicharron de chancho + camote frito + zarza criolla', rubro: 'Chicharrón de chancho crudo', cantidad: 1 },
