@@ -3594,7 +3594,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </label>
         <div class="flex flex-wrap items-center gap-1.5 bg-[#0a0a0f] border border-[#26263a] rounded-xl p-1 w-fit">
           <span class="px-2 text-[10px] uppercase tracking-wider text-[#a0a0b8] font-bold">Período:</span>
-          <template x-for="p in periodosVisibles()" :key="'tr-per-' + p.id">
+          <template x-for="p in periodosTabla()" :key="'tr-per-' + p.id">
             <button
               type="button"
               @click="setPeriodoTransformar(p.id)"
@@ -3606,17 +3606,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <div class="flex items-center gap-1 pl-1 border-l border-[#26263a]">
             <input
               type="date"
-              x-model="customDesdeTransformar"
-              @change="usarRangoManualTransformar()"
-              aria-label="Fecha inicial del período de transformar"
-              class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white"
-            />
-            <span class="text-[#5a5a7a] text-xs">→</span>
-            <input
-              type="date"
-              x-model="customHastaTransformar"
-              @change="usarRangoManualTransformar()"
-              aria-label="Fecha final del período de transformar"
+              :value="fechaDiaTransformar()"
+              @change="usarDiaTransformar($event.target.value)"
+              aria-label="Día de transformar"
+              title="Ver un solo día"
               class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white"
             />
           </div>
@@ -13167,6 +13160,17 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return '';
         },
 
+        fechaDiaTransformar() {
+          const id = this.periodoTransformar || 'hoy';
+          if (id === 'hoy') return this.fechaHoy();
+          if (id === 'ayer') return this.diaOffset(this.fechaHoy(), -1);
+          if (window.TurnosDiaNoche && window.TurnosDiaNoche.esSegmento(id)) return this.ymdOperativo();
+          if (id === 'custom' && this.customDesdeTransformar && this.customDesdeTransformar === this.customHastaTransformar) {
+            return this.customDesdeTransformar;
+          }
+          return '';
+        },
+
         rangoDe(periodo, desdeCustom, hastaCustom) {
           const hoy = this.fechaHoy();
           const id = periodo || 'hoy';
@@ -13257,6 +13261,17 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         usarRangoManualTransformar() {
           this.periodoTransformar = 'custom';
           if (this.activeTab === 'transformar') this.cargarKardex();
+        },
+
+        usarDiaTransformar(valor) {
+          if (!valor) return;
+          this.customDesdeTransformar = valor;
+          this.customHastaTransformar = valor;
+          this.periodoTransformar = 'custom';
+          if (this.activeTab === 'transformar') {
+            this.activarSkeletonTabla();
+            this.cargarKardex();
+          }
         },
 
         async refrescarTurnos(recargar) {
