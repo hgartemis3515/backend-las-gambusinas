@@ -489,6 +489,8 @@ describe('Teclado calculadora', () => {
         expect(app.tirasUsadasHoy()).toBe(2);
         expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(4);
         expect(app.puedeRevertirTiraPanceta()).toBe(true);
+        app._movimientosRangoKardex = app.queryRango(app.rangoPeriodoTransformar());
+        expect(app.resumenPiezasTransformadas()).toMatchObject({ tiras: 2, piezas: 0, relacion: '2 tiras → 0 piezas' });
 
         const piezas = input(13);
         expect(app.aplicarEntradaPiezasPanceta(piezas)).toBe(true);
@@ -497,6 +499,7 @@ describe('Teclado calculadora', () => {
         expect(app.trozosHoy()).toBe(13);
         expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(13);
         expect(app.textoRelacionTiraPieza(app.tirasUsadasHoy(), app.trozosHoy())).toBe('2 tiras → 13 piezas');
+        expect(app.resumenPiezasTransformadas()).toMatchObject({ entrada: true, tiras: 2, piezas: 13, relacion: '2 tiras → 13 piezas', nombre: 'Pieza de panceta' });
         recargar();
 
         const tira = app.filaReal('tira_panceta');
@@ -529,9 +532,68 @@ describe('Teclado calculadora', () => {
         expect(app.tirasUsadasHoy()).toBe(0);
         expect(app.trozosHoy()).toBe(0);
         expect(app.puedeRevertirTiraPanceta()).toBe(false);
+        expect(app.resumenPiezasTransformadas()).toBeNull();
         expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(6);
         expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(0);
         expect(guardados.some((m) => m.rubro === 'trozo-panceta' && m.cantidad === -13)).toBe(true);
+    });
+
+    test('sin tiras cocidas no transforma y el aviso de piezas sale al anotarlas', () => {
+        const { app } = escenario([['tira_panceta', 6]]);
+        app._movimientosRangoKardex = app.queryRango(app.rangoPeriodoTransformar());
+        const tiras = input(2);
+        expect(app.aplicarEntradaTirasPanceta(tiras)).toBe(false);
+        expect(tiras.value).toBe('0');
+        expect(app.tirasUsadasHoy()).toBe(0);
+        expect(app.puedeRevertirTiraPanceta()).toBe(false);
+        expect(app.resumenPiezasTransformadas()).toBeNull();
+        expect(app.transformWarning).toMatch(/tiras cocidas/);
+    });
+
+    test('las 20 piezas ingresadas en la tarjeta cuentan como el corte de las tiras', () => {
+        const { app, recargar } = escenario([['tira_panceta', 6, 'Ingreso independiente cocido', 'cocido']]);
+        expect(app.aplicarEntradaTirasPanceta(input(3))).toBe(true);
+        expect(app.registrarIngresoDirecto('trozo_panceta', 'cocido', input(20))).toBe(true);
+        expect(app.trozosHoy()).toBe(0);
+        expect(app.piezasVisiblesTransformacion()).toBe(20);
+        expect(app.textoRelacionTiraPieza(app.tirasUsadasHoy(), app.piezasVisiblesTransformacion())).toBe('3 tiras → 20 piezas');
+        expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(20);
+        expect(app.revertirTransformacionTiraPanceta()).toBe(true);
+        recargar();
+        expect(app.tirasUsadasHoy()).toBe(0);
+        expect(app.piezasVisiblesTransformacion()).toBe(0);
+        expect(app.stockCuadro('trozo_panceta', 'cocido')).toBe(0);
+        expect(app.stockCuadro('tira_panceta', 'cocido')).toBe(6);
+    });
+
+    test('el teclado de pieza resta tiras cocidas y suma piezas sin factor', () => {
+        const { app } = escenario([['tira_panceta', 6, 'Ingreso independiente cocido', 'cocido']]);
+        conTeclado(app);
+        const tiras = campo({ panceta: 'tiras' }, 0, (c) => { c.aplicado = c.value; });
+        tiras.step = '1';
+        abrir(app, tiras);
+        expect(app.tecladoTransformar.formula).toMatchObject({ panceta: 'tiras', resta: true, stock: 6 });
+        expect(app.tecladoTransformar.etiquetaMonto).toBe('Tiras');
+        app.tecladoTransformar.cantidad = '2';
+        expect(app.totalTecladoTransformar()).toBe(4);
+        app.tecladoTransformar.cantidad = '9';
+        app.aplicarTecladoTransformar();
+        expect(app.tecladoTransformar.error).toMatch(/tiras cocidas/);
+        expect(tiras.aplicado).toBeUndefined();
+
+        app.tecladoTransformar.cantidad = '2';
+        app.aplicarTecladoTransformar();
+        expect(tiras.aplicado).toBe('2');
+
+        const piezas = campo({ panceta: 'piezas' }, 0);
+        piezas.step = '1';
+        abrir(app, piezas);
+        expect(app.tecladoTransformar.error).toBe('');
+        expect(app.tecladoTransformar.formula).toMatchObject({ panceta: 'piezas', resta: false, stock: 0 });
+        expect(app.tirasUsadasHoy()).toBe(0);
+        app.tecladoTransformar.cantidad = '8';
+        app.aplicarTecladoTransformar();
+        expect(app.tecladoTransformar.error).toMatch(/tiras cocidas/);
     });
 
     test('en Ingreso: lo escrito es el ingreso del período y Stock lo que había sin él', () => {
@@ -577,6 +639,15 @@ describe('HTML', () => {
             expect(b).not.toMatch(/kg|porciones/);
         });
         expect(transformar).toContain('fijarIngresoArrozCuadro(d.campo, $event.target.value)');
+        const tira = transformar.slice(transformar.indexOf('>Tira de panceta</h3>'), transformar.indexOf('>Pieza de panceta</h3>'));
+        const pieza = transformar.slice(transformar.indexOf('>Pieza de panceta</h3>'), transformar.indexOf('Ventas de platos con pieza'));
+        expect(tira).not.toContain('data-testid="revertir-tira-panceta"');
+        expect(pieza).toContain('data-testid="revertir-tira-panceta"');
+        expect(pieza).toContain('data-testid="cuadro-tiras-piezas"');
+        expect(pieza).toContain('data-testid="aviso-tiras-piezas"');
+        expect(pieza).toContain('data-panceta="tiras"');
+        expect(pieza).toContain('data-panceta="piezas"');
+        expect(pieza).toContain('resumenPiezasTransformadas()');
         expect(transformar).toContain('data-testid="revertir-tira-panceta"');
         expect(transformar).toContain('data-testid="cuadro-tiras-piezas"');
         expect(transformar).toContain('aplicarEntradaTirasPanceta($event.target)');
@@ -596,7 +667,7 @@ describe('HTML', () => {
         expect(ingresos.length).toBeGreaterThan(30);
         ingresos.forEach((i) => expect(i).toContain(':data-ingreso="'));
         const modal = texto.slice(texto.indexOf('<dialog class="teclado-transformar"'), texto.indexOf('</dialog>', texto.indexOf('<dialog class="teclado-transformar"')));
-        expect(modal).toMatch(/>Stock<\/span>[\s\S]*>\+<\/span>[\s\S]*x-ref="valorTecladoTransformar"[\s\S]*>=<\/span>[\s\S]*>Total<\/span>/);
+        expect(modal).toMatch(/>Stock<\/span>[\s\S]*formula\.resta \? '−' : '\+'[\s\S]*x-ref="valorTecladoTransformar"[\s\S]*>=<\/span>[\s\S]*formula\.resta \? 'Queda' : 'Total'/);
         expect(modal).toContain('totalTecladoTransformar()');
     });
 });

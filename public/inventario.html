@@ -21,7 +21,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
 7. Cómo queda el inventario después de los ajustes de noviembre de 2026:
    - Pollo fresco: 1 ave = 2 pechos + 2 piernas. En la tabla, fijarCampo solo convierte el delta del ingreso (setPollosFrescosConvertir). No se vuelve a cortar el stock ya convertido. En Transformar, el cuadro pide cuántos convertir ahora y vuelve a 0. Revertir transformación devuelve esos pollos si el pecho y la pierna de esa conversión siguen enteros en stock.
-   - Tira de panceta cocida: el cuadro pide cuántas tiras convertir ahora y cuántas piezas salieron; los dos campos vuelven a 0. Revertir transformación devuelve esas tiras y quita esas piezas si siguen en stock. El cuadro de Pieza de panceta muestra cuántas tiras pasaron a cuántas piezas. Esa pareja se ve en los modales de transformación y en el reporte del día.
+   - Tira de panceta cocida: el cuadro está en Pieza de panceta y no tiene factor. Primero se anotan las tiras cocidas que se usan (el teclado resta del cocido) y después las piezas que salieron (el teclado las suma). Los dos campos vuelven a 0. Sin tiras cocidas no transforma. Revertir se habilita al anotar tiras, aunque las piezas sigan en 0. Arriba de Pieza aparece el aviso rojo con las tiras y la pareja tiras → piezas desde que hay tiras usadas. Esa pareja se ve en los modales y en el reporte del día.
    - El orden Personalizado y la configuración de Tabla (columnas y productos ocultos) se guardan en el servidor. En Configuración → Tabla se pueden guardar y cargar perfiles con ese orden y esas ocultaciones.
    - El + del cuadro de pollo fresco suma y convierte ese mismo delta. El + chico del factor solo convierte.
    - El lápiz (guardarModalStock) deja el stock que queda (Saldo real y el cuadro de Transformar) en el número escrito. Ajusta el saldo anterior por la diferencia, así la venta y el ingreso del día no se borran ni se aplican dos veces. En octavo, pecho y pierna son el mismo número del cuadro de Transformar.
@@ -2603,7 +2603,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     @click.stop="abrirSaldoRealCuadro(filaReal(productoCuadro) || filaReal(familiaCuadro))" :aria-label="'Saldo real de ' + nombreFila(productoCuadro || familiaCuadro)" title="Saldo real. Mañana abre con este número.">SR</button>
 </template>
 <template x-ref="contenidoSalidaTransformar">
-  <span><strong class="font-mono" x-text="salida ? cantidadSalidaTransformar(salida.total) : ''"></strong> <span x-text="salida?.nombre"></span> · <span x-text="salida ? (salida.total < 0 ? 'Se devolvió ' : 'Se transformó ') + formatNum(Math.abs(salida.total)) : ''"></span></span>
+  <span><strong class="font-mono" x-text="salida ? (salida.entrada ? ('+' + formatNum(Math.abs(salida.total))) : cantidadSalidaTransformar(salida.total)) : ''"></strong> <span x-text="salida?.nombre"></span> · <span x-text="salida ? (salida.entrada || salida.total >= 0 ? 'Se transformó ' : 'Se devolvió ') + formatNum(Math.abs(salida.total)) : ''"></span></span>
   <button type="button" class="lupa-salida-transformar" @click.stop="abrirSalidaTransformar(salida)" aria-haspopup="dialog"
     :aria-label="'Ver transformaciones de ' + (salida?.nombre || '')" title="Ver cantidades y destinos">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
@@ -4870,7 +4870,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               Tiras: <strong x-text="formatNum(stockCuadro('tira_panceta', 'crudo'))"></strong> crudas · <strong x-text="formatNum(stockCuadro('tira_panceta', 'cocido'))"></strong> cocidas · <strong x-text="formatNum(tirasUsadasHoy())"></strong> usadas
             </span>
             <span class="px-3 py-1 rounded-lg bg-[#0a0a0f] border border-emerald-500/40 text-emerald-200">
-              Piezas salieron: <strong x-text="formatNum(trozosHoy())"></strong> · quedan <strong x-text="formatNum(calcSaldoReal(getRow('trozo_panceta')))"></strong>
+              Piezas salieron: <strong x-text="formatNum(piezasVisiblesTransformacion())"></strong> · quedan <strong x-text="formatNum(calcSaldoReal(getRow('trozo_panceta')))"></strong>
             </span>
           </div>
         </div>
@@ -4945,20 +4945,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   </div>
                 </div>
                 <div class="detalle-cuadro-transformar caja-stock-mas" x-data="{ get ingresoCuadro() { return ingresoDetalleTransformar('tira_panceta', tipoTira) } }" x-show="ingresoCuadro" x-cloak x-html="$refs.detalleIngresoTransformar.innerHTML"></div>
-                <div class="tira-a-piezas" x-show="tipoTira === 'cocido'" x-cloak>
-                  <p class="caja-stock-etiq">Transformar a piezas</p>
-                  <div class="tira-a-piezas-campos">
-                    <label class="tira-a-piezas-campo">Tiras
-                      <input type="number" min="0" step="1" inputmode="numeric" data-testid="entrada-tiras-panceta" aria-label="Tiras cocidas a transformar en piezas" :value="entradaTirasPanceta" :style="'--digitos:' + digitosDe(entradaTirasPanceta)" @change="aplicarEntradaTirasPanceta($event.target)">
-                    </label>
-                    <span class="tira-a-piezas-flecha" aria-hidden="true">→</span>
-                    <label class="tira-a-piezas-campo">Piezas
-                      <input type="number" min="0" step="1" inputmode="numeric" data-testid="entrada-piezas-panceta" aria-label="Piezas de panceta que salen de las tiras" :value="entradaPiezasPanceta" :style="'--digitos:' + digitosDe(entradaPiezasPanceta)" @change="aplicarEntradaPiezasPanceta($event.target)">
-                    </label>
-                  </div>
-                  <button type="button" class="origen-revertir" data-testid="revertir-tira-panceta" :disabled="!puedeRevertirTiraPanceta()" :title="puedeRevertirTiraPanceta() ? 'Devuelve las tiras cocidas y quita las piezas de esa transformación' : (tirasUsadasHoy() > 0 ? 'Las piezas de esa transformación ya se usaron' : 'No hay una transformación de tira cocida para revertir')" @click="revertirTransformacionTiraPanceta()">Revertir transformación</button>
-                  <p class="origen-revertir-aviso" x-show="tirasUsadasHoy() > 0 && !puedeRevertirTiraPanceta()" x-cloak>Las piezas ya se usaron. No se puede revertir.</p>
-                </div>
               </div>
             </template>
             <div class="flex justify-between text-[11px] font-mono text-[#a0a0b8]">
@@ -4981,12 +4967,33 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
             </div>
             <h3 class="text-sm font-extrabold text-white">Pieza de panceta</h3>
+            <div class="resumen-salida-transformar" data-testid="aviso-tiras-piezas" x-data="{ get salida() { return resumenPiezasTransformadas() } }" x-show="salida" x-cloak>
+              <span><strong class="font-mono" x-text="salida ? cantidadSalidaTransformar(salida.tiras) : ''"></strong> Tira de panceta · <span x-text="salida ? salida.relacion : ''"></span></span>
+              <button type="button" class="lupa-salida-transformar" @click.stop="abrirSalidaTransformar(salida)" aria-haspopup="dialog"
+                aria-label="Ver cuántas tiras pasaron a piezas" title="Ver tiras y piezas de esta transformación">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
+              </button>
+            </div>
             <div class="resumen-salida-transformar" x-data="{ get salida() { return resumenSalidaProducto('trozo_panceta') } }" x-show="salida" x-cloak x-html="$refs.contenidoSalidaTransformar.innerHTML"></div>
             <div class="detalle-cuadro-transformar caja-stock-venta" x-data="{ get filaVentaCuadro() { return filaDetalleCuadro('trozo_panceta') } }" x-show="mostrarDetalleVentaCuadro(filaVentaCuadro)" x-cloak x-html="$refs.detalleVentaTransformar.innerHTML"></div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-2">
               <div class="bg-[#14141f] border border-[#d4af37]/50 rounded-lg p-1.5 space-y-1" data-testid="cuadro-tiras-piezas">
                 <span class="text-[10px] font-bold text-[#d4af37] block">Transformación</span>
-                <p class="text-[11px] font-mono font-bold text-white leading-tight" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), trozosHoy())"></p>
+                <p class="text-[11px] font-mono font-bold text-white leading-tight" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), piezasVisiblesTransformacion())"></p>
+                <div class="tira-a-piezas">
+                  <p class="caja-stock-etiq">Transformar a piezas</p>
+                  <div class="tira-a-piezas-campos">
+                    <label class="tira-a-piezas-campo">Tiras
+                      <input type="number" min="0" step="1" inputmode="numeric" data-testid="entrada-tiras-panceta" data-panceta="tiras" aria-label="Tiras cocidas a transformar en piezas" :value="entradaTirasPanceta" :style="'--digitos:' + digitosDe(entradaTirasPanceta)" @change="aplicarEntradaTirasPanceta($event.target)">
+                    </label>
+                    <span class="tira-a-piezas-flecha" aria-hidden="true">→</span>
+                    <label class="tira-a-piezas-campo">Piezas
+                      <input type="number" min="0" step="1" inputmode="numeric" data-testid="entrada-piezas-panceta" data-panceta="piezas" aria-label="Piezas de panceta que salen de las tiras" :value="entradaPiezasPanceta" :style="'--digitos:' + digitosDe(entradaPiezasPanceta)" @change="aplicarEntradaPiezasPanceta($event.target)">
+                    </label>
+                  </div>
+                  <button type="button" class="origen-revertir" data-testid="revertir-tira-panceta" :disabled="!puedeRevertirTiraPanceta()" :title="puedeRevertirTiraPanceta() ? 'Devuelve las tiras cocidas y quita las piezas de esa transformación' : (tirasUsadasHoy() > 0 ? 'Las piezas de esa transformación ya se usaron' : 'No hay tiras cocidas transformadas para revertir')" @click="revertirTransformacionTiraPanceta()">Revertir transformación</button>
+                  <p class="origen-revertir-aviso" x-show="tirasUsadasHoy() > 0 && !puedeRevertirTiraPanceta()" x-cloak>Las piezas ya se usaron. No se puede revertir.</p>
+                </div>
               </div>
               <div class="bg-[#14141f] border border-emerald-400/40 rounded-lg p-1.5 space-y-1">
                 <span class="text-[10px] font-bold text-emerald-200 block">Stock</span>
@@ -8312,13 +8319,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
   <dialog id="detalle-salida-transformar" class="detalle-salida-transformar" x-ref="dialogoSalidaTransformar"
     aria-labelledby="titulo-salida-transformar" aria-describedby="periodo-salida-transformar" @click.self="$el.close()"
-    @close="salidaTransformarId = ''" @keydown.escape.stop>
+    @close="salidaTransformarId = ''; salidaTransformarEntrada = false" @keydown.escape.stop>
     <div class="flex items-start justify-between gap-3 p-4 border-b border-[#2c2637]">
       <div>
         <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-300">Transformaciones</p>
         <h2 id="titulo-salida-transformar" class="text-lg font-extrabold" x-text="salidaTransformarId ? nombreFila(salidaTransformarId) : ''"></h2>
         <p id="periodo-salida-transformar" class="text-xs text-[#b9b9cd]" x-text="salidaTransformarId ? etiquetaSalidaTransformar() : ''"></p>
-        <p class="text-sm font-mono font-bold text-[#f4d87a] mt-1" x-show="salidaTransformarId === 'tira_panceta' && (tirasUsadasHoy() > 0 || trozosHoy() > 0)" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), trozosHoy())"></p>
+        <p class="text-sm font-mono font-bold text-[#f4d87a] mt-1" x-show="(salidaTransformarId === 'tira_panceta' || salidaTransformarEntrada) && (tirasUsadasHoy() > 0 || piezasVisiblesTransformacion() > 0)" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), piezasVisiblesTransformacion())"></p>
       </div>
       <button type="button" class="stock-editor-close" aria-label="Cerrar detalle" @click="$refs.dialogoSalidaTransformar.close()" autofocus>✕</button>
     </div>
@@ -8326,8 +8333,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       <template x-if="salidaTransformarSeleccionada">
         <div class="space-y-3">
           <div class="flex items-baseline justify-between gap-2 rounded-xl bg-[#261620] border border-[#713444] px-3 py-2 text-rose-100">
-            <span class="text-sm font-semibold">Salida neta del origen</span>
-            <strong class="text-lg font-mono" x-text="cantidadSalidaTransformar(salidaTransformarSeleccionada.total) + ' ' + salidaTransformarSeleccionada.unidad"></strong>
+            <span class="text-sm font-semibold" x-text="salidaTransformarEntrada ? 'Tiras que pasaron a piezas' : 'Salida neta del origen'"></span>
+            <strong class="text-lg font-mono" x-text="salidaTransformarEntrada ? (cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras → ' + formatNum(salidaTransformarSeleccionada.piezas) + ' piezas') : (cantidadSalidaTransformar(salidaTransformarSeleccionada.total) + ' ' + salidaTransformarSeleccionada.unidad)"></strong>
           </div>
           <ul class="space-y-2" aria-label="Destinos">
             <template x-for="grupo in salidaTransformarSeleccionada.grupos" :key="grupo.clave">
@@ -8337,7 +8344,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <p class="font-bold text-sm" x-text="grupo.destino"></p>
                     <p class="text-[11px] text-[#b9b9cd]" x-text="grupo.origen"></p>
                   </div>
-                  <strong class="font-mono text-sm text-rose-200 whitespace-nowrap" x-text="cantidadSalidaTransformar(grupo.total) + ' ' + salidaTransformarSeleccionada.unidad"></strong>
+                  <strong class="font-mono text-sm text-rose-200 whitespace-nowrap" x-text="(salidaTransformarEntrada ? cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras' : cantidadSalidaTransformar(grupo.total) + ' ' + salidaTransformarSeleccionada.unidad)"></strong>
                 </div>
                 <ul class="mt-2 border-t border-[#2c2637] pt-1 text-xs text-[#b9b9cd]" aria-label="Movimientos del destino">
                   <template x-for="(mov, i) in grupo.movimientos" :key="i">
@@ -8368,7 +8375,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <span class="teclado-formula-etiq">Stock</span>
           <span class="teclado-formula-num" x-text="formatNum(tecladoTransformar.formula ? tecladoTransformar.formula.stock : 0)"></span>
         </div>
-        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">+</span>
+        <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre" x-text="tecladoTransformar.formula && tecladoTransformar.formula.resta ? '−' : '+'"></span>
         <label class="teclado-formula-campo teclado-formula-monto">
           <span class="teclado-formula-etiq" x-show="tecladoTransformar.formula" x-text="tecladoTransformar.etiquetaMonto"></span>
           <input type="text" class="teclado-transformar-valor" x-ref="valorTecladoTransformar"
@@ -8377,13 +8384,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </label>
         <span class="teclado-formula-op" aria-hidden="true" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">=</span>
         <div class="teclado-formula-campo" x-show="tecladoTransformar.formula && !tecladoTransformar.formula.cierre">
-          <span class="teclado-formula-etiq">Total</span>
+          <span class="teclado-formula-etiq" x-text="tecladoTransformar.formula && tecladoTransformar.formula.resta ? 'Queda' : 'Total'"></span>
           <span class="teclado-formula-num teclado-formula-total" x-text="formatNum(totalTecladoTransformar())"></span>
         </div>
       </div>
       <p class="teclado-transformar-conversion" x-show="tecladoTransformar.formula && tecladoTransformar.formula.conversion" x-cloak>
         1 pecho = <span x-text="tecladoTransformar.formula?.conversion"></span> sándwiches. El ingreso no usa esta conversión.
       </p>
+      <p class="teclado-transformar-conversion" x-show="tecladoTransformar.formula && tecladoTransformar.formula.panceta === 'tiras'" x-cloak>
+        Tiras cocidas que usas ahora. No hay factor: después anotas las piezas que salieron. El campo vuelve a 0.
+      </p>
+      <p class="teclado-transformar-conversion" x-show="tecladoTransformar.formula && tecladoTransformar.formula.panceta === 'piezas'" x-cloak
+        x-text="textoRelacionTiraPieza(tirasUsadasHoy(), piezasVisiblesTransformacion()) + '. Anota las piezas que salieron de esas tiras. No hay factor fijo.'"></p>
       <div class="teclado-transformar-teclas">
         <template x-for="tecla in ['7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '⌫', '0', ',']" :key="tecla">
           <button type="button" x-text="tecla" :disabled="tecla === ',' && !tecladoTransformar.decimales"
@@ -11733,6 +11745,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         showTransformacionModal: false,
         transformacionInfo: null,
         salidaTransformarId: '',
+        salidaTransformarEntrada: false,
         showSaldoRealModal: false,
         saldoRealInfo: null,
         cargandoDatosTabla: false,
@@ -14977,7 +14990,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             ...g, hora: fecha ? this.horaVenta(fecha) : ''
           }));
           const tirasPieza = this.tirasUsadasHoy();
-          const piezasTira = this.trozosHoy();
+          const piezasTira = this.piezasVisiblesTransformacion();
           if (row.id === 'tira_panceta' && (tirasPieza > 0 || piezasTira > 0)) {
             lineas.forEach((l) => {
               if (l.salida && l.clase === 'transformacion' && l.texto === 'Pasó a piezas de panceta') {
@@ -22748,7 +22761,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             info.origenPadreId = 'panceta';
             info.origenPadreNombre = 'Panceta';
             const tirasU = this.tirasUsadasHoy() || transformado;
-            const trozos = this.trozosHoy();
+            const trozos = this.piezasVisiblesTransformacion();
             info.resumenConversion = this.textoRelacionTiraPieza(tirasU, trozos);
             info.destinos = [
               makeDest('trozo_panceta', 'Corte variable', tirasU, trozos, 'gold', false, this.textoRelacionTiraPieza(tirasU, trozos))
@@ -22989,14 +23002,47 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         get salidaTransformarSeleccionada() {
+          if (this.salidaTransformarEntrada) return this.resumenPiezasTransformadas();
           return this.resumenSalidaProducto(this.salidaTransformarId);
         },
 
         abrirSalidaTransformar(salida) {
           const dialogo = this.$refs.dialogoSalidaTransformar;
           if (!salida || dialogo.open) return;
+          this.salidaTransformarEntrada = !!salida.entrada;
           this.salidaTransformarId = salida.id;
           this.$nextTick(() => { if (!dialogo.open) dialogo.showModal(); });
+        },
+
+        // Aviso rojo de Pieza de panceta. Sale al usar tiras, aunque las piezas sigan en 0:
+        // esa pareja es una sola transformación y el corte no tiene factor.
+        resumenPiezasTransformadas() {
+          if (this.activeTab !== 'transformar') return null;
+          const rango = this.rangoPeriodoTransformar();
+          if (this._movimientosRangoKardex !== this.queryRango(rango)) return null;
+          const tiras = this.tirasUsadasHoy();
+          const piezas = this.piezasVisiblesTransformacion();
+          if (!(tiras > 0) && !(piezas > 0)) return null;
+          const row = this.filaReal('trozo_panceta');
+          if (!row) return null;
+          const relacion = this.textoRelacionTiraPieza(tiras, piezas);
+          return {
+            id: row.id,
+            nombre: row.nombre,
+            unidad: 'tiras',
+            total: tiras,
+            tiras,
+            piezas,
+            relacion,
+            entrada: true,
+            grupos: [{
+              clave: 'tira-pieza',
+              destino: relacion,
+              origen: 'Tiras cocidas usadas',
+              total: tiras,
+              movimientos: []
+            }]
+          };
         },
 
         // Lo que salió del origen con ese motivo en el período (neto de devoluciones).
@@ -23681,6 +23727,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           return this.ingresadoHoy('trozo_panceta', this.motivoDesde('tira_panceta'));
         },
 
+        // En Pieza de panceta el corte no tiene factor: las tiras usadas y las piezas que entraron
+        // (por el campo Piezas o por el ingreso/stock de esta tarjeta) son la misma transformación.
+        piezasVisiblesTransformacion() {
+          const corte = this.trozosHoy();
+          if (!(this.tirasUsadasHoy() > 0)) return corte;
+          return this.redondear3(corte + this.ingresoDirectoPeriodo('trozo_panceta', 'cocido'));
+        },
+
         pescadosHoy() {
           return this.transformadoHoy('pescado_entero', 'Pasa a piezas');
         },
@@ -24050,11 +24104,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         // Lo escrito es lo que se transforma ahora. El campo vuelve a 0, como en pollo fresco.
+        // Sin tiras cocidas no pasa: el mismo tope de stock que el resto de cuadros de Transformar.
         aplicarEntradaTirasPanceta(el) {
           const n = Math.max(0, parseInt(el && el.value, 10) || 0);
           this.entradaTirasPanceta = 0;
           if (el) el.value = '0';
           if (!(n > 0)) return false;
+          const hay = this.redondear3(this.stockCuadro('tira_panceta', 'cocido'));
+          if (hay + 0.0001 < n) {
+            return this.avisoTransformar('Aviso ámbar: no hay tiras cocidas para transformar. Quedan ' + this.formatNum(Math.max(0, hay)) + '.');
+          }
           return this.fijarTirasUsadas(this.tirasUsadasHoy() + n);
         },
 
@@ -24079,7 +24138,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         puedeRevertirTiraPanceta() {
           const tiras = this.tirasUsadasHoy();
           if (!(tiras > 0)) return false;
-          const piezas = this.trozosHoy();
+          const piezas = this.piezasVisiblesTransformacion();
           if (!(piezas > 0)) return true;
           const pieza = this.filaReal('trozo_panceta');
           if (!pieza) return false;
@@ -24094,18 +24153,28 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             return false;
           }
           const tiras = this.tirasUsadasHoy();
-          const piezas = this.trozosHoy();
+          const corte = this.trozosHoy();
+          const sueltas = this.ingresoDirectoPeriodo('trozo_panceta', 'cocido');
+          const piezas = this.piezasVisiblesTransformacion();
           const ok = this.transferir({
             origenId: 'tira_panceta',
             salen: tiras ? -tiras : 0,
-            destinos: piezas ? [{ id: 'trozo_panceta', entran: -piezas, tipo: 'cocido' }] : [],
+            destinos: corte ? [{ id: 'trozo_panceta', entran: -corte, tipo: 'cocido' }] : [],
             motivo: 'Pasa a trozos',
             historial: 'Reversión de tiras cocidas a piezas'
           });
+          if (!ok) return false;
+          if (sueltas > 0) {
+            const ctx = this.contextoIngresoDirecto('trozo_panceta', 'cocido');
+            if (!ctx || !this.aplicarVariacionIngreso(ctx, -sueltas, 0)) {
+              this.toastMessage = 'Se devolvieron las tiras, pero las piezas del ingreso no se pudieron quitar.';
+              return false;
+            }
+          }
           this.entradaTirasPanceta = 0;
           this.entradaPiezasPanceta = 0;
-          if (ok) this.toastMessage = 'Se revirtió la transformación de ' + this.textoRelacionTiraPieza(tiras, piezas) + '.';
-          return !!ok;
+          this.toastMessage = 'Se revirtió la transformación de ' + this.textoRelacionTiraPieza(tiras, piezas) + '.';
+          return true;
         },
 
 
@@ -25279,7 +25348,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const escrito = el.value || el.dataset.ceroAntesDeEditar || '';
           this.tecladoTransformar = {
             etiqueta: el.getAttribute('aria-label') || el.labels?.[0]?.textContent.trim() || el.title || 'Editar cantidad',
-            etiquetaMonto: formula?.conversion ? 'Pechos' : (formula ? el.dataset.etiquetaMonto || formula.tipo : 'Cantidad'),
+            etiquetaMonto: formula?.conversion ? 'Pechos' : (formula?.panceta === 'tiras' ? 'Tiras' : (formula?.panceta === 'piezas' ? 'Piezas' : (formula ? el.dataset.etiquetaMonto || formula.tipo : 'Cantidad'))),
             cantidad: formula?.conversion
               ? String(this.redondear3((Number(escrito) || 0) / formula.conversion))
               : (formula?.ingresoStock ? String(formula.cantidad) : escrito),
@@ -25303,6 +25372,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (datos.stockIngreso) {
             const f = this.formulaIngreso('directo|' + datos.stockIngreso);
             return f ? { tipo: 'Ingreso', stock: f.stock, cantidad: f.ya, ingresoStock: datos.stockIngreso } : null;
+          }
+          if (datos.panceta === 'tiras' || datos.panceta === 'piezas') {
+            const tiras = datos.panceta === 'tiras';
+            return {
+              tipo: 'Transformar',
+              panceta: datos.panceta,
+              resta: tiras,
+              stock: this.stockCuadro(tiras ? 'tira_panceta' : 'trozo_panceta', 'cocido')
+            };
           }
           if (datos.formula) {
             const f = this.formulaTransformar(datos.formula);
@@ -25329,7 +25407,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (!f) return 0;
           const n = Number(String(this.tecladoTransformar.cantidad || '').trim().replace(',', '.'));
           const monto = (Number.isFinite(n) ? n : 0) * (f.conversion || 1);
-          return this.redondear3(f.stock + monto);
+          return this.redondear3(f.resta ? f.stock - monto : f.stock + monto);
         },
 
         cerrarTecladoTransformar() {
@@ -25403,6 +25481,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           }
           if (formula?.conversion && (!Number.isInteger(valor) || valor < 0)) {
             this.tecladoTransformar.error = 'Escribe pechos enteros. 1 pecho = ' + formula.conversion + ' sándwiches.';
+            return;
+          }
+          if (formula?.panceta === 'tiras' && valor > formula.stock + 0.0001) {
+            this.tecladoTransformar.error = 'No hay tantas tiras cocidas. Quedan ' + this.formatNum(Math.max(0, formula.stock)) + '.';
+            return;
+          }
+          if (formula?.panceta === 'piezas' && !(this.tirasUsadasHoy() > 0)) {
+            this.tecladoTransformar.error = 'Indica primero cuántas tiras cocidas se transforman.';
             return;
           }
           const aplicado = formula?.conversion ? this.redondear3(valor * formula.conversion) : valor;
