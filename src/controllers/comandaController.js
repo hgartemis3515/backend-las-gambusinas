@@ -58,7 +58,7 @@ const {
 const { buildAutocierreGuarnicionesSet } = require('../utils/autocerrarGuarniciones');
 const { destinosCambioEstadoPlato, pasosCadenaEntregaAbsoluta } = require('../utils/cadenaEntregaPlato');
 const { bumpRevisionTicketOnDoc } = require('../utils/revisionTicket');
-const { planBajaLinea, mapaCantidadesAEliminar, historialCuentaComoEliminacion, unidadesEliminadasHistorial } = require('../utils/bajaCantidadPlato');
+const { planBajaLinea, mapaCantidadesAEliminar, platoSigueEnComanda, seleccionVaciaLaComanda, historialCuentaComoEliminacion, unidadesEliminadasHistorial } = require('../utils/bajaCantidadPlato');
 const { ticketAnulacionPayload } = require('../utils/comandasNumbers');
 const { datosTicketVivos, registrarParejaBaja, registrarLetraRestantes, bajaPlatoLetrasActiva, esComandaParaLlevar, firmaTicketEdicion } = require('../utils/historialLetrasTicket');
 const { obtenerMinutosEntregaAutomaticaMozos, marcarEntregaAutomaticaPorTimer } = require('../utils/entregaAutomaticaMozos');
@@ -1866,7 +1866,7 @@ router.put('/comanda/:id/eliminar-plato/:platoIndex', async (req, res) => {
         // Nota: El total se calcula en el frontend, pero aquí podemos actualizar si existe
         
         comanda.version = (comanda.version || 1) + 1;
-        const quedanTrasPlato = comanda.platos.some((p) => p && p.eliminado !== true && p.anulado !== true);
+        const quedanTrasPlato = comanda.platos.some((p) => platoSigueEnComanda(p));
         let ticketsBaja = null;
         if (quedanTrasPlato && await bajaPlatoLetrasActiva()) {
             ticketsBaja = registrarParejaBaja(comanda, {
@@ -1886,47 +1886,43 @@ router.put('/comanda/:id/eliminar-plato/:platoIndex', async (req, res) => {
             logger.warn('[ELIMINAR PLATO] No se pudo sincronizar tickets/bouchers', { error: syncErr.message });
         }
 
-        const activosTrasBorrar = comanda.platos.filter(p => p.eliminado !== true && p.anulado !== true);
+        const activosTrasBorrar = comanda.platos.filter((p) => platoSigueEnComanda(p));
         if (activosTrasBorrar.length > 0) {
             await actualizarComandaSiTodosEntregados(id);
-        }
-        
-        // 5.1 Si no quedan platos activos y todos los eliminados estaban en pedido/en_espera → eliminar comanda automáticamente
-        const activosRestantes = comanda.platos.filter(p => p.eliminado !== true);
-        if (activosRestantes.length === 0) {
-            const estadoAlEliminar = (p) => (p.estadoAlEliminar || p.estado || '').toLowerCase();
-            const todosEranPedido = comanda.platos.every(p => {
-                const e = estadoAlEliminar(p);
-                return e === 'pedido' || e === 'en_espera';
-            });
-            if (todosEranPedido) {
-                comanda.IsActive = false;
-                comanda.eliminada = true;
-                comanda.status = 'cancelado';
-                comanda.fechaEliminacion = new Date();
-                comanda.motivoEliminacion = 'Eliminación automática: todos los platos en pedido eliminados';
-                comanda.eliminadaPor = usuarioId;
-                comanda.eliminadaPorNombre = actor.usuarioNombre || null;
-                await comanda.save();
-                try {
-                    const { desactivarBouchersDeComanda } = require('../repository/boucher.repository');
-                    await desactivarBouchersDeComanda(id);
-                } catch (boucherErr) {
-                    console.warn('[ELIMINAR PLATO] Error archivando bouchers:', boucherErr.message);
-                }
-                const mesaId = comanda.mesas?._id || comanda.mesas;
-                if (mesaId) {
-                    try {
-                        await recalcularEstadoMesa(mesaId);
-                    } catch (err) {
-                        console.warn('[ELIMINAR PLATO] Error recalculando mesa:', err.message);
-                    }
-                }
-                if (global.emitComandaEliminada) {
-                    await global.emitComandaEliminada(id);
-                }
-                console.log(`Comanda #${comanda.comandaNumber} eliminada automáticamente porque todos sus platos en estado pedido fueron eliminados.`);
+        } else {
+            comanda.IsActive = false;
+            comanda.eliminada = true;
+            comanda.status = 'cancelado';
+            comanda.fechaEliminacion = new Date();
+            comanda.motivoEliminacion = razon || 'Eliminación automática: no quedó ningún plato';
+            comanda.eliminadaPor = usuarioId;
+            comanda.eliminadaPorNombre = actor.usuarioNombre || null;
+            await comanda.save();
+            try {
+                const { desactivarBouchersDeComanda } = require('../repository/boucher.repository');
+                await desactivarBouchersDeComanda(id);
+            } catch (boucherErr) {
+                console.warn('[ELIMINAR PLATO] Error archivando bouchers:', boucherErr.message);
             }
+            try {
+                await anularTicketsPendientesComanda(id, comanda.motivoEliminacion, {
+                    comandaNumber: comanda.comandaNumber
+                });
+            } catch (ticketErr) {
+                console.warn('[ELIMINAR PLATO] No se pudieron anular tickets de la comanda:', ticketErr.message);
+            }
+            const mesaId = comanda.mesas?._id || comanda.mesas;
+            if (mesaId) {
+                try {
+                    await recalcularEstadoMesa(mesaId);
+                } catch (err) {
+                    console.warn('[ELIMINAR PLATO] Error recalculando mesa:', err.message);
+                }
+            }
+            if (global.emitComandaEliminada) {
+                await global.emitComandaEliminada(id);
+            }
+            console.log(`Comanda #${comanda.comandaNumber} eliminada porque no quedó ningún plato, sin importar el estado.`);
         }
         
         // 6. Obtener comanda completa con populate para emitir
@@ -3539,19 +3535,12 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
             cantidadLinea: comandaCheck.cantidades?.[index] || 1,
             cantidadQuitar: qtyAEliminar.has(index) ? qtyAEliminar.get(index) : null,
         });
-        const sigueEnCocina = (p) => {
-            if (!p || p.eliminado === true || p.anulado === true) return false;
-            const estado = String(p.estado || 'en_espera').toLowerCase();
-            return estado !== 'entregado' && estado !== 'salio' && estado !== 'pagado';
-        };
-        const activosParaEliminar = (comandaCheck.platos || [])
-            .map((p, i) => ({ p, i }))
-            .filter(({ p }) => sigueEnCocina(p))
-            .map(({ i }) => i);
-        const selEliminar = new Set(indicesNumEliminar);
-        const eliminaComanda = activosParaEliminar.length > 0 && activosParaEliminar.every((i) => (
-            selEliminar.has(i) && planDeIndice(i).bajaTotal
-        ));
+        // Permiso de cocina: "eliminar comanda" solo si esta acción no dejaría ningún plato, en cualquier estado.
+        const eliminaComanda = seleccionVaciaLaComanda(
+            comandaCheck.platos,
+            indicesNumEliminar,
+            (index) => planDeIndice(index).bajaTotal
+        );
 
         if (sourceApp === 'cocina') {
             if (eliminaComanda) {
@@ -3709,10 +3698,8 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
             });
         });
         
-        const platosActivosRestantes = comandaActualizar.platos.filter(p => p.eliminado !== true);
-        const todosPlatosEliminados = platosActivosRestantes.length === 0;
-        const eliminaComandaCompleta = todosPlatosEliminados || eliminaComanda;
-        // Solo considerar "eliminación automática de comanda" si todos los platos eliminados estaban en pedido/en_espera
+        // La comanda se cancela solo si, ya aplicado el cambio, no queda ningún plato (cualquier estado).
+        const eliminaComandaCompleta = !(comandaActualizar.platos || []).some((p) => platoSigueEnComanda(p));
         const todosEliminadosEranPedido = !platosEliminadosData.some(p => p.generoDesperdicio);
         
         if (eliminaComandaCompleta) {
@@ -3723,15 +3710,15 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
             comandaActualizar.motivoEliminacion = motivo.trim();
             comandaActualizar.eliminadaPor = usuarioId;
             comandaActualizar.eliminadaPorNombre = actor.usuarioNombre || null;
-            if (todosPlatosEliminados && todosEliminadosEranPedido) {
-                console.log(`Comanda #${comandaActualizar.comandaNumber} eliminada automáticamente porque todos sus platos en estado pedido fueron eliminados. No quedan platos activos.`);
+            if (todosEliminadosEranPedido) {
+                console.log(`Comanda #${comandaActualizar.comandaNumber} eliminada porque no quedó ningún plato.`);
             }
         }
         
         const mesaId = comandaActualizar.mesas?._id || comandaActualizar.mesas;
         
         comandaActualizar.version = (comandaActualizar.version || 1) + 1;
-        const quedanPlatos = (comandaActualizar.platos || []).some((p) => p && p.eliminado !== true && p.anulado !== true);
+        const quedanPlatos = (comandaActualizar.platos || []).some((p) => platoSigueEnComanda(p));
         let ticketsBaja = null;
         if (!eliminaComandaCompleta && quedanPlatos && await bajaPlatoLetrasActiva()) {
             ticketsBaja = registrarParejaBaja(comandaActualizar, {

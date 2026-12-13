@@ -47,8 +47,8 @@ const PERMISOS_FUNDAMENTALES = {
     'ver-comandas-cocina': { nombre: 'Ver Comandas Cocina', grupo: 'App Cocina', descripcion: 'Ver comandas en App Cocina' },
     'cambiar-estados-platos': { nombre: 'Cambiar Estados Platos', grupo: 'App Cocina', descripcion: 'Marcar platos como preparando/listo/entregado' },
     'revertir-comandas': { nombre: 'Revertir Comandas', grupo: 'App Cocina', descripcion: 'Revertir platos de recoger, salió o entregado a pedido desde App Cocina' },
-    'eliminar-platos-cocina': { nombre: 'Eliminar plato', grupo: 'App Cocina', descripcion: 'Anular o eliminar algunos platos de una comanda en App Cocina (no el único plato ni todos). Queda en auditoría' },
-    'eliminar-comandas-cocina': { nombre: 'Eliminar comanda', grupo: 'App Cocina', descripcion: 'Eliminar la comanda completa desde KDS (único plato o todos los platos seleccionados)' },
+    'eliminar-platos-cocina': { nombre: 'Eliminar plato', grupo: 'App Cocina', descripcion: 'Quitar platos dejando al menos uno en la comanda, esté en espera, entregado o pagado. Queda en auditoría' },
+    'eliminar-comandas-cocina': { nombre: 'Eliminar comanda', grupo: 'App Cocina', descripcion: 'Eliminar la comanda solo cuando no quedaría ningún plato, sea cual sea su estado' },
     'entregar-plato-entero-kds': { nombre: 'Entregar plato entero', grupo: 'App Cocina', descripcion: 'Botón KDS: finalizar, salida y entrega al comensal en un paso' },
 
     // Mensajería interna + voz

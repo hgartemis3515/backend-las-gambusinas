@@ -10098,17 +10098,16 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
 
  try {
  const platosMantenidos = this.editPlatos.filter(p => !p.eliminado);
- const platosEliminadosArr = this.editPlatos.filter(p => p.eliminado);
-
- if (platosMantenidos.length === 0) {
- alert('No se puede guardar una comanda sin platos. Elimine la comanda completa en su lugar.');
- this.guardando = false;
- return;
- }
 
  const indicesEliminados = this.indicesPlatosPendientesEliminar(this.editPlatos);
  const indicesBaja = bajasCantidad.map((b) => b.index);
  const indicesQuitar = [...new Set([...indicesEliminados, ...indicesBaja])];
+
+ if (platosMantenidos.length === 0 && indicesQuitar.length === 0) {
+ alert('No se puede guardar una comanda sin platos. Elimine la comanda completa en su lugar.');
+ this.guardando = false;
+ return;
+ }
 
  console.log('📤 Guardando cambios comanda:', {
  comandaId: this.editComanda._id,
@@ -10138,6 +10137,22 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
  ? resEliminar.detalles.join('\n')
  : (resEliminar.message || 'Error al eliminar platos');
  throw new Error(errorMsg);
+ }
+ if (resEliminar.comandaEliminadaCompleta) {
+  if (resEliminar.ticketAnulacion && typeof window.imprimirTicketAnulacionEpos === 'function') {
+   try { await window.imprimirTicketAnulacionEpos(resEliminar.comanda, resEliminar.ticketAnulacion); }
+   catch (printErr) { this.showToast(printErr.message || 'No se imprimió la anulación', 'error'); }
+  }
+  if (this.socket && this.socket.connected) {
+   this.socket.emit('comandaActualizada', resEliminar.comanda || { _id: this.editComanda._id });
+  }
+  await this.loadComandas();
+  this.modal = null;
+  this.motivoBajaCantidad = '';
+  this.bajasCantidadPendientes = [];
+  const letreroVacia = resEliminar.ticketAnulacion?.letrero || ('#' + (this.editComanda.numComanda ?? ''));
+  this.showToast('✅ Comanda ' + letreroVacia + ' eliminada: no quedó ningún plato');
+  return;
  }
  if (bajasCantidad.length) {
  const tocados = new Set(indicesBaja);

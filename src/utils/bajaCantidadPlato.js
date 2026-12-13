@@ -36,6 +36,32 @@ function mapaCantidadesAEliminar(body) {
   return map;
 }
 
+/** Sigue en la comanda si no está eliminado ni anulado. El estado no importa. */
+function platoSigueEnComanda(plato) {
+  return !!(plato && plato.eliminado !== true && plato.anulado !== true);
+}
+
+/**
+ * La selección vacía la comanda solo si cada plato que aún existe
+ * (en espera, listo, entregado, pagado, etc.) se quita por completo.
+ * Una baja parcial deja la línea, así que la comanda sigue.
+ * Sin platos vivos devuelve false: esta acción no es "eliminar la comanda".
+ */
+function seleccionVaciaLaComanda(platos, indicesSeleccionados, esBajaTotal) {
+  const sel = indicesSeleccionados instanceof Set
+    ? indicesSeleccionados
+    : new Set((indicesSeleccionados || []).map((n) => Number(n)));
+  let hayAlguno = false;
+  const lista = platos || [];
+  for (let i = 0; i < lista.length; i += 1) {
+    if (!platoSigueEnComanda(lista[i])) continue;
+    hayAlguno = true;
+    const bajaTotal = typeof esBajaTotal === 'function' ? esBajaTotal(i) !== false : true;
+    if (!sel.has(i) || !bajaTotal) return false;
+  }
+  return hayAlguno;
+}
+
 /** Una baja parcial (5 → 3) también es eliminación de platos, no una edición. */
 function historialCuentaComoEliminacion(h) {
   if (!h) return false;
@@ -63,6 +89,8 @@ function unidadesEliminadasHistorial(h) {
 module.exports = {
   planBajaLinea,
   mapaCantidadesAEliminar,
+  platoSigueEnComanda,
+  seleccionVaciaLaComanda,
   historialCuentaComoEliminacion,
   unidadesEliminadasHistorial,
 };

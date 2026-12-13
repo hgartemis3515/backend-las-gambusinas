@@ -5347,9 +5347,28 @@ const anularPlato = async (comandaId, platoIndex, motivo, observaciones, usuario
     // Verificar si todos los platos están anulados/eliminados
     const platosActivos = comanda.platos.filter(p => !p.anulado && !p.eliminado);
     if (platosActivos.length === 0) {
+      comanda.IsActive = false;
+      comanda.eliminada = true;
       comanda.status = 'cancelado';
+      comanda.fechaEliminacion = ahora;
+      comanda.motivoEliminacion = razonCompleta;
+      comanda.eliminadaPor = usuarioId ? new mongoose.Types.ObjectId(usuarioId) : null;
+      comanda.eliminadaPorNombre = usuarioNombre || null;
       await comanda.save();
-      logger.info(`${logPrefix} Comanda #${comanda.comandaNumber} cancelada automáticamente (todos los platos anulados/eliminados)`);
+      try {
+        await anularTicketsPendientesComanda(comandaId, razonCompleta, {
+          comandaNumber: comanda.comandaNumber
+        });
+      } catch (ticketErr) {
+        logger.warn(`${logPrefix} No se pudieron anular tickets`, { error: ticketErr.message });
+      }
+      try {
+        const { desactivarBouchersDeComanda } = require('./boucher.repository');
+        await desactivarBouchersDeComanda(comandaId);
+      } catch (boucherErr) {
+        logger.warn(`${logPrefix} Error archivando bouchers`, { error: boucherErr.message });
+      }
+      logger.info(`${logPrefix} Comanda #${comanda.comandaNumber} eliminada porque no quedó ningún plato`);
     } else {
       await actualizarComandaSiTodosEntregados(comandaId);
     }
