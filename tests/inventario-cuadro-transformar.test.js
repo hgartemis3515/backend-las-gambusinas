@@ -516,8 +516,14 @@ describe('Teclado calculadora', () => {
         const lineas = app.filasReporteIngreso().flatMap((f) => f.lineas);
         expect(lineas).toEqual(expect.arrayContaining([
             expect.objectContaining({ clave: 'tira-panceta', tipo: 'Cocido', cantidad: 4 }),
-            expect.objectContaining({ clave: 'trozo-panceta', cantidad: 13, detalle: '2 tiras → 13 piezas' })
+            expect.objectContaining({ clave: 'trozo-panceta', cantidad: 13, detalle: '2 tiras → 13 piezas', transformacion: true })
         ]));
+        const filaPieza = app.filasReporteIngreso().find((f) => f.clave === 'trozo-panceta');
+        app.$refs = { dialogoSalidaTransformar: { open: false, showModal() { this.open = true; } } };
+        app.abrirTransformacionReporte(filaPieza);
+        expect(app.salidaTransformarReporte.total).toBe(13);
+        expect(app.salidaTransformarReporte.grupos[0].destino).toBe('2 tiras → 13 piezas');
+        expect(app.$refs.dialogoSalidaTransformar.open).toBe(true);
 
         const piezaFila = app.filaReal('trozo_panceta');
         piezaFila.ingresoCocido = 1;

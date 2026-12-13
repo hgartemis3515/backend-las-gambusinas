@@ -2361,6 +2361,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       color: #99f6e4;
     }
     .rep-detalle { padding: 0.45rem 0 0.45rem 0.75rem; border-left: 2px solid #303044; }
+    .rep-detalle-transformacion { border-left-color: #d4af37; }
+    .rep-transformacion { color: #f4d87a; }
     .rep-kicker { font-size: 0.85rem; letter-spacing: 0.04em; }
     .rep-panel-ing { border-color: rgba(6, 95, 70, 0.7); }
     .rep-panel-ven { border-color: rgba(159, 18, 57, 0.6); }
@@ -8319,13 +8321,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
   <dialog id="detalle-salida-transformar" class="detalle-salida-transformar" x-ref="dialogoSalidaTransformar"
     aria-labelledby="titulo-salida-transformar" aria-describedby="periodo-salida-transformar" @click.self="$el.close()"
-    @close="salidaTransformarId = ''; salidaTransformarEntrada = false" @keydown.escape.stop>
+    @close="salidaTransformarId = ''; salidaTransformarEntrada = false; salidaTransformarReporte = null" @keydown.escape.stop>
     <div class="flex items-start justify-between gap-3 p-4 border-b border-[#2c2637]">
       <div>
         <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-300">Transformaciones</p>
-        <h2 id="titulo-salida-transformar" class="text-lg font-extrabold" x-text="salidaTransformarId ? nombreFila(salidaTransformarId) : ''"></h2>
-        <p id="periodo-salida-transformar" class="text-xs text-[#b9b9cd]" x-text="salidaTransformarId ? etiquetaSalidaTransformar() : ''"></p>
-        <p class="text-sm font-mono font-bold text-[#f4d87a] mt-1" x-show="(salidaTransformarId === 'tira_panceta' || salidaTransformarEntrada) && (tirasUsadasHoy() > 0 || piezasVisiblesTransformacion() > 0)" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), piezasVisiblesTransformacion())"></p>
+        <h2 id="titulo-salida-transformar" class="text-lg font-extrabold" x-text="salidaTransformarReporte ? salidaTransformarReporte.nombre : (salidaTransformarId ? nombreFila(salidaTransformarId) : '')"></h2>
+        <p id="periodo-salida-transformar" class="text-xs text-[#b9b9cd]" x-text="salidaTransformarReporte ? reporteDiaFecha : (salidaTransformarId ? etiquetaSalidaTransformar() : '')"></p>
+        <p class="text-sm font-mono font-bold text-[#f4d87a] mt-1" x-show="!salidaTransformarReporte && (salidaTransformarId === 'tira_panceta' || salidaTransformarEntrada) && (tirasUsadasHoy() > 0 || piezasVisiblesTransformacion() > 0)" x-text="textoRelacionTiraPieza(tirasUsadasHoy(), piezasVisiblesTransformacion())"></p>
       </div>
       <button type="button" class="stock-editor-close" aria-label="Cerrar detalle" @click="$refs.dialogoSalidaTransformar.close()" autofocus>✕</button>
     </div>
@@ -8333,8 +8335,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       <template x-if="salidaTransformarSeleccionada">
         <div class="space-y-3">
           <div class="flex items-baseline justify-between gap-2 rounded-xl bg-[#261620] border border-[#713444] px-3 py-2 text-rose-100">
-            <span class="text-sm font-semibold" x-text="salidaTransformarEntrada ? 'Tiras que pasaron a piezas' : 'Salida neta del origen'"></span>
-            <strong class="text-lg font-mono" x-text="salidaTransformarEntrada ? (cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras → ' + formatNum(salidaTransformarSeleccionada.piezas) + ' piezas') : (cantidadSalidaTransformar(salidaTransformarSeleccionada.total) + ' ' + salidaTransformarSeleccionada.unidad)"></strong>
+            <span class="text-sm font-semibold" x-text="salidaTransformarReporte ? 'Se transformó' : (salidaTransformarEntrada ? 'Tiras que pasaron a piezas' : 'Salida neta del origen')"></span>
+            <strong class="text-lg font-mono" x-text="salidaTransformarReporte ? ('+' + formatNum(Math.abs(salidaTransformarSeleccionada.total))) : (salidaTransformarEntrada ? (cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras → ' + formatNum(salidaTransformarSeleccionada.piezas) + ' piezas') : (cantidadSalidaTransformar(salidaTransformarSeleccionada.total) + ' ' + salidaTransformarSeleccionada.unidad))"></strong>
           </div>
           <ul class="space-y-2" aria-label="Destinos">
             <template x-for="grupo in salidaTransformarSeleccionada.grupos" :key="grupo.clave">
@@ -8344,7 +8346,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <p class="font-bold text-sm" x-text="grupo.destino"></p>
                     <p class="text-[11px] text-[#b9b9cd]" x-text="grupo.origen"></p>
                   </div>
-                  <strong class="font-mono text-sm text-rose-200 whitespace-nowrap" x-text="(salidaTransformarEntrada ? cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras' : cantidadSalidaTransformar(grupo.total) + ' ' + salidaTransformarSeleccionada.unidad)"></strong>
+                  <strong class="font-mono text-sm whitespace-nowrap" :class="salidaTransformarReporte ? 'text-[#f4d87a]' : 'text-rose-200'" x-text="salidaTransformarReporte ? ('+' + formatNum(Math.abs(grupo.total))) : (salidaTransformarEntrada ? cantidadSalidaTransformar(salidaTransformarSeleccionada.tiras) + ' tiras' : cantidadSalidaTransformar(grupo.total) + ' ' + salidaTransformarSeleccionada.unidad)"></strong>
                 </div>
                 <ul class="mt-2 border-t border-[#2c2637] pt-1 text-xs text-[#b9b9cd]" aria-label="Movimientos del destino">
                   <template x-for="(mov, i) in grupo.movimientos" :key="i">
@@ -9959,16 +9961,38 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <template x-for="f in filasReporteIngreso()" :key="f.clave">
                 <article class="rep-fila">
                   <div class="flex items-center justify-between gap-3">
-                    <h5 class="rep-nombre font-bold text-white leading-snug" x-text="f.nombre"></h5>
-                    <span x-show="!reporteDetalles.ingreso || f.lineas.length > 1" class="rep-num font-mono font-extrabold text-emerald-300 shrink-0" x-text="formatNum(f.ingreso)"></span>
+                    <h5 class="rep-nombre font-bold leading-snug" :class="filaTransformadaReporte(f) ? 'rep-transformacion' : 'text-white'" x-text="f.nombre"></h5>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span x-show="!reporteDetalles.ingreso || f.lineas.length > 1" class="rep-num font-mono font-extrabold" :class="filaTransformadaReporte(f) ? 'rep-transformacion' : 'text-emerald-300'" x-text="formatNum(f.ingreso)"></span>
+                      <button type="button" class="btn-lupa-ingreso lupa-cuadro w-8 h-8 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="filaTransformadaReporte(f)" @click="abrirTransformacionReporte(f)" :aria-label="'Ver la transformación de ' + f.nombre" title="Ver la transformación">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
+                      </button>
+                    </div>
                   </div>
+                  <ul class="mt-1">
+                    <template x-for="l in f.lineas" :key="'tr-' + l.id">
+                      <li class="rep-detalle rep-detalle-transformacion flex items-start justify-between gap-3" x-show="l.transformacion && !filaTransformadaReporte(f)">
+                        <div>
+                          <p x-show="l.clave !== f.clave" class="font-semibold rep-transformacion" x-text="l.nombre"></p>
+                          <p class="text-sm rep-transformacion" x-text="[l.tipo, l.corte, l.detalle].filter(Boolean).join(' · ')"></p>
+                          <p x-show="l.nota" class="text-sm text-[#f4d87a]" x-text="'Motivo: ' + l.nota"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="font-mono font-bold rep-transformacion" x-text="'+' + formatNum(l.cantidad)"></span>
+                          <button type="button" class="btn-lupa-ingreso lupa-cuadro w-7 h-7 rounded-md inline-flex items-center justify-center cursor-pointer" @click="abrirTransformacionReporte(f, l)" :aria-label="'Ver la transformación de ' + (l.detalle || l.nombre)" title="Ver la transformación">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
+                          </button>
+                        </div>
+                      </li>
+                    </template>
+                  </ul>
                   <template x-for="l in f.lineas" :key="'mot-ing-' + l.id">
-                    <p x-show="!reporteDetalles.ingreso && l.nota" class="text-sm text-[#f4d87a] mt-1" x-text="'Motivo: ' + l.nota"></p>
+                    <p x-show="!reporteDetalles.ingreso && l.nota && !l.transformacion" class="text-sm text-[#f4d87a] mt-1" x-text="'Motivo: ' + l.nota"></p>
                   </template>
                   <template x-if="reporteDetalles.ingreso">
                     <ul class="mt-1">
                       <template x-for="l in f.lineas" :key="l.id">
-                        <li class="rep-detalle flex items-start justify-between gap-3">
+                        <li class="rep-detalle flex items-start justify-between gap-3" x-show="!l.transformacion">
                           <div>
                             <p x-show="l.clave !== f.clave" class="font-semibold text-white" x-text="l.nombre"></p>
                             <p class="text-sm text-[#c8c8dc]" x-text="[l.tipo, l.corte, l.detalle].filter(Boolean).join(' · ')"></p>
@@ -11746,6 +11770,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         transformacionInfo: null,
         salidaTransformarId: '',
         salidaTransformarEntrada: false,
+        salidaTransformarReporte: null,
         showSaldoRealModal: false,
         saldoRealInfo: null,
         cargandoDatosTabla: false,
@@ -14310,7 +14335,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             producto[seccion] = this.redondear3(producto[seccion] + cantidad);
             const lineas = grupos.get(grupo)[seccion];
             const id = JSON.stringify([clave, datos.tipo, datos.corte, datos.detalle, datos.nota || '', this.norm(datos.plato)]);
-            if (!lineas.has(id)) lineas.set(id, Object.assign({ id, clave, nombre, cantidad: 0 }, datos));
+            if (!lineas.has(id)) lineas.set(id, Object.assign({ id, clave, nombre, cantidad: 0, transformacion: seccion === 'ingreso' && this.esIngresoTransformadoReporte(datos.detalle) }, datos));
             const linea = lineas.get(id);
             linea.cantidad = this.redondear3(linea.cantidad + cantidad);
           };
@@ -14451,6 +14476,60 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const total = this.redondear3(lineas.reduce((a, l) => a + l.cantidad, 0));
             return { clave: f.clave, nombre: f.nombre, lineas, [seccion]: total };
           }).filter((f) => f.lineas.length);
+        },
+
+        esIngresoTransformadoReporte(detalle) {
+          const d = String(detalle || '');
+          if (!d || d === 'Ingreso directo') return false;
+          return d.startsWith('Desde ') || d === 'Por transformación' || /tiras → .+ piezas/.test(d);
+        },
+
+        filaTransformadaReporte(fila) {
+          return !!(fila && fila.lineas.length && fila.lineas.every((l) => l.transformacion));
+        },
+
+        movimientoCuentaEnLineaReporte(m, linea) {
+          if (!linea) return true;
+          const concepto = String(m.motivo || '').split(/\s*·\s*/)[0];
+          const detalle = String(linea.detalle || '');
+          const tipo = m.tipoProducto === 'cocido' ? 'cocido' : 'crudo';
+          if (linea.tipo && this.norm(linea.tipo) !== this.norm(this.etiquetaTipo(tipo, this.filaPorClave(m.rubro))) && this.norm(linea.tipo) !== this.norm(tipo)) return false;
+          if (detalle.startsWith('Desde ')) {
+            const origen = detalle.slice('Desde '.length).split(' · ')[0];
+            if (origen === 'crudo' || origen === 'cocido') return concepto === 'Pasa de ' + origen || concepto.startsWith('Pasa de ' + origen);
+            return concepto === 'Sale de ' + origen || concepto === 'Viene de ' + origen;
+          }
+          if (/tiras → .+ piezas/.test(detalle)) return concepto === 'Sale de Tira de panceta' || concepto === 'Pasa a trozos';
+          if (detalle === 'Por transformación') return concepto.startsWith('Pasa a ');
+          return false;
+        },
+
+        abrirTransformacionReporte(fila, linea) {
+          const lineas = linea ? [linea] : ((fila && fila.lineas) || []).filter((l) => l.transformacion);
+          if (!lineas.length) return;
+          const clave = lineas[0].clave || (fila && fila.clave);
+          const id = this.idDeClaveExacto(clave) || clave;
+          const movimientos = (this.reporteDiaVista && this.reporteDiaVista.movimientos) || [];
+          const grupos = lineas.map((l) => ({
+            clave: l.id || l.detalle,
+            destino: l.detalle || l.nombre,
+            origen: [l.tipo, l.corte].filter(Boolean).join(' · '),
+            total: l.cantidad,
+            movimientos: movimientos.filter((m) => m && m.rubro === l.clave && m.clase === 'ingreso' && this.movimientoCuentaEnLineaReporte(m, l))
+              .map((m) => ({ cantidad: Number(m.cantidad) || 0, fecha: new Date(m.fecha).getTime() }))
+          }));
+          this.salidaTransformarReporte = {
+            id,
+            nombre: (linea && linea.nombre && linea.clave !== (fila && fila.clave) ? linea.nombre : (fila && fila.nombre)) || this.nombreFila(id),
+            unidad: '',
+            total: this.redondear3(grupos.reduce((a, g) => a + g.total, 0)),
+            reporte: true,
+            grupos
+          };
+          this.salidaTransformarEntrada = false;
+          this.salidaTransformarId = id;
+          const dialogo = this.$refs.dialogoSalidaTransformar;
+          if (dialogo && !dialogo.open) this.$nextTick(() => { if (!dialogo.open) dialogo.showModal(); });
         },
 
         filasReporteIngreso() {
@@ -23002,6 +23081,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         get salidaTransformarSeleccionada() {
+          if (this.salidaTransformarReporte) return this.salidaTransformarReporte;
           if (this.salidaTransformarEntrada) return this.resumenPiezasTransformadas();
           return this.resumenSalidaProducto(this.salidaTransformarId);
         },
