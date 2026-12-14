@@ -14047,6 +14047,24 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             banda.columnas.forEach((col, ci) => { col.corte = ci === 0 && bi > 0 ? ' corte-g' + (bi + 1) : ''; });
           });
           const columnas = bandas.flatMap((banda) => banda.columnas);
+          const hayCifra = (n) => Math.abs(Number(n) || 0) > 0.0004;
+          const filaSinStock = (row) => {
+            if (!row || this.emergenciaFila(row)) return false;
+            if (hayCifra(this.cifraGrupo(row, 'saldoAnterior')) || hayCifra(this.cifraIngresoTabla(row, 'ingreso'))
+              || hayCifra(this.cifraIngresoTabla(row, 'ingresoTotal')) || hayCifra(this.ventaComandasCocido(row))
+              || hayCifra(this.cifraGrupo(row, 'transformacion')) || hayCifra(this.cifraGrupo(row, 'queda'))
+              || hayCifra(this.cifraCelda(row, 'saldo'))) return false;
+            return !this.tiposDe(row).some((t) => hayCifra(this.cifraGrupo(row, 'saldoAnterior', t))
+              || hayCifra(this.cifraIngresoTabla(row, 'ingreso', t))
+              || hayCifra(this.cifraIngresoTabla(row, 'ingresoTotal', t))
+              || hayCifra(this.valorTipo(row, 'correccion', t))
+              || hayCifra(this.cifraCelda(row, 'saldo', t))
+              || hayCifra(this.cifraGrupo(row, 'queda', t))
+              || (this.saldoRealTipo(row, t) !== null && hayCifra(this.saldoRealTipo(row, t)))
+              || (this.calcDiferenciaTipo(row, t) !== null && hayCifra(this.calcDiferenciaTipo(row, t)))
+              || (this.conteoTipo(row, t) !== null && hayCifra(this.conteoTipo(row, t)))
+              || this.faltanteCelda(row, t) < -0.0004);
+          };
 
           let nFilas = 0;
           let nEmergencia = 0;
@@ -14074,9 +14092,22 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 .slice()
                 .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
                 .map((hijo) => stockPorProducto(hijo, hijo.nombre)).join('');
+              const vacia = !platosConStock && filaSinStock(row);
+              if (vacia) {
+                const marca = columnas.findIndex((col) => String(col.clase || '').split(' ').includes('q'));
+                const hueco = marca >= 0 ? marca : 1;
+                cuerpo += '<tr class="fila vacia' + (it.enGrupo ? ' engrupo' : '') + (i % 2 ? ' par' : '') + '">'
+                  + columnas.map(({ clase = 'n', corte = '' }, idx) => {
+                    if (idx === 0) return '<td class="c-prod' + corte + '">' + producto(row, it, false) + '</td>';
+                    if (idx === hueco) return '<td class="' + clase + corte + '"><span class="sin">Sin stock</span></td>';
+                    return '<td class="' + clase + corte + '"></td>';
+                  }).join('')
+                  + '</tr>';
+              } else {
               cuerpo += '<tr class="fila' + (it.enGrupo ? ' engrupo' : '') + (i % 2 ? ' par' : '') + (emerg ? ' emerg' : '') + (platosConStock ? ' con-detalle' : '') + '">'
                 + columnas.map(({ clase = 'n', celda, corte = '' }) => '<td class="' + clase + corte + '">' + celda(row, it, emerg) + '</td>').join('')
                 + '</tr>';
+              }
               if (platosConStock) {
                 cuerpo += '<tr class="detalle-stock"><td colspan="' + columnas.length + '">'
                   + '<div class="stock-titulo">Stock del grupo</div><ul>'
@@ -14118,7 +14149,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             thead { display: table-header-group; }
             tr { break-inside: avoid; page-break-inside: avoid; }
             tr.grupo { break-after: avoid; page-break-after: avoid; }
-            th, td { border: .6px solid #c9c9d3; padding: 2px 4px; vertical-align: middle; }
+            th, td { border: .6px solid #c9c9d3; padding: 1px 3px; vertical-align: middle; }
             tr.sup th { font-size: ${pxi(8.5)}; letter-spacing: .5px; text-transform: uppercase; color: #fff; padding: 4px 5px; text-align: left; font-weight: 800; }
             th.g1 { background: #7a6320; } th.g2 { background: #1f7a55; } th.g3 { background: #b4631b; } th.g4 { background: #24598f; }
             tr.sub th { background: #ececf3; font-size: ${pxi(8)}; font-weight: 700; text-align: center; color: #14141f; padding: 3px 3px; line-height: 1.15; white-space: normal; }
@@ -14126,7 +14157,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             tr.grupo td { background: #14141f; color: #f1d98a; font-weight: 800; font-size: ${pxi(10.5)}; letter-spacing: .4px; text-transform: uppercase; padding: 4px 6px; border-color: #14141f; }
             tr.grupo .cuenta { background: #b8932a; color: #14141f; border-radius: 8px; padding: 0 6px; font-size: ${pxi(8.5)}; margin-left: 5px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
             tr.fila.par td { background: #f6f6fa; }
+            tr.fila.vacia td { padding: 0 3px; line-height: 1.15; }
             tr.fila.emerg td { background: #fdecea; }
+            .sin { font-weight: 700; color: #666; white-space: nowrap; font-size: ${pxi(10)}; }
             td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
             td.c-prod { font-size: ${pxi(10.5)}; font-weight: 700; text-align: left; overflow-wrap: break-word; word-break: normal; }
             td.c-prod .nom.d1 { padding-left: 8px; } td.c-prod .nom.d2 { padding-left: 16px; } td.c-prod .nom.d3 { padding-left: 24px; }
@@ -14147,11 +14180,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             .hoja-vertical td.n, .hoja-vertical .ln { white-space: normal; }
             .hoja-vertical .ln { flex-wrap: wrap; }
             .hoja-vertical .detalle-stock li { flex: 1 1 100%; justify-content: space-between; }
+            .hoja-vertical .sin { white-space: nowrap; }
             .und { color: #777; font-weight: 600; font-size: ${pxi(8)}; }
             .chip { display: inline-block; border-radius: 3px; padding: 0 3px; font-size: ${pxi(7.5)}; font-weight: 800; vertical-align: 1px; }
             .chip.rojo { background: #fdecea; color: #b3261e; border: .6px solid #b3261e; }
             td.c-est { font-size: ${pxi(8.5)}; font-weight: 600; color: #333; white-space: normal; }
-            .ln { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; line-height: 1.25; white-space: nowrap; }
+            .ln { display: flex; justify-content: flex-end; align-items: baseline; gap: 3px; line-height: 1.15; white-space: nowrap; }
             .ln .et { font-size: ${pxi(7.5)}; font-weight: 800; text-transform: uppercase; letter-spacing: .2px; margin-right: auto; }
             .ln .v { font-size: ${pxi(11)}; font-weight: 700; font-variant-numeric: tabular-nums; }
             .ln .et.cr { color: #1f7a55; } .ln .et.co { color: #9a6a00; }
