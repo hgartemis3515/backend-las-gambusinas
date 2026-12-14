@@ -28,7 +28,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    - El saldo de cada día lo calcula el servidor en src/utils/inventarioLibro.js. Ver docs/LOGICA_INVENTARIO.md.
    - Solo hoy: si ayer se vendió sin stock, el saldo anterior dice «Debes N» y ese N se resta en el ingreso total. Los días ya cerrados no cambian sus ventas.
    - Los avisos de la hoja (toastMessage) van fijos abajo a la izquierda y se cierran a los 7 s. No empujan la hoja. La flecha de abajo a la derecha mueve la ventana de la página y no la tabla.
-   - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete. En stock marca filas para que no se vean en Inventario Tabla; el saldo no cambia.
+   - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete. En stock marca filas para que no se vean en Inventario Tabla; el saldo no cambia. La impresión igual lista ese producto dentro del stock de su grupo, para que la suma coincida con el total.
    - Debajo de los perfiles: tamaño de las letras y de los números de Inventario Tabla, el de la impresión (letras y números juntos) y, aparte, el de las letras y los números de Transformar. Se guarda con la vista.
    - Bloqueo: PUT /api/inventario/bloqueo. Un producto bloqueado no se transforma ni se vende en manual; la reserva resta el tope del pase. Un plato bloqueado no sale en la carta del mozo (filtrarCartaBloqueada).
 -->
@@ -14122,7 +14122,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 if (col.clave === 'producto') return '';
                 return lineaPropia(fila, (t) => cifraSola(fila, col.clave, t));
               };
-              const hijosConStock = this.miembrosGrupo(row).filter((hijo) => hijo && this.filaTablaVisible(hijo) && tieneCifraPropia(hijo))
+              // Ocultar la fila en Tabla no la saca del total del grupo. La impresión la lista igual.
+              const hijosConStock = this.miembrosGrupo(row).filter((hijo) => hijo && tieneCifraPropia(hijo))
                 .slice()
                 .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
                 .map((hijo) => ({ fila: hijo, nombre: hijo.nombre }));

@@ -642,6 +642,29 @@ test('la impresión incluye el stock propio y los platos con stock debajo de su 
     miembros.forEach((fila) => expect(fila.match(/<td /g)).toHaveLength(impreso.match(/<tr class="sub">(.*?)<\/tr>/)[1].match(/<th>/g).length));
 });
 
+test('la impresión de Pierna incluye Pollada oculta para que el desglose cuadre con el total', () => {
+    const app = crearApp();
+    app.setOcultarFilaTabla('pollada', true);
+    pintar(app, [
+        mov('pierna-pollo', 'ingreso', 10, hora('09:00')),
+        mov('pollada', 'ingreso', 7, hora('09:00')),
+        mov('pollada', 'ingreso', 2, hora('09:00'), 'Ingreso independiente cocido', 'cocido')
+    ]);
+    const pierna = app.filaReal('pierna');
+    expect(app.filaTablaVisible(app.filaReal('pollada'))).toBe(false);
+    expect(app.cifraGrupo(pierna, 'queda')).toBe(19);
+    ['horizontal', 'vertical'].forEach((orientacion) => {
+        const impreso = app.documentoImpresionHoja(orientacion);
+        const filas = [...impreso.matchAll(/<tr class="(fila[^"]*)">([\s\S]*?)<\/tr>/g)];
+        const miembros = filas.filter((m) => m[1].includes('miembro')).map((m) => m[2]);
+        const sueltas = filas.filter((m) => !m[1].includes('miembro')).map((m) => m[2]);
+        expect(miembros.join('\n')).toMatch(/Pollada[\s\S]*Macerado[\s\S]*7[\s\S]*Cocido[\s\S]*2/);
+        expect(sueltas.join('\n')).not.toContain('>Pollada<');
+        const piernaFila = sueltas.find((fila) => />Pierna de Pollo</.test(fila));
+        expect(piernaFila).toMatch(/<span class="v">19<\/span>/);
+    });
+});
+
 test('el reporte cuenta el producto final con su tipo y corte, y descarta pases deshechos', () => {
     const app = crearApp();
     const reporte = [
