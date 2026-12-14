@@ -633,11 +633,13 @@ test('la impresión incluye el stock propio y los platos con stock debajo de su 
     const pierna = app.filaReal('pierna');
     expect(app.quedaGrupo(pierna)).toBe(16);
     const impreso = app.documentoImpresionHoja();
-    const detalle = impreso.match(/<tr class="fila[^\"]*">(?:(?!<\/tr>).)*>Pierna de Pollo<(?:(?!<\/tr>).)*<\/tr>(<tr class="detalle-stock">.*?<\/tr>)/)[1];
-    expect(detalle).toContain('Pierna de Pollo (propia)');
-    expect(detalle).toMatch(/Pollada<.*?Macerado 7<.*?Cocido 2</);
-    expect(detalle).toMatch(/Pollo pachamanca pierna<.*?Macerado 4</i);
-    expect(detalle).not.toMatch(/Pierna a la Leña|Cocido 0|Crudo 0/i);
+    const miembros = [...impreso.matchAll(/<tr class="fila miembro">([\s\S]*?)<\/tr>/g)].map((m) => m[1]);
+    const texto = miembros.join('\n');
+    expect(texto).toContain('Pierna de Pollo (propia)');
+    expect(texto).toMatch(/Pollada[\s\S]*Macerado[\s\S]*7[\s\S]*Cocido[\s\S]*2/);
+    expect(texto).toMatch(/Pollo pachamanca pierna[\s\S]*Macerado[\s\S]*4/i);
+    expect(texto).not.toMatch(/Pierna a la Leña|Cocido 0|Crudo 0/i);
+    miembros.forEach((fila) => expect(fila.match(/<td /g)).toHaveLength(impreso.match(/<tr class="sub">(.*?)<\/tr>/)[1].match(/<th>/g).length));
 });
 
 test('el reporte cuenta el producto final con su tipo y corte, y descarta pases deshechos', () => {

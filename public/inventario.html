@@ -14010,36 +14010,52 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               + (emerg ? ' <span class="chip rojo">Emergencia</span>' : '')
               + (row.unidad ? ' <span class="und">' + esc(row.unidad) + '</span>' : '');
           };
-          const stockPorProducto = (fila, nombre) => {
-            const stocks = this.tiposDe(fila).map((tipo) => {
-              const stock = this.saldoRealColumnaTipo(fila, tipo);
-              if (!stock) return '';
-              const etiqueta = fila.tieneCocido || fila.soloCocido ? this.etiquetaTipo(tipo, fila) + ' ' : '';
-              return '<span class="stock-cifra">' + esc(etiqueta + this.formatNum(stock)) + '</span>';
-            }).join('');
-            return stocks ? '<li><strong>' + esc(nombre) + '</strong><span class="cifs">' + stocks + '</span></li>' : '';
+          const cifraSola = (fila, columna, tipo) => {
+            const tipos = this.tiposDe(fila).filter((t) => !tipo || t === tipo);
+            if (columna === 'ingreso') {
+              return this.redondear3(tipos.reduce((a, t) => a + (Number(this.ingresoAnotadoTipo(fila, t)) || 0), 0));
+            }
+            if (columna === 'transformacion') {
+              return this.redondear3(tipos.reduce((a, t) => a + (Number(this.valorTipo(fila, 'transformacion', t)) || 0), 0));
+            }
+            if (columna === 'correccion') {
+              return this.redondear3(tipos.reduce((a, t) => a + (Number(this.valorTipo(fila, 'correccion', t)) || 0), 0));
+            }
+            return this.redondear3(tipos.reduce((a, t) => a + (Number(this.leerColumnaGrupo(columna, fila, t)) || 0), 0));
+          };
+          const lineaPropia = (fila, leer) => {
+            const tipos = this.tiposDe(fila);
+            const etiquetar = !!(fila.tieneCocido || fila.soloCocido);
+            const items = (etiquetar ? tipos : [undefined]).map((t) => ({ t, v: leer(t) })).filter((it) => hayCifra(it.v));
+            if (!items.length) return num(0);
+            if (!etiquetar) return num(items[0].v);
+            return lineas(items.map((it) => ({
+              etiq: this.etiquetaTipo(it.t, fila),
+              cls: it.t === 'cocido' ? 'co' : 'cr',
+              v: num(it.v)
+            })));
           };
           const bandas = [
             { titulo: '1 · Apertura', columnas: [
-              { titulo: 'Producto', clase: 'c-prod', ancho: 22, celda: producto },
-              { titulo: 'Saldo anterior', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraGrupo(row, 'saldoAnterior', t)), true) }
+              { titulo: 'Producto', clave: 'producto', clase: 'c-prod', ancho: 22, celda: producto },
+              { titulo: 'Saldo anterior', clave: 'saldoAnterior', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraGrupo(row, 'saldoAnterior', t)), true) }
             ] },
             { titulo: '2 · Entró hoy', columnas: [
-              { titulo: 'Ingreso', clase: 'n ing', ancho: 7.5, celda: (row) => porTipo(row, (t) => num(this.cifraIngresoTabla(row, 'ingreso', row.tieneCocido ? t : undefined)), false) },
-              this.mostrarCorreccion && { titulo: 'Corrección', ancho: 5.5, celda: correccion },
-              { titulo: 'Ingreso total', ancho: 7.5, celda: (row) => porTipo(row, (t) => ingresoTotal(row, t), !row.tieneCocido) }
+              { titulo: 'Ingreso', clave: 'ingreso', clase: 'n ing', ancho: 7.5, celda: (row) => porTipo(row, (t) => num(this.cifraIngresoTabla(row, 'ingreso', row.tieneCocido ? t : undefined)), false) },
+              this.mostrarCorreccion && { titulo: 'Corrección', clave: 'correccion', ancho: 5.5, celda: correccion },
+              { titulo: 'Ingreso total', clave: 'ingresoTotal', ancho: 7.5, celda: (row) => porTipo(row, (t) => ingresoTotal(row, t), !row.tieneCocido) }
             ] },
             { titulo: '3 · Salió hoy', columnas: [
-              { titulo: 'Venta comandas', clase: 'n ven', ancho: 6, celda: (row) => num(this.ventaComandasCocido(row)) },
-              this.mostrarTransformacion && { titulo: 'Transformación', clase: 'n tra', ancho: 7, celda: transformacion }
+              { titulo: 'Venta comandas', clave: 'venta', clase: 'n ven', ancho: 6, celda: (row) => num(this.ventaComandasCocido(row)) },
+              this.mostrarTransformacion && { titulo: 'Transformación', clave: 'transformacion', clase: 'n tra', ancho: 7, celda: transformacion }
             ] },
             { titulo: '4 · Saldo', columnas: [
-              this.mostrarSaldoYConteo && { titulo: 'Saldo', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraCelda(row, 'saldo', t)), false) },
-              this.mostrarSaldoYConteo && { titulo: 'Conteo', ancho: 6.5, celda: (row) => porTipo(row, (t) => conteo(row, t), false) },
-              { titulo: 'Saldo', clase: 'n q', ancho: 8.5, celda: (row) => porTipo(row, (t) => queda(row, t), true) },
-              { titulo: 'Saldo real', ancho: 6.5, celda: (row) => porTipo(row, (t) => this.saldoRealTipo(row, t) === null ? '-' : esc(this.formatNum(this.saldoRealTipo(row, t))), false) },
-              this.mostrarDiferencia && { titulo: 'Diferencia', ancho: 7, celda: (row) => porTipo(row, (t) => diferencia(row, t), false) },
-              this.mostrarEstado && { titulo: 'Estado', clase: 'c-est', ancho: 9, celda: (row) => esc(this.estadoFila(row) || '') }
+              this.mostrarSaldoYConteo && { titulo: 'Saldo', clave: 'saldo', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraCelda(row, 'saldo', t)), false) },
+              this.mostrarSaldoYConteo && { titulo: 'Conteo', clave: 'conteo', ancho: 6.5, celda: (row) => porTipo(row, (t) => conteo(row, t), false) },
+              { titulo: 'Saldo', clave: 'queda', clase: 'n q', ancho: 8.5, celda: (row) => porTipo(row, (t) => queda(row, t), true) },
+              { titulo: 'Saldo real', clave: 'saldoReal', ancho: 6.5, celda: (row) => porTipo(row, (t) => this.saldoRealTipo(row, t) === null ? '-' : esc(this.formatNum(this.saldoRealTipo(row, t))), false) },
+              this.mostrarDiferencia && { titulo: 'Diferencia', clave: 'diferencia', ancho: 7, celda: (row) => porTipo(row, (t) => diferencia(row, t), false) },
+              this.mostrarEstado && { titulo: 'Estado', clave: 'estado', clase: 'c-est', ancho: 9, celda: (row) => esc(this.estadoFila(row) || '') }
             ] }
           ];
           bandas.forEach((banda, bi) => {
@@ -14088,11 +14104,32 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               nFilas++;
               const emerg = !!this.emergenciaFila(row);
               if (emerg) nEmergencia++;
-              const platosConStock = this.miembrosGrupo(row).filter((hijo) => this.filaTablaVisible(hijo))
+              const tieneCifraPropia = (fila) => ['saldoAnterior', 'ingreso', 'ingresoTotal', 'queda', 'saldo', 'transformacion', 'correccion']
+                .some((campo) => hayCifra(cifraSola(fila, campo)))
+                || hayCifra(this.ventaColumna(fila))
+                || this.tiposDe(fila).some((t) => this.saldoRealTipo(fila, t) !== null && hayCifra(this.saldoRealTipo(fila, t)));
+              const celdaMiembro = (col, fila) => {
+                if (col.clave === 'venta') return num(this.ventaColumna(fila));
+                if (col.clave === 'correccion' || col.clave === 'transformacion') {
+                  const valor = cifraSola(fila, col.clave);
+                  if (!hayCifra(valor)) return num(0);
+                  return col.clave === 'transformacion' ? '−' + num(valor) : esc((valor > 0 ? '+' : '−') + this.formatNum(Math.abs(valor)));
+                }
+                if (col.clave === 'conteo') return lineaPropia(fila, (t) => this.conteoTipo(fila, t));
+                if (col.clave === 'saldoReal') return lineaPropia(fila, (t) => this.saldoRealTipo(fila, t));
+                if (col.clave === 'diferencia') return lineaPropia(fila, (t) => this.calcDiferenciaTipo(fila, t));
+                if (col.clave === 'estado') return esc(this.estadoFila(fila) || '');
+                if (col.clave === 'producto') return '';
+                return lineaPropia(fila, (t) => cifraSola(fila, col.clave, t));
+              };
+              const hijosConStock = this.miembrosGrupo(row).filter((hijo) => hijo && this.filaTablaVisible(hijo) && tieneCifraPropia(hijo))
                 .slice()
                 .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
-                .map((hijo) => stockPorProducto(hijo, hijo.nombre)).join('');
-              const vacia = !platosConStock && filaSinStock(row);
+                .map((hijo) => ({ fila: hijo, nombre: hijo.nombre }));
+              const miembros = hijosConStock.length
+                ? (tieneCifraPropia(row) ? [{ fila: row, nombre: (it.nombre || row.nombre) + ' (propia)' }] : []).concat(hijosConStock)
+                : [];
+              const vacia = !miembros.length && filaSinStock(row);
               if (vacia) {
                 const marca = columnas.findIndex((col) => String(col.clase || '').split(' ').includes('q'));
                 const hueco = marca >= 0 ? marca : 1;
@@ -14104,14 +14141,21 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   }).join('')
                   + '</tr>';
               } else {
-              cuerpo += '<tr class="fila' + (it.enGrupo ? ' engrupo' : '') + (i % 2 ? ' par' : '') + (emerg ? ' emerg' : '') + (platosConStock ? ' con-detalle' : '') + '">'
+              cuerpo += '<tr class="fila' + (it.enGrupo ? ' engrupo' : '') + (i % 2 ? ' par' : '') + (emerg ? ' emerg' : '') + (miembros.length ? ' con-detalle' : '') + '">'
                 + columnas.map(({ clase = 'n', celda, corte = '' }) => '<td class="' + clase + corte + '">' + celda(row, it, emerg) + '</td>').join('')
                 + '</tr>';
-              }
-              if (platosConStock) {
-                cuerpo += '<tr class="detalle-stock"><td colspan="' + columnas.length + '">'
-                  + '<div class="stock-titulo">Stock del grupo</div><ul>'
-                  + stockPorProducto(row, (it.nombre || row.nombre) + ' (propia)') + platosConStock + '</ul></td></tr>';
+              miembros.forEach((miembro) => {
+                cuerpo += '<tr class="fila miembro">'
+                  + columnas.map((col) => {
+                    const clase = col.clase || 'n';
+                    const corte = col.corte || '';
+                    if (col.clave === 'producto') {
+                      return '<td class="c-prod' + corte + '"><span class="nom d1">' + esc(miembro.nombre) + '</span></td>';
+                    }
+                    return '<td class="' + clase + corte + '">' + celdaMiembro(col, miembro.fila) + '</td>';
+                  }).join('')
+                  + '</tr>';
+              });
               }
             });
           });
@@ -14168,6 +14212,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             td.corte-g3 { border-left: 2.5px solid #b4631b; }
             td.corte-g4 { border-left: 2.5px solid #24598f; }
             tr.con-detalle { break-after: avoid; page-break-after: avoid; }
+            tr.miembro td { background: #f3f6fb; }
+            tr.miembro td.c-prod { font-weight: 600; }
+            tr.miembro + tr.miembro td { border-top-color: #e4e8f0; }
             .detalle-stock td { padding: 4px 7px 6px; background: #eef4fa; border-left: 2.5px solid #24598f; white-space: normal; }
             .stock-titulo { color: #24598f; font-size: ${pxi(8)}; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; margin-bottom: 3px; }
             .detalle-stock ul { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; margin: 0; padding: 0; list-style: none; }
