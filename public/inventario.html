@@ -29,6 +29,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    - Solo hoy: si ayer se vendió sin stock, el saldo anterior dice «Debes N» y ese N se resta en el ingreso total. Los días ya cerrados no cambian sus ventas.
    - Los avisos de la hoja (toastMessage) van fijos abajo a la izquierda y se cierran a los 7 s. No empujan la hoja. La flecha de abajo a la derecha mueve la ventana de la página y no la tabla.
    - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete. En stock marca filas para que no se vean en Inventario Tabla; el saldo no cambia.
+   - Debajo de los perfiles: tamaño de las letras de la tabla, tamaño de los números y tamaño de la impresión (letras y números juntos). Se guarda con la vista.
    - Bloqueo: PUT /api/inventario/bloqueo. Un producto bloqueado no se transforma ni se vende en manual; la reserva resta el tope del pase. Un plato bloqueado no sale en la carta del mozo (filtrarCartaBloqueada).
 -->
 <!DOCTYPE html>
@@ -387,10 +388,25 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       vertical-align: middle;
     }
     main table.tabla-hoja thead th {
-      font-size: 13.2px !important;
+      font-size: var(--tam-letras, 13px) !important;
       line-height: 1.2;
       letter-spacing: 0.02em;
       padding: 6px 8px !important;
+    }
+    main table.tabla-hoja thead tr:nth-child(2) th {
+      top: calc(var(--tam-letras, 13px) + 20px) !important;
+    }
+    main table.tabla-hoja .letra-hoja {
+      font-size: var(--tam-letras, 13px) !important;
+      line-height: 1.2;
+    }
+    main table.tabla-hoja .letra-grupo {
+      font-size: max(16px, var(--tam-letras, 13px)) !important;
+      line-height: 1.2;
+    }
+    main table.tabla-hoja .letra-mini {
+      font-size: max(9px, calc(var(--tam-letras, 13px) * 0.72)) !important;
+      line-height: 1.1;
     }
     main table.tabla-hoja tbody td:first-child {
       width: 1%;
@@ -590,17 +606,21 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     }
     /* Ingreso y Corrección: el cuadro del dígito crece con 1, 2 o 3 cifras (y el signo). */
     main table.tabla-hoja .num-mono {
-      font-size: 17px;
+      font-size: var(--tam-numeros, 17px) !important;
+    }
+    main table.tabla-hoja td.num-mono span:not(.letra-mini):not(.par-tipo-etiq):not(.etiq-ingreso),
+    main table.tabla-hoja .num-mono span:not(.letra-mini):not(.par-tipo-etiq):not(.etiq-ingreso) {
+      font-size: var(--tam-numeros, 17px) !important;
     }
     main table.tabla-hoja input.num-claro.caja-digitos {
       box-sizing: border-box;
       appearance: textfield;
       -moz-appearance: textfield;
       text-align: center;
-      font-size: 17px;
-      width: calc(2rem + (var(--digitos, 1) - 1) * 0.75rem) !important;
-      min-width: 2rem !important;
-      max-width: 6.4rem !important;
+      font-size: var(--tam-numeros, 17px);
+      width: calc(1.9em + (var(--digitos, 1) - 1) * 0.7em) !important;
+      min-width: 1.9em !important;
+      max-width: 8em !important;
       padding: 0.15rem 0.2rem !important;
       flex: 0 0 auto;
     }
@@ -712,23 +732,25 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       align-items: center;
       justify-content: flex-end;
       gap: 0.35rem;
-      min-height: 1.75rem;
+      min-height: max(1.75rem, calc(var(--tam-numeros, 17px) + 8px));
     }
     .par-tipo-etiq {
-      width: 3.5rem;
-      flex: 0 0 3.5rem;
-      font-size: 12px !important;
+      width: auto;
+      flex: 0 0 auto;
+      min-width: 3.5rem;
+      font-size: max(12px, calc(var(--tam-letras, 13px) * 0.92)) !important;
       font-weight: 800 !important;
-      line-height: 1;
+      line-height: 1.1;
       text-align: right;
+      white-space: nowrap;
     }
     .par-tipo-etiq.es-crudo { color: #34d399 !important; }
     .par-tipo-etiq.es-cocido { color: #f5c542 !important; }
-    .par-tipo-etiq.es-total { color: #a0a0b8 !important; font-size: 12px !important; }
+    .par-tipo-etiq.es-total { color: #a0a0b8 !important; }
     .etiq-ingreso {
-      font-size: 12px !important;
+      font-size: max(12px, calc(var(--tam-letras, 13px) * 0.92)) !important;
       font-weight: 800 !important;
-      line-height: 1;
+      line-height: 1.1;
       white-space: nowrap;
     }
     main table.tabla-hoja td.col-texto-blanco .caja-saldo-ant {
@@ -755,11 +777,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       min-width: 3.4rem !important;
     }
     main table.tabla-hoja td.col-texto-blanco .par-tipo-num {
-      width: 3.4rem !important;
+      width: max(3.4rem, 2.6em) !important;
       min-width: 3.4rem !important;
-      height: 1.75rem;
-      min-height: 1.75rem;
-      flex: 0 0 3.4rem;
+      height: auto;
+      min-height: max(1.75rem, 1.35em);
+      flex: 0 0 auto;
       box-sizing: border-box;
       justify-content: center !important;
       text-align: center;
@@ -3063,7 +3085,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <div class="tabla-scroll-fija" @pointerdown="iniciarArrastreFila($event)" @pointermove="moverArrastreFila($event)"
           @pointerup="soltarArrastreFila($event)" @pointercancel="cancelarArrastreFila($event)"
           @lostpointercapture="cancelarArrastreFila($event)" @keydown="teclaOrdenFila($event)" @keydown.escape.window="cancelarArrastreFila()">
-          <table class="tabla-hoja text-left">
+          <table class="tabla-hoja text-left" :style="estiloTamTabla()">
             <thead>
               <tr class="bg-[#101018] uppercase font-bold">
                 <th colspan="2" class="sticky top-0 z-30 bg-[#101018] text-left px-3 py-2 border-b border-[#26263a] text-[#d4af37]">1. Apertura</th>
@@ -3103,7 +3125,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <button type="button" x-show="ordenHoja === 'personalizado'" class="asa-orden-fila" @click.stop
                         :aria-label="'Mover grupo ' + (bloque.cabeceraOrden || bloque.group.nombre)" aria-describedby="ayuda-orden-inventario" title="Arrastra el grupo o usa ↑ y ↓"></button>
                       <span x-show="!bloque.cabeceraOrden" class="w-6 h-6 rounded-md bg-[#0a0a0f] border border-[#26263a] inline-flex items-center justify-center text-xs text-[#d4af37]" :class="bloque.group.open ? 'rotate-0' : '-rotate-90'">▼</span>
-                      <span class="text-[16px] text-white font-bold" x-text="bloque.cabeceraOrden || bloque.group.nombre"></span>
+                      <span class="text-[16px] text-white font-bold letra-grupo" x-text="bloque.cabeceraOrden || bloque.group.nombre"></span>
                       <span class="px-2 py-0.5 text-[11px] font-extrabold rounded bg-[#d4af37] text-[#1a1200]">GRUPO</span>
                     </div>
                   </td>
@@ -3165,7 +3187,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                               :class="item.node && item.node.open ? 'rotate-0' : '-rotate-90'"
                             >▼</button>
                           </span>
-                          <span class="font-semibold text-white whitespace-nowrap" x-text="item.nombre"></span>
+                          <span class="font-semibold text-white whitespace-nowrap letra-hoja" x-text="item.nombre"></span>
                           <button type="button" x-show="ordenHoja === 'personalizado'" class="asa-orden-fila"
                             :aria-label="'Mover ' + (item.hasChildren ? 'grupo ' : '') + item.nombre" aria-describedby="ayuda-orden-inventario" title="Arrastra para mover o usa ↑ y ↓"></button>
                           <span x-show="productoBloqueado(row.id)" class="px-1.5 py-0.5 rounded bg-[#ff0000]/20 border border-[#ff0000]/50 text-[10px] font-extrabold text-red-200" title="Bloqueado para los mozos">Bloqueado</span>
@@ -3196,7 +3218,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     </div>
                     <div class="nombre-producto-fila">
                       <span class="w-6 h-6 shrink-0" aria-hidden="true"></span>
-                      <span class="text-white font-bold whitespace-nowrap" x-text="row.nombre"></span>
+                      <span class="text-white font-bold whitespace-nowrap letra-hoja" x-text="row.nombre"></span>
                       <span x-show="emergenciaFila(row)" class="saldo-anterior-alarma px-1.5 py-0.5 rounded text-[10px] font-extrabold" title="Se vendió sin cocido, o Queda quedó en negativo. Ingresa stock en Descuadre.">Emergencia</span>
                       <button type="button" x-show="ordenHoja === 'personalizado' && filtroCategoria !== 'emergencia'" class="asa-orden-fila"
                         :aria-label="'Mover ' + row.nombre" aria-describedby="ayuda-orden-inventario" title="Arrastra para mover o usa ↑ y ↓"></button>
@@ -3277,7 +3299,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="flex flex-col items-end gap-1">
                         <template x-for="tipo in tiposDe(row)" :key="row.id + '-cor-' + tipo">
                           <div class="flex items-center gap-1">
-                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
+                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold letra-mini" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
                             <div class="caja-clara inline-flex items-center gap-1 border rounded-lg p-0.5">
                               
                               <input type="number" step="any" class="num-claro caja-digitos text-center num-mono font-semibold text-sm focus:outline-none" :style="'--digitos:' + digitosDe(valorTipo(row, 'correccion', tipo))" :value="valorTipo(row, 'correccion', tipo)" :aria-label="'Corrección ' + tipo + ' de ' + row.nombre" @input="ajustarCajaDigitos($el)" @change="fijarCampo(row.id, 'correccion', tipo, $event.target.value)">
@@ -3378,7 +3400,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="flex flex-col items-end gap-1">
                         <template x-for="tipo in tiposDe(row)" :key="row.id + '-sal-' + tipo">
                           <div class="flex items-center gap-1">
-                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
+                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold letra-mini" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
                             <span class="total-cell-base num-mono font-extrabold text-[#d4af37] bg-[#d4af37]/15 border-[#d4af37]/40" :class="updatedRows[row.id] ? 'total-gold-flash' : ''" x-text="formatNum(cifraCelda(row, 'saldo', tipo))"></span>
                           </div>
                         </template>
@@ -3391,7 +3413,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                         <div class="flex flex-col items-end gap-1 text-xs">
                           <template x-for="tipo in ['crudo', 'cocido']" :key="row.id + '-cnt-' + tipo">
                             <button type="button" @click="openCountModal(row.id, tipo)" class="caja-clara px-2 py-0.5 rounded-md border text-[11px] font-bold text-[#111111] transition cursor-pointer">
-                              <span class="text-[10px] font-sans font-bold mr-1" :class="tipo === 'cocido' ? 'text-amber-800' : 'text-emerald-700'" x-text="etiquetaTipo(tipo, row) + ':'"></span>
+                              <span class="text-[10px] font-sans font-bold mr-1 letra-mini" :class="tipo === 'cocido' ? 'text-amber-800' : 'text-emerald-700'" x-text="etiquetaTipo(tipo, row) + ':'"></span>
                               <span x-text="conteoTipo(row, tipo) === null ? '-' : formatNum(conteoTipo(row, tipo)) + ' #'"></span>
                             </button>
                           </template>
@@ -3452,7 +3474,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="cuadros-saldo-real">
                         <template x-for="tipo in tiposDe(row)" :key="row.id + '-sr-' + tipo">
                           <button type="button" @click="abrirSaldoReal(row, tipo)" class="caja-clara px-2.5 py-1 rounded-lg border num-mono text-xs font-bold text-[#111111] transition cursor-pointer" :aria-label="'Registrar saldo real ' + tipo + ' de ' + row.nombre" title="Anotar el saldo con el que cierra este día. Mañana abre como saldo anterior.">
-                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[10px] font-sans font-bold mr-1" :class="tipo === 'cocido' ? 'text-amber-800' : 'text-emerald-700'" x-text="etiquetaTipo(tipo, row)"></span>
+                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[10px] font-sans font-bold mr-1 letra-mini" :class="tipo === 'cocido' ? 'text-amber-800' : 'text-emerald-700'" x-text="etiquetaTipo(tipo, row)"></span>
                             <span x-text="saldoRealTipo(row, tipo) === null ? '-' : formatNum(saldoRealTipo(row, tipo))"></span>
                           </button>
                         </template>
@@ -3464,7 +3486,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                       <div class="flex flex-col items-end gap-1">
                         <template x-for="tipo in tiposDe(row)" :key="row.id + '-dif-' + tipo">
                           <div class="flex items-center gap-1">
-                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold font-sans" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
+                            <span x-show="row.tieneCocido || row.soloCocido" class="text-[9px] font-bold font-sans letra-mini" :class="tipo === 'cocido' ? 'text-[#d4af37]' : 'text-emerald-300'" x-text="etiquetaTipo(tipo, row)"></span>
                             <span x-show="calcDiferenciaTipo(row, tipo) === null" class="text-[#5a5a7a]">—</span>
                             <span
                               x-show="calcDiferenciaTipo(row, tipo) !== null"
@@ -9164,6 +9186,29 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </template>
             </div>
           </div>
+          <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl" data-testid="config-tamano-tabla">
+            <div>
+              <h3 class="sec-title text-sm">Tamaño de letras y números</h3>
+              <p class="text-xs text-[#a0a0b8] mt-0.5">Letras y números de Inventario Tabla, por separado. La impresión cambia las dos cosas juntas. Se guarda en el servidor.</p>
+            </div>
+            <div class="space-y-2 pt-2 border-t border-[#26263a]">
+              <template x-for="op in opcionesTamTabla()" :key="op.id">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-white" x-text="op.nombre"></span>
+                  <span class="flex items-center gap-1.5">
+                    <button type="button" class="w-7 h-7 rounded-lg bg-[#1c1c2b] hover:bg-[#26263a] text-white text-sm font-bold" :class="tamEnTope(op.id, -1) ? 'opacity-40' : 'cursor-pointer'" @click="moverTamTabla(op.id, -1)" :disabled="tamEnTope(op.id, -1)" :aria-label="'Reducir ' + op.nombre">−</button>
+                    <span class="min-w-[4.2rem] text-center text-xs font-bold text-[#d4af37] num-mono" x-text="etiquetaTamTabla(op.id)" :data-testid="'tam-' + op.id"></span>
+                    <button type="button" class="w-7 h-7 rounded-lg bg-[#1c1c2b] hover:bg-[#26263a] text-white text-sm font-bold" :class="tamEnTope(op.id, 1) ? 'opacity-40' : 'cursor-pointer'" @click="moverTamTabla(op.id, 1)" :disabled="tamEnTope(op.id, 1)" :aria-label="'Aumentar ' + op.nombre">+</button>
+                  </span>
+                </div>
+              </template>
+            </div>
+            <p class="text-[11px] text-[#a0a0b8] border-t border-[#26263a] pt-2">
+              <span class="text-white font-bold" :style="'font-size:' + tamLetras + 'px'">Pechuga</span>
+              <span class="num-mono text-[#d4af37] font-bold ml-3" :style="'font-size:' + tamNumeros + 'px'">128</span>
+              <span class="ml-3" x-text="'Impresión ' + tamImpresion + '%'"></span>
+            </p>
+          </div>
           <fieldset class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl" aria-labelledby="config-stock-solo-cocido" :disabled="guardandoConfig">
             <h3 id="config-stock-solo-cocido" class="sec-title text-sm">Stock solo cocido</h3>
             <p class="text-xs text-[#a0a0b8]">Los platos marcados reciben el octavo directamente en Cocido y descuentan las ventas de ese mismo saldo. Al desmarcarlos vuelven a mostrar Crudo y Cocido.</p>
@@ -11752,6 +11797,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         ordenPersonal: [],
         perfilesOrden: [],
         nombrePerfilOrden: '',
+        tamLetras: 13,
+        tamNumeros: 17,
+        tamImpresion: 100,
         entradaPolloFresco: 0,
         entradaTirasPanceta: 0,
         entradaPiezasPanceta: 0,
@@ -13933,7 +13981,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           };
           const bandas = [
             { titulo: '1 · Apertura', columnas: [
-              { titulo: 'Producto', clase: 'c-prod', ancho: 17, celda: producto },
+              { titulo: 'Producto', clase: 'c-prod', ancho: 22, celda: producto },
               { titulo: 'Saldo anterior', ancho: 7, celda: (row) => porTipo(row, (t) => num(this.cifraGrupo(row, 'saldoAnterior', t)), true) }
             ] },
             { titulo: '2 · Entró hoy', columnas: [
@@ -13954,7 +14002,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               this.mostrarEstado && { titulo: 'Estado', clase: 'c-est', ancho: 9, celda: (row) => esc(this.estadoFila(row) || '') }
             ] }
           ];
-          bandas.forEach((banda) => { banda.columnas = banda.columnas.filter(Boolean); });
+          bandas.forEach((banda, bi) => {
+            banda.columnas = banda.columnas.filter(Boolean);
+            banda.columnas.forEach((col, ci) => { col.corte = ci === 0 && bi > 0 ? ' corte-g' + (bi + 1) : ''; });
+          });
           const columnas = bandas.flatMap((banda) => banda.columnas);
 
           let nFilas = 0;
@@ -13971,7 +14022,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             if (!items.length) return;
             if (!bloque.suelto && bloque.group) {
               cuerpo += '<tr class="grupo"><td colspan="' + columnas.length + '">' + esc(bloque.group.nombre) + ' <span class="cuenta">' + items.length + '</span></td></tr>';
-            } else if (bloque.suelto && nFilas) {
+            } else if (bloque.suelto) {
               cuerpo += '<tr class="grupo"><td colspan="' + columnas.length + '">Otros productos <span class="cuenta">' + items.length + '</span></td></tr>';
             }
             items.forEach((it, i) => {
@@ -13980,13 +14031,15 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               const emerg = !!this.emergenciaFila(row);
               if (emerg) nEmergencia++;
               const platosConStock = this.miembrosGrupo(row).filter((hijo) => this.filaTablaVisible(hijo))
+                .slice()
+                .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }))
                 .map((hijo) => stockPorProducto(hijo, hijo.nombre)).join('');
               cuerpo += '<tr class="fila' + (it.enGrupo ? ' engrupo' : '') + (i % 2 ? ' par' : '') + (emerg ? ' emerg' : '') + (platosConStock ? ' con-detalle' : '') + '">'
-                + columnas.map(({ clase = 'n', celda }) => '<td class="' + clase + '">' + celda(row, it, emerg) + '</td>').join('')
+                + columnas.map(({ clase = 'n', celda, corte = '' }) => '<td class="' + clase + corte + '">' + celda(row, it, emerg) + '</td>').join('')
                 + '</tr>';
               if (platosConStock) {
                 cuerpo += '<tr class="detalle-stock"><td colspan="' + columnas.length + '">'
-                  + '<div class="stock-titulo">Stock por producto</div><ul>'
+                  + '<div class="stock-titulo">Stock del grupo, de la A a la Z</div><ul>'
                   + stockPorProducto(row, (it.nombre || row.nombre) + ' (propia)') + platosConStock + '</ul></td></tr>';
               }
             });
@@ -14002,56 +14055,66 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const grupos = '<tr class="sup">' + bandas.map((banda, i) => '<th colspan="' + banda.columnas.length
             + '" class="g' + (i + 1) + '">' + banda.titulo + '</th>').join('') + '</tr>';
           const titulos = '<tr class="sub">' + columnas.map(({ titulo }) => '<th>' + titulo + '</th>').join('') + '</tr>';
+          const escalaImp = ([100, 120, 140, 160].includes(Number(this.tamImpresion)) ? Number(this.tamImpresion) : 100) / 100;
+          const pxi = (n) => (Math.round(n * escalaImp * 10) / 10) + 'px';
           const css = `
-            @page { size: A4 landscape; margin: 8mm 8mm 10mm; }
+            @page { size: A4 landscape; margin: 7mm 6mm 9mm; }
             * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            html, body { margin: 0; padding: 0; background: #fff; color: #14141f; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9px; }
-            .cab { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5px solid #b8932a; padding-bottom: 5px; margin-bottom: 6px; }
-            .cab h1 { margin: 0; font-size: 18px; letter-spacing: .3px; color: #14141f; }
-            .cab h1 small { display: block; font-size: 9px; font-weight: 600; color: #7a6320; letter-spacing: 1.6px; text-transform: uppercase; margin-bottom: 1px; }
-            .cab .meta { text-align: right; font-size: 9px; color: #444; line-height: 1.45; }
+            html, body { margin: 0; padding: 0; background: #fff; color: #14141f; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: ${pxi(9.5)}; }
+            .cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2.5px solid #b8932a; padding-bottom: 5px; margin-bottom: 6px; }
+            .cab h1 { margin: 0; font-size: ${pxi(16)}; letter-spacing: .2px; color: #14141f; line-height: 1.15; }
+            .cab h1 small { display: block; font-size: ${pxi(8.5)}; font-weight: 700; color: #7a6320; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 2px; }
+            .cab .meta { text-align: right; font-size: ${pxi(9)}; color: #444; line-height: 1.45; }
             .cab .meta b { color: #14141f; }
-            .resumen { display: flex; gap: 6px; margin-bottom: 6px; }
-            .resumen div { border: 1px solid #d6cfb8; background: #fbf8ee; border-radius: 4px; padding: 3px 9px; font-size: 9px; color: #555; }
-            .resumen b { font-size: 12px; color: #14141f; margin-right: 3px; }
+            .resumen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+            .resumen div { border: 1px solid #d6cfb8; background: #fbf8ee; border-radius: 4px; padding: 3px 9px; font-size: ${pxi(9)}; color: #555; }
+            .resumen b { font-size: ${pxi(13)}; color: #14141f; margin-right: 3px; font-variant-numeric: tabular-nums; }
             .resumen .al b { color: #b3261e; }
             table { width: 100%; border-collapse: collapse; table-layout: fixed; }
             thead { display: table-header-group; }
             tr { break-inside: avoid; page-break-inside: avoid; }
+            tr.grupo { break-after: avoid; page-break-after: avoid; }
             th, td { border: .6px solid #c9c9d3; padding: 2px 4px; vertical-align: middle; }
-            tr.sup th { font-size: 8.5px; letter-spacing: .8px; text-transform: uppercase; color: #fff; padding: 3px 4px; text-align: left; }
+            tr.sup th { font-size: ${pxi(8.5)}; letter-spacing: .5px; text-transform: uppercase; color: #fff; padding: 4px 5px; text-align: left; font-weight: 800; }
             th.g1 { background: #7a6320; } th.g2 { background: #1f7a55; } th.g3 { background: #b4631b; } th.g4 { background: #24598f; }
-            tr.sub th { background: #ececf3; font-size: 8.5px; font-weight: 700; text-align: center; color: #14141f; padding: 3px 3px; }
+            tr.sub th { background: #ececf3; font-size: ${pxi(8)}; font-weight: 700; text-align: center; color: #14141f; padding: 3px 3px; line-height: 1.15; white-space: normal; }
             tr.sub th:first-child { text-align: left; }
-            tr.grupo td { background: #14141f; color: #f1d98a; font-weight: 800; font-size: 10px; letter-spacing: .6px; text-transform: uppercase; padding: 3px 6px; border-color: #14141f; }
-            tr.grupo .cuenta { background: #b8932a; color: #14141f; border-radius: 8px; padding: 0 6px; font-size: 8.5px; margin-left: 5px; letter-spacing: 0; }
+            tr.grupo td { background: #14141f; color: #f1d98a; font-weight: 800; font-size: ${pxi(10.5)}; letter-spacing: .4px; text-transform: uppercase; padding: 4px 6px; border-color: #14141f; }
+            tr.grupo .cuenta { background: #b8932a; color: #14141f; border-radius: 8px; padding: 0 6px; font-size: ${pxi(8.5)}; margin-left: 5px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
             tr.fila.par td { background: #f6f6fa; }
             tr.fila.emerg td { background: #fdecea; }
-            td.n { text-align: right; font-variant-numeric: tabular-nums; }
-            td.c-prod { font-size: 10px; font-weight: 700; word-break: break-word; }
+            td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+            td.c-prod { font-size: ${pxi(10.5)}; font-weight: 700; text-align: left; overflow-wrap: break-word; word-break: normal; }
             td.c-prod .nom.d1 { padding-left: 8px; } td.c-prod .nom.d2 { padding-left: 16px; } td.c-prod .nom.d3 { padding-left: 24px; }
             tr.engrupo td.c-prod { border-left: 2.5px solid #b8932a; }
+            td.corte-g2 { border-left: 2.5px solid #1f7a55; }
+            td.corte-g3 { border-left: 2.5px solid #b4631b; }
+            td.corte-g4 { border-left: 2.5px solid #24598f; }
             tr.con-detalle { break-after: avoid; page-break-after: avoid; }
-            .detalle-stock td { padding: 4px 7px 5px; background: #eef4fa; border-left: 2.5px solid #24598f; }
-            .stock-titulo { color: #24598f; font-size: 8px; font-weight: 800; margin-bottom: 2px; }
-            .detalle-stock ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; margin: 0; padding: 0; list-style: none; }
-            .detalle-stock li { background: #fff; border: .6px solid #c8d6e5; padding: 2px 4px; overflow-wrap: anywhere; }
-            .stock-cifra { display: inline-block; margin-left: 5px; color: #24598f; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-            .und { color: #777; font-weight: 500; font-size: 8px; }
-            .chip { display: inline-block; border-radius: 3px; padding: 0 3px; font-size: 7.5px; font-weight: 800; }
+            .detalle-stock td { padding: 4px 7px 6px; background: #eef4fa; border-left: 2.5px solid #24598f; white-space: normal; }
+            .stock-titulo { color: #24598f; font-size: ${pxi(8)}; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; margin-bottom: 3px; }
+            .detalle-stock ul { display: flex; flex-wrap: wrap; gap: 3px 6px; margin: 0; padding: 0; list-style: none; }
+            .detalle-stock li { flex: 1 1 11rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; background: #fff; border: .6px solid #c8d6e5; border-radius: 3px; padding: 2px 5px; min-width: 0; }
+            .detalle-stock li strong { margin-right: auto; font-size: ${pxi(9.5)}; font-weight: 700; overflow-wrap: anywhere; }
+            .stock-cifra { color: #24598f; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: ${pxi(11)}; }
+            .und { color: #777; font-weight: 600; font-size: ${pxi(8)}; }
+            .chip { display: inline-block; border-radius: 3px; padding: 0 3px; font-size: ${pxi(7.5)}; font-weight: 800; vertical-align: 1px; }
             .chip.rojo { background: #fdecea; color: #b3261e; border: .6px solid #b3261e; }
-            td.c-est { font-size: 8.5px; font-weight: 600; color: #333; }
-            .ln { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; line-height: 1.3; font-size: 10px; }
-            .ln .et { font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; margin-right: auto; }
+            td.c-est { font-size: ${pxi(8.5)}; font-weight: 600; color: #333; white-space: normal; }
+            .ln { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; line-height: 1.25; white-space: nowrap; }
+            .ln .et { font-size: ${pxi(7.5)}; font-weight: 800; text-transform: uppercase; letter-spacing: .2px; margin-right: auto; }
+            .ln .v { font-size: ${pxi(11)}; font-weight: 700; font-variant-numeric: tabular-nums; }
             .ln .et.cr { color: #1f7a55; } .ln .et.co { color: #9a6a00; }
-            .ln.tot { border-top: .6px dashed #999; margin-top: 1px; padding-top: 1px; font-weight: 800; }
+            .ln.tot { border-top: .6px dashed #999; margin-top: 1px; padding-top: 1px; }
             .ln.tot .et { color: #555; }
-            td.ing .v, td.ven, td.q .v { font-weight: 700; }
-            td.ing { background: rgba(31,122,85,.07); } td.ven { color: #a8261e; font-size: 11px; } td.tra { color: #b4631b; font-weight: 700; font-size: 10.5px; }
+            .ln.tot .v { font-weight: 800; }
+            td.ing { background: rgba(31,122,85,.07); }
+            td.ven { color: #a8261e; font-size: ${pxi(11.5)}; font-weight: 800; }
+            td.tra { color: #b4631b; font-weight: 800; font-size: ${pxi(11)}; }
             td.q { background: rgba(36,89,143,.08); }
-            .cero { color: #b5b5c0; font-weight: 400; }
+            .cero { color: #b5b5c0; font-weight: 500; }
             .alarma, .neg { color: #b3261e; font-weight: 800; } .pos { color: #24598f; font-weight: 800; }
-            .pie { margin-top: 6px; font-size: 8px; color: #666; display: flex; justify-content: space-between; border-top: 1px solid #ccc; padding-top: 3px; }
+            .pie { margin-top: 6px; font-size: ${pxi(8)}; color: #666; display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #ccc; padding-top: 3px; }
           `;
           const anchoTotal = columnas.reduce((suma, columna) => suma + columna.ancho, 0);
           const cols = '<colgroup>' + columnas.map(({ ancho }) => '<col style="width:' + (ancho * 100 / anchoTotal).toFixed(3) + '%">').join('') + '</colgroup>';
@@ -14062,7 +14125,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             + '<div class="resumen"><div><b>' + nFilas + '</b>productos</div><div class="al"><b>' + nEmergencia + '</b>en emergencia</div>'
             + '<div>Día operativo de 04:00 a 04:00</div></div>'
             + '<table>' + cols + '<thead>' + grupos + titulos + '</thead><tbody>' + cuerpo + '</tbody></table>'
-            + '<div class="pie"><span>Las Gambusinas · Hoja de producción</span><span>Cr = crudo · Co = cocido · – = sin movimiento</span></div>'
+            + '<div class="pie"><span>Las Gambusinas · Hoja de producción</span><span>Orden: 1 Apertura · 2 Entró hoy · 3 Salió hoy · 4 Saldo · Cr = crudo · Co = cocido · – = sin movimiento</span></div>'
             + '</body></html>';
         },
 
@@ -18491,6 +18554,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               mostrarIngresosTransformar: !!this.mostrarIngresosTransformar,
               arrozEnKg: !!this.arrozEnKg,
               frescoTransformadoEnCero: !!this.frescoTransformadoEnCero,
+              tamLetras: this.tamLetras,
+              tamNumeros: this.tamNumeros,
+              tamImpresion: this.tamImpresion,
               filasOcultas: Object.keys(this.filasOcultasTabla || {})
             }
           };
@@ -18514,6 +18580,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.setOcultarIngresosTransformar(o.mostrarIngresosTransformar === false);
             this.setArrozEnKg(o.arrozEnKg !== false);
             this.setFrescoTransformadoEnCero(o.frescoTransformadoEnCero !== false);
+            this.aplicarTamGuardado(o);
             const next = {};
             (Array.isArray(o.filasOcultas) ? o.filasOcultas : []).forEach((id) => {
               if (id && id !== 'pollo_fresco' && id !== 'pato_fresco') next[String(id)] = 1;
@@ -21634,6 +21701,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.mostrarIngresosTransformar = localStorage.getItem('inventario-transformar-ingresos') !== '0';
             this.arrozEnKg = localStorage.getItem('inventario-transformar-arroz-kg') !== '0';
             this.frescoTransformadoEnCero = localStorage.getItem('inventario-tabla-fresco-en-cero') !== '0';
+            this.aplicarTamGuardado({
+              tamLetras: localStorage.getItem('inventario-tabla-tam-letras'),
+              tamNumeros: localStorage.getItem('inventario-tabla-tam-numeros'),
+              tamImpresion: localStorage.getItem('inventario-tabla-tam-impresion')
+            });
             const rawOcultas = localStorage.getItem('inventario-tabla-filas-ocultas');
             if (rawOcultas) {
               const ids = JSON.parse(rawOcultas);
@@ -21669,6 +21741,81 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             localStorage.setItem('inventario-transformar-ingresos', this.mostrarIngresosTransformar ? '1' : '0');
           } catch (e) {}
           this.anotarVista();
+        },
+
+        opcionesTamTabla() {
+          return [
+            { id: 'letras', nombre: 'Letras de la tabla' },
+            { id: 'numeros', nombre: 'Números de la tabla' },
+            { id: 'impresion', nombre: 'Impresión (letras y números)' }
+          ];
+        },
+
+        pasosDeTam(id) {
+          if (id === 'numeros') return [17, 20, 23, 26, 30];
+          if (id === 'impresion') return [100, 120, 140, 160];
+          return [13, 15, 17, 20, 23];
+        },
+
+        valorTam(id) {
+          if (id === 'numeros') return this.tamNumeros;
+          if (id === 'impresion') return this.tamImpresion;
+          return this.tamLetras;
+        },
+
+        etiquetaTamTabla(id) {
+          const v = this.valorTam(id);
+          return id === 'impresion' ? v + '%' : v + ' px';
+        },
+
+        tamEnTope(id, delta) {
+          const pasos = this.pasosDeTam(id);
+          const i = pasos.indexOf(Number(this.valorTam(id)));
+          if (delta < 0) return i <= 0;
+          return i < 0 || i >= pasos.length - 1;
+        },
+
+        moverTamTabla(id, delta) {
+          const pasos = this.pasosDeTam(id);
+          const i = Math.max(0, pasos.indexOf(Number(this.valorTam(id))));
+          const next = pasos[Math.min(pasos.length - 1, Math.max(0, i + delta))];
+          if (next === Number(this.valorTam(id))) return;
+          if (id === 'numeros') this.tamNumeros = next;
+          else if (id === 'impresion') this.tamImpresion = next;
+          else this.tamLetras = next;
+          this.guardarTamTabla();
+        },
+
+        guardarTamTabla() {
+          try {
+            localStorage.setItem('inventario-tabla-tam-letras', String(this.tamLetras));
+            localStorage.setItem('inventario-tabla-tam-numeros', String(this.tamNumeros));
+            localStorage.setItem('inventario-tabla-tam-impresion', String(this.tamImpresion));
+          } catch (e) {}
+          this.anotarVista();
+        },
+
+        aplicarTamGuardado(o) {
+          const tomar = (valor, id) => {
+            const n = Number(valor);
+            return this.pasosDeTam(id).includes(n) ? n : null;
+          };
+          const letras = tomar(o && o.tamLetras, 'letras');
+          const numeros = tomar(o && o.tamNumeros, 'numeros');
+          const impresion = tomar(o && o.tamImpresion, 'impresion');
+          if (letras != null) this.tamLetras = letras;
+          if (numeros != null) this.tamNumeros = numeros;
+          if (impresion != null) this.tamImpresion = impresion;
+          if (letras == null && numeros == null && impresion == null) return;
+          try {
+            localStorage.setItem('inventario-tabla-tam-letras', String(this.tamLetras));
+            localStorage.setItem('inventario-tabla-tam-numeros', String(this.tamNumeros));
+            localStorage.setItem('inventario-tabla-tam-impresion', String(this.tamImpresion));
+          } catch (e) {}
+        },
+
+        estiloTamTabla() {
+          return '--tam-letras:' + this.tamLetras + 'px;--tam-numeros:' + this.tamNumeros + 'px';
         },
 
         setOcultarSaldoYConteo(ocultar) {
