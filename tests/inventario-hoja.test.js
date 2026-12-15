@@ -576,6 +576,19 @@ test('la conversión de arroz descuenta kilos del origen y conserva las porcione
     expect(app.construirProcedimientoSaldoReal(arroz)).toMatchObject({ ingresoTotal: 1.375, quedaSaldoReal: 1.375, cuadra: true });
 });
 
+test('la hoja declara el A4 y las páginas pares e impares de la doble cara', () => {
+    const app = crearApp();
+    pintar(app, [mov('pierna-pollo', 'ingreso', 1, hora('09:00'))]);
+    const horizontal = app.documentoImpresionHoja('horizontal');
+    const vertical = app.documentoImpresionHoja('vertical');
+    expect(horizontal).toContain('size: A4 landscape');
+    expect(vertical).toContain('size: A4 portrait');
+    [horizontal, vertical].forEach((html) => {
+        expect(html).toContain('@page :left');
+        expect(html).toContain('@page :right');
+    });
+});
+
 test('la impresión respeta las columnas, los indicadores y las filas ocultas de la configuración', () => {
     const app = crearApp();
     pintar(app, [mov('pierna-pollo', 'ingreso', 40, hora('09:00'))]);

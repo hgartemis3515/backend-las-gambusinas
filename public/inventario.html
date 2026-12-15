@@ -8564,6 +8564,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
       <div>
         <h2 class="sec-title text-base">Imprimir inventario</h2>
         <p class="text-xs text-[#a0a0b8] mt-1">Elige la hoja. Las letras y los números salen al tamaño de impresión que dejaste en Configuración.</p>
+        <p class="text-xs text-[#a0a0b8] mt-1">La doble cara se marca en el cuadro del navegador, en «Imprimir en ambos lados». En horizontal, voltear por el borde corto.</p>
         <p class="text-xs text-[#d4af37] font-bold mt-1" x-text="'Impresión al ' + tamImpresion + '%'"></p>
       </div>
       <div class="grid grid-cols-2 gap-3">
@@ -13938,13 +13939,21 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const marco = document.createElement('iframe');
             marco.id = 'marco-impresion-hoja';
             marco.setAttribute('aria-hidden', 'true');
-            marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+            const apaisada = orientacion !== 'vertical';
+            // Un marco de 0 px no tiene hoja A4. Chrome manda el trabajo sin ese tamaño y la impresora ignora la doble cara.
+            marco.style.cssText = 'position:fixed;left:-10000px;top:0;border:0;width:' + (apaisada ? '297mm' : '210mm') + ';height:' + (apaisada ? '210mm' : '297mm') + ';';
+            let limpiarTimer = 0;
+            const limpiar = () => {
+              clearTimeout(limpiarTimer);
+              if (marco.parentNode) marco.remove();
+            };
             marco.onload = () => {
               const w = marco.contentWindow;
               if (!w) return;
+              w.addEventListener('afterprint', limpiar);
               w.focus();
               w.print();
-              setTimeout(() => { if (marco.parentNode) marco.remove(); }, 60000);
+              limpiarTimer = setTimeout(limpiar, 180000);
             };
             marco.srcdoc = html;
             document.body.appendChild(marco);
@@ -14179,6 +14188,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           const pxi = (n) => (Math.round(n * escalaImp * 10) / 10) + 'px';
           const css = `
             @page { size: ${vertical ? 'A4 portrait' : 'A4 landscape'}; margin: ${vertical ? '8mm 6mm 10mm' : '7mm 6mm 9mm'}; }
+            @page :left { margin-left: ${vertical ? '12mm' : '10mm'}; margin-right: 6mm; }
+            @page :right { margin-left: 6mm; margin-right: ${vertical ? '12mm' : '10mm'}; }
             * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             html, body { margin: 0; padding: 0; background: #fff; color: #14141f; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: ${pxi(9.5)}; }
             .cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2.5px solid #b8932a; padding-bottom: 5px; margin-bottom: 6px; }
