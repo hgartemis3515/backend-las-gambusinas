@@ -32,25 +32,58 @@ async function consultarPadron(tipo, numero, deps = {}) {
 
     const fetchImpl = deps.fetchImpl || fetch;
     try {
-        const res = await fetchImpl(`${String(base).replace(/\/$/, '')}/${tipoDoc}/${numDoc}`, {
-            signal: AbortSignal.timeout(2500),
+        const res = await fetchImpl(urlPadron(base, tipoDoc, numDoc), {
+            signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) return vacio;
         const data = await res.json();
-        const nombre = String(data.nombre || data.razonSocial || '').trim();
-        return {
+        if (data && data.success === false) return vacio;
+        const nombre = nombreDe(tipoDoc, data);
+        const direccion = direccionDe(data);
+        const ficha = {
             tipoDoc,
             numDoc,
             nombre,
-            direccion: String(data.direccion || '').trim(),
+            direccion,
             estado: data.estado || null,
             condicion: data.condicion || null,
-            validacionPadron: nombre && fiscalOk(data) ? 'ok' : 'pendiente',
+            validacionPadron: 'pendiente',
             encontrado: Boolean(nombre),
         };
+        if (!nombre) return ficha;
+        ficha.validacionPadron = tipoDoc === '1' || fiscalOk(data) ? 'ok' : 'pendiente';
+        return ficha;
     } catch {
         return vacio;
     }
+}
+
+/** apisperu: /api/v1/dni|ruc/{numero}?token=. Otro padrón: /{tipo}/{numero}. */
+function urlPadron(base, tipoDoc, numDoc) {
+    const raiz = String(base).replace(/\/$/, '');
+    if (/dniruc\.apisperu\.com/i.test(raiz)) {
+        const url = new URL(`${raiz}/${tipoDoc === '1' ? 'dni' : 'ruc'}/${numDoc}`);
+        const token = process.env.FACTURACION_PADRON_TOKEN;
+        if (token) url.searchParams.set('token', token);
+        return url;
+    }
+    return `${raiz}/${tipoDoc}/${numDoc}`;
+}
+
+function nombreDe(tipoDoc, data) {
+    if (tipoDoc === '1') {
+        return [data.nombres, data.apellidoPaterno, data.apellidoMaterno]
+            .map((parte) => String(parte || '').trim())
+            .filter(Boolean)
+            .join(' ');
+    }
+    return String(data.razonSocial || data.nombre || data.nombreComercial || '').trim();
+}
+
+function direccionDe(data) {
+    const texto = String(data.direccion || '').trim();
+    if (!texto || texto === '-' || texto === '--') return '';
+    return texto;
 }
 
 /** Un padrón caído o un RUC no habido no rechaza el cobro: queda pendiente. */

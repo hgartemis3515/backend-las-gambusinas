@@ -80,13 +80,13 @@ function subtotal(tax, id, nombre, tipo, base, monto, percent) {
 /** @param {import('xmlbuilder2').XMLBuilder} linea @param {Object} item */
 function tributos(linea, item) {
     const tax = linea.ele('cac:TaxTotal');
-    tax.ele('cbc:TaxAmount', { currencyID: 'PEN' }).txt(n2(item.igv));
-    if (Number(item.gravadas) > 0 || Number(item.igv) > 0) subtotal(tax, '1000', 'IGV', 'VAT', item.gravadas, item.igv, item.porcentajeIgv);
+    const igv = Number(item.igv) || 0;
+    const gravadas = Number(item.gravadas) || 0;
+    tax.ele('cbc:TaxAmount', { currencyID: 'PEN' }).txt(n2(igv));
+    const tasa = item.porcentajeIgv == null ? 10.5 : item.porcentajeIgv;
+    subtotal(tax, '1000', 'IGV', 'VAT', gravadas, igv, tasa);
     if (Number(item.exoneradas) > 0) subtotal(tax, '9997', 'EXO', 'VAT', item.exoneradas, 0, 0);
     if (Number(item.inafectas) > 0) subtotal(tax, '9998', 'INA', 'FRE', item.inafectas, 0, 0);
-    if (!Number(item.gravadas) && !Number(item.igv) && !Number(item.exoneradas) && !Number(item.inafectas)) {
-        subtotal(tax, '1000', 'IGV', 'VAT', 0, 0, item.porcentajeIgv);
-    }
 }
 
 /** @param {import('xmlbuilder2').XMLBuilder} linea @param {Object} item */

@@ -1,0 +1,82 @@
+{
+  "stamp": "2026-12-17T22-45-19-445Z",
+  "ruc": "10754881394",
+  "resultados": [
+    {
+      "flujo": "factura-gravada",
+      "id": "F001-47519448",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-47519448, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519448-cdr.xml"
+    },
+    {
+      "flujo": "nc-factura",
+      "id": "FC01-47519449",
+      "codigo": "0",
+      "descripcion": "La Nota de Credito numero FC01-47519449, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\FC01-47519449-cdr.xml"
+    },
+    {
+      "flujo": "factura-exonerada",
+      "id": "F001-47519450",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-47519450, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519450-cdr.xml"
+    },
+    {
+      "flujo": "factura-inafecta",
+      "id": "F001-47519451",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-47519451, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519451-cdr.xml"
+    },
+    {
+      "flujo": "factura-gratuita",
+      "id": "F001-47519452",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-47519452, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519452-cdr.xml"
+    },
+    {
+      "flujo": "factura-descuento",
+      "id": "F001-47519453",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-47519453, ha sido aceptada",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519453-cdr.xml"
+    },
+    {
+      "flujo": "boletas-rc",
+      "id": "RC-20261217-19449",
+      "codigo": "0",
+      "descripcion": "El Resumen diario RC-20261217-19449, ha sido aceptado",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\RC-20261217-19449-cdr.xml",
+      "documentos": [
+        "B001-47519454",
+        "B001-47519455",
+        "B001-47519456",
+        "B001-47519457",
+        "B001-47519458"
+      ]
+    },
+    {
+      "flujo": "nc-boleta-rc",
+      "id": "RC-20261217-19450",
+      "codigo": "0",
+      "descripcion": "El Resumen diario RC-20261217-19450, ha sido aceptado",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\RC-20261217-19450-cdr.xml",
+      "documento": "BC01-47519459"
+    },
+    {
+      "flujo": "factura-para-baja",
+      "id": "F001-47519460",
+      "codigo": "0",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\F001-47519460-cdr.xml"
+    },
+    {
+      "flujo": "baja",
+      "id": "RA-20261217-19451",
+      "codigo": "0",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T22-45-19-445Z\\RA-20261217-19451-cdr.xml"
+    }
+  ]
+}
