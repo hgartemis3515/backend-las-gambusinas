@@ -9604,7 +9604,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <div x-show="tabConfig === 'mozos'" class="space-y-4">
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
             <h3 class="sec-title text-sm">Stock en Mozos</h3>
-            <p class="text-xs text-[#a0a0b8]">Un plato puede mostrar el stock de varios productos. La abreviación acorta el nombre en Mozos: pollo se ve como poll. La app solo consulta los productos habilitados.</p>
+            <p class="text-xs text-[#a0a0b8]">Un plato puede mostrar el stock de varios productos. Con abreviación se ve la abreviatura y después la cantidad: Pe 0- Pie 0. Sin abreviación sigue siendo Stc:0.</p>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <label class="flex items-center gap-2 text-sm text-white cursor-pointer">
                 <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :checked="stockMozos.mostrar" @change="guardarMostrarStockMozos($event.target.checked)">
