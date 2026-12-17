@@ -1,6 +1,6 @@
 'use strict';
 
-const { proyectarStock, completarClaves, saldoParaMozos, clavesPedido } = require('../src/utils/inventarioStockOperativo');
+const { proyectarStock, completarClaves, saldoParaMozos, clavesPedido, aplicarFamiliasStock } = require('../src/utils/inventarioStockOperativo');
 
 function armar(extra) {
     return proyectarStock({
@@ -66,6 +66,31 @@ test('mozos usa el cocido si existe y el crudo si no', () => {
         disponible: true,
         partes: [{ tipo: 'crudo', texto: '0', queda: 0 }]
     })).toMatchObject({ texto: '0', enCero: true });
+});
+
+test('la pieza de panceta muestra el cocido, que es el cuadro del inventario', () => {
+    const items = proyectarStock({
+        filas: [
+            { rubro: 'trozo-panceta', nombre: 'Pieza de panceta', tipoProducto: 'crudo', queda: 0, sinTope: 0, ajusteEmergencia: 0 },
+            { rubro: 'trozo-panceta', nombre: 'Pieza de panceta', tipoProducto: 'cocido', queda: 4, sinTope: 4, ajusteEmergencia: 0 }
+        ],
+        opciones: [{ clave: 'trozo-panceta', tieneCocido: false }],
+        productos: [],
+        grupos: [],
+        excluir: new Set()
+    });
+    expect(items.find((i) => i.clave === 'trozo-panceta').texto).toBe('4');
+});
+
+test('un producto suelto pasa a Bebidas con el nombre de la categoría', () => {
+    const items = aplicarFamiliasStock([
+        { clave: 'gaseosa-inca-kola-1-2-litro', nombre: 'Inca Kola 1/2 litro', familiaId: 'suelto', familia: 'Suelto' }
+    ], {
+        nombres: { bebidas: 'Bebidas' },
+        propias: [],
+        miembros: { 'gaseosa-inca-kola-1-2-litro': 'bebidas' }
+    }, [{ id: 'bebidas', nombre: 'Bebidas' }]);
+    expect(items[0]).toMatchObject({ familiaId: 'bebidas', familia: 'Bebidas' });
 });
 
 test('las claves repetidas no desplazan a las que van después', () => {

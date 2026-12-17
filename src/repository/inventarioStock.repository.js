@@ -9,7 +9,8 @@ const { marcarStock, revisionActual } = require('../utils/inventarioStockAviso')
 const {
     proyectarStock,
     completarClaves,
-    familiasDe,
+    aplicarFamiliasStock,
+    familiasAjustadas,
     claveStockValida,
     clavesPedido
 } = require('../utils/inventarioStockOperativo');
@@ -20,8 +21,12 @@ const Plato = require('../database/models/plato.model');
 const CLAVE_PANEL = 'stock-panel:';
 const CLAVE_MOZOS = 'stock-mozos';
 const CLAVE_COCINA = 'stock-cocina';
+const CLAVE_FAMILIAS = 'stock-familias';
+const CLAVE_MODAL = 'stock-modal-cocina';
 const MAX_PANEL = 80;
 const MAX_MOZOS = 400;
+const TAMS_LETRA_MODAL = [16, 18, 22, 26, 32];
+const TAMS_NUMERO_MODAL = [20, 28, 36, 48];
 
 let cache = null;
 let inflight = null;
@@ -38,6 +43,124 @@ function excluirClaves() {
     return set;
 }
 
+function slugFamilia(nombre) {
+    return String(nombre || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+}
+
+function idsFamiliaBase() {
+    return new Set(GRUPOS.map((g) => g.id).concat(['suelto']));
+}
+
+function ajusteFamiliasVacio() {
+    return { nombres: {}, propias: [], miembros: {} };
+}
+
+async function leerAjusteFamilias() {
+    const doc = await MapaSemantico.findOne({ clave: CLAVE_FAMILIAS }).select('vista').lean();
+    const vista = doc && doc.vista && typeof doc.vista === 'object' ? doc.vista : {};
+    const base = idsFamiliaBase();
+    const propias = [];
+    const vistos = new Set();
+    (Array.isArray(vista.propias) ? vista.propias : []).forEach((raw) => {
+        const id = slugFamilia(raw && (raw.id || raw.nombre));
+        const nombre = String(raw && raw.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (!id || !nombre || base.has(id) || vistos.has(id)) return;
+        vistos.add(id);
+        propias.push({ id, nombre });
+    });
+    const conocidas = new Set(base);
+    propias.forEach((f) => conocidas.add(f.id));
+    const nombres = {};
+    const srcNombres = vista.nombres && typeof vista.nombres === 'object' ? vista.nombres : {};
+    Object.keys(srcNombres).forEach((id) => {
+        if (!conocidas.has(id)) return;
+        const nombre = String(srcNombres[id] || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (nombre) nombres[id] = nombre;
+    });
+    const miembros = {};
+    const srcMiembros = vista.miembros && typeof vista.miembros === 'object' ? vista.miembros : {};
+    Object.keys(srcMiembros).forEach((clave) => {
+        const id = String(srcMiembros[clave] || '').trim().toLowerCase();
+        if (!claveStockValida(clave) || !conocidas.has(id)) return;
+        miembros[clave] = id;
+    });
+    return { nombres, propias, miembros };
+}
+
+async function guardarAjusteFamilias(ajuste) {
+    await MapaSemantico.findOneAndUpdate(
+        { clave: CLAVE_FAMILIAS },
+        { $set: { vista: ajuste } },
+        { upsert: true }
+    );
+    marcarStock();
+}
+
+async function guardarFamiliasStock(body) {
+    const actual = await leerAjusteFamilias();
+    const src = body || {};
+    const base = idsFamiliaBase();
+    if (src.crear && src.crear.nombre) {
+        const nombre = String(src.crear.nombre).trim().replace(/\s+/g, ' ').slice(0, 40);
+        let id = slugFamilia(nombre);
+        if (!nombre || !id) {
+            const err = new Error('Escribe el nombre de la categoría');
+            err.statusCode = 400;
+            throw err;
+        }
+        let n = 2;
+        const ocupados = new Set(base);
+        actual.propias.forEach((f) => ocupados.add(f.id));
+        while (ocupados.has(id)) id = slugFamilia(nombre).slice(0, 20) + '-' + n++;
+        actual.propias.push({ id, nombre });
+        actual.nombres[id] = nombre;
+    }
+    if (src.renombrar && src.renombrar.id) {
+        const id = String(src.renombrar.id).trim().toLowerCase();
+        const nombre = String(src.renombrar.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        const propia = actual.propias.find((f) => f.id === id);
+        const conocida = base.has(id) || propia;
+        if (!conocida || !nombre) {
+            const err = new Error('Esa categoría no se puede renombrar');
+            err.statusCode = 400;
+            throw err;
+        }
+        actual.nombres[id] = nombre;
+        if (propia) propia.nombre = nombre;
+    }
+    if (src.eliminar) {
+        const id = String(src.eliminar).trim().toLowerCase();
+        if (base.has(id)) {
+            const err = new Error('Esa categoría es del inventario. Puedes renombrarla o sacar sus productos.');
+            err.statusCode = 400;
+            throw err;
+        }
+        actual.propias = actual.propias.filter((f) => f.id !== id);
+        delete actual.nombres[id];
+        Object.keys(actual.miembros).forEach((clave) => {
+            if (actual.miembros[clave] === id) delete actual.miembros[clave];
+        });
+    }
+    if (src.poner && src.poner.familiaId) {
+        const id = String(src.poner.familiaId).trim().toLowerCase();
+        const conocida = base.has(id) || actual.propias.some((f) => f.id === id);
+        if (!conocida) {
+            const err = new Error('Elige una categoría que exista');
+            err.statusCode = 400;
+            throw err;
+        }
+        (Array.isArray(src.poner.claves) ? src.poner.claves : []).slice(0, 80).forEach((raw) => {
+            const clave = String(raw || '').trim().toLowerCase();
+            if (!claveStockValida(clave)) return;
+            actual.miembros[clave] = id;
+        });
+    }
+    await guardarAjusteFamilias(actual);
+    return stockCocina();
+}
+
 async function calcular() {
     const { desde, hasta } = rangoHoy();
     const [libro, productos] = await Promise.all([
@@ -49,17 +172,18 @@ async function calcular() {
         const clave = f && (f.rubro || f.plato);
         if (clave && esRubroRetirado(clave)) fuera.add(clave);
     });
-    const items = proyectarStock({
+    const ajuste = await leerAjusteFamilias();
+    const items = aplicarFamiliasStock(proyectarStock({
         filas: libro.filas,
         opciones: libro.cocidoOpciones,
         productos,
         grupos: GRUPOS,
         excluir: fuera
-    });
+    }), ajuste, GRUPOS);
     return {
         dia: ymdOperativo(),
         items,
-        familias: familiasDe(items, GRUPOS)
+        familias: familiasAjustadas(items, GRUPOS, ajuste)
     };
 }
 
@@ -458,8 +582,76 @@ function armarStockCocina(base, filas) {
     return { editor, items };
 }
 
+function colorHexModal(valor) {
+    const s = String(valor || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : '';
+}
+
+function tamModal(lista, valor, fallback) {
+    const n = Number(valor);
+    return lista.includes(n) ? n : fallback;
+}
+
+function modalCapaVacia() {
+    return {
+        tamNombre: 18,
+        tamNumero: 28,
+        colorLetra: '#f4f1ea',
+        colorCuadro: '#14141f',
+        colorNumero: '',
+        columnas: 0
+    };
+}
+
+function sanearCapaModal(raw, base) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    if (src.tamNombre != null) out.tamNombre = tamModal(TAMS_LETRA_MODAL, src.tamNombre, base.tamNombre);
+    if (src.tamNumero != null) out.tamNumero = tamModal(TAMS_NUMERO_MODAL, src.tamNumero, base.tamNumero);
+    if (src.colorLetra != null) out.colorLetra = colorHexModal(src.colorLetra) || base.colorLetra;
+    if (src.colorCuadro != null) out.colorCuadro = colorHexModal(src.colorCuadro) || base.colorCuadro;
+    if (src.colorNumero != null) out.colorNumero = colorHexModal(src.colorNumero);
+    if (src.columnas != null) {
+        const n = Number(src.columnas);
+        out.columnas = n === 2 || n === 3 || n === 4 ? n : 0;
+    }
+    return out;
+}
+
+function sanearVistaModal(raw) {
+    const base = {
+        orden: [],
+        ocultos: [],
+        modal: modalCapaVacia(),
+        cuadros: {}
+    };
+    const src = raw && typeof raw === 'object' ? raw : {};
+    base.orden = (Array.isArray(src.orden) ? src.orden : []).map(String).filter((c) => claveStockValida(c)).slice(0, MAX_MOZOS);
+    base.ocultos = (Array.isArray(src.ocultos) ? src.ocultos : []).map(String).filter((c) => claveStockValida(c)).slice(0, MAX_MOZOS);
+    base.modal = { ...base.modal, ...sanearCapaModal(src.modal, base.modal) };
+    const cuadros = {};
+    const srcCuadros = src.cuadros && typeof src.cuadros === 'object' ? src.cuadros : {};
+    Object.keys(srcCuadros).slice(0, MAX_MOZOS).forEach((clave) => {
+        if (!claveStockValida(clave)) return;
+        const capa = sanearCapaModal(srcCuadros[clave], base.modal);
+        if (Object.keys(capa).length) cuadros[clave] = capa;
+    });
+    base.cuadros = cuadros;
+    return base;
+}
+
+async function leerVistaModal() {
+    const doc = await MapaSemantico.findOne({ clave: CLAVE_MODAL }).select('vista').lean();
+    if (!doc || doc.vista == null) return null;
+    return sanearVistaModal(doc.vista);
+}
+
 async function stockCocina() {
-    const [base, filas] = await Promise.all([stockOperativo(null), leerFilasCocina()]);
+    const [base, filas, modal] = await Promise.all([
+        stockOperativo(null),
+        leerFilasCocina(),
+        leerVistaModal()
+    ]);
     const vista = armarStockCocina(base, filas);
     return {
         success: true,
@@ -468,8 +660,26 @@ async function stockCocina() {
         actualizado: base.actualizado,
         familias: base.familias,
         items: vista.items,
-        filas: vista.editor
+        filas: vista.editor,
+        modal: modal || sanearVistaModal({}),
+        modalGuardado: !!modal
     };
+}
+
+async function guardarVistaModal(body) {
+    const limpia = sanearVistaModal(body || {});
+    await MapaSemantico.findOneAndUpdate(
+        { clave: CLAVE_MODAL },
+        { $set: { vista: limpia } },
+        { upsert: true }
+    );
+    marcarStock();
+    logger.info('Vista del modal Stock de cocina actualizada', {
+        orden: limpia.orden.length,
+        ocultos: limpia.ocultos.length,
+        cuadros: Object.keys(limpia.cuadros).length
+    });
+    return stockCocina();
 }
 
 async function guardarFilaCocina(body) {
@@ -507,5 +717,7 @@ module.exports = {
     stockMozos,
     guardarConfigMozos,
     stockCocina,
-    guardarFilaCocina
+    guardarFilaCocina,
+    guardarFamiliasStock,
+    guardarVistaModal
 };

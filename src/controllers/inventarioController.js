@@ -446,6 +446,22 @@ router.put('/inventario/stock-mozos', adminAuth, checkPermission('ver-inventario
     }
 });
 
+router.put('/inventario/stock-familias', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.guardarFamiliasStock(req.body || {}));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-modal', adminAuth, puedeVerStock, async (req, res) => {
+    try {
+        res.json(await stockOp.guardarVistaModal(req.body || {}));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.get('/inventario/stock-cocina', adminAuth, puedeVerStock, async (req, res) => {
     try {
         res.json(await stockOp.stockCocina());

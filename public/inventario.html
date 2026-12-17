@@ -9604,7 +9604,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <div x-show="tabConfig === 'mozos'" class="space-y-4">
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
             <h3 class="sec-title text-sm">Stock en Mozos</h3>
-            <p class="text-xs text-[#a0a0b8]">Un plato puede mostrar el stock de varios productos. Con abreviación se ve la abreviatura y después la cantidad: Pe 0- Pie 0. Sin abreviación sigue siendo Stc:0.</p>
+            <p class="text-xs text-[#a0a0b8]">Un plato puede mostrar el stock de varios productos. Si el producto tiene abreviación, en Mozos se ve la abreviatura y después la cantidad: Pe 0 - Pie 0. Si no tiene, sigue siendo Stc:0.</p>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <label class="flex items-center gap-2 text-sm text-white cursor-pointer">
                 <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :checked="stockMozos.mostrar" @change="guardarMostrarStockMozos($event.target.checked)">
@@ -9616,8 +9616,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </div>
             </div>
             <div x-show="stockMozos.estilo !== 'modal'" class="flex flex-wrap gap-2">
-              <button type="button" @click="guardarEstiloMozos({ conAbreviatura: false })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="!stockMozos.conAbreviatura ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Solo Stc:0</button>
-              <button type="button" @click="guardarEstiloMozos({ conAbreviatura: true })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.conAbreviatura ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Con abreviación</button>
               <button type="button" @click="guardarEstiloMozos({ cero: 'rojo' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.cero !== 'parpadeo' ? 'bg-rose-700 text-white' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Cero en rojo</button>
               <button type="button" @click="guardarEstiloMozos({ cero: 'parpadeo' })" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="stockMozos.cero === 'parpadeo' ? 'bg-rose-700 text-white' : 'bg-[#1c1c2b] text-white border border-[#26263a]'">Cero parpadea</button>
             </div>

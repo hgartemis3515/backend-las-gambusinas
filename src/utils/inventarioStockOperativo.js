@@ -87,7 +87,8 @@ function proyectarStock({ filas, opciones, productos, grupos, excluir }) {
     porClave.forEach((tipos, clave) => {
         const op = porOpcion[clave] || {};
         const propio = porProducto[clave] || {};
-        const muestra = tiposVisibles(op);
+        // El cuadro de Pieza de panceta y las ventas usan el cocido. El crudo de esa fila queda en 0.
+        const muestra = clave === 'trozo-panceta' ? ['cocido'] : tiposVisibles(op);
         const desglose = muestra.length > 1;
         const partes = muestra.map((tipo) => {
             const celda = textoTipo(tipos[tipo]);
@@ -158,6 +159,40 @@ function familiasDe(items, grupos) {
     return Array.from(map.values()).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
 }
 
+/** Mueve productos sueltos a una familia y aplica nombres creados en cocina. */
+function aplicarFamiliasStock(items, ajuste, grupos) {
+    const base = new Map((grupos || []).filter((g) => g && g.id).map((g) => [g.id, g.nombre || g.id]));
+    base.set('suelto', 'Suelto');
+    const propias = new Map(((ajuste && ajuste.propias) || []).filter((f) => f && f.id).map((f) => [f.id, f.nombre || f.id]));
+    const nombres = (ajuste && ajuste.nombres) || {};
+    const miembros = (ajuste && ajuste.miembros) || {};
+    const conocida = (id) => base.has(id) || propias.has(id);
+    (items || []).forEach((it) => {
+        if (!it || !it.clave) return;
+        const destino = miembros[it.clave];
+        if (destino && conocida(destino)) it.familiaId = destino;
+        const id = it.familiaId || 'suelto';
+        it.familia = nombres[id] || propias.get(id) || base.get(id) || it.familia || (id === 'suelto' ? 'Suelto' : id);
+    });
+    return items;
+}
+
+function familiasAjustadas(items, grupos, ajuste) {
+    const lista = familiasDe(items, grupos);
+    const map = new Map(lista.map((f) => [f.id, { id: f.id, nombre: f.nombre, propia: false }]));
+    ((ajuste && ajuste.propias) || []).forEach((f) => {
+        if (!f || !f.id) return;
+        const prev = map.get(f.id) || { id: f.id, nombre: f.nombre || f.id };
+        map.set(f.id, { id: f.id, nombre: f.nombre || prev.nombre, propia: true });
+    });
+    const nombres = (ajuste && ajuste.nombres) || {};
+    return Array.from(map.values()).map((f) => ({
+        id: f.id,
+        nombre: nombres[f.id] || f.nombre,
+        propia: f.propia === true
+    })).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+}
+
 function claveStockValida(clave) {
     return CLAVE_RE.test(String(clave || ''));
 }
@@ -181,6 +216,8 @@ module.exports = {
     proyectarStock,
     completarClaves,
     familiasDe,
+    aplicarFamiliasStock,
+    familiasAjustadas,
     claveStockValida,
     noDisponible,
     textoTipo,
