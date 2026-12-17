@@ -93,3 +93,13 @@ test('Tabla 2 muestra por defecto los siete encabezados y los colores de la hoja
         expect(atributos.match(/class="([^"]+)"/)[1].split(' ')).toContain(clases[i]);
     });
 });
+
+test('Tabla 2 tiene botón Editar, modal de administración y pestaña de configuración', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    expect(html).toContain('@click="abrirAdminTabla2()"');
+    expect(html).toContain('t2Admin.abierto');
+    expect(html).toContain("tabConfig = 'tabla2'");
+    expect(html).toContain('opcionesTamTabla2()');
+    expect(html).toContain('setColorFamiliaTabla2');
+    expect(html).toContain('estiloTamTabla2()');
+});

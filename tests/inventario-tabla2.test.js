@@ -428,8 +428,9 @@ test('sanearProductoT2 acepta nombres de hasta 80 caracteres y rechaza el exceso
     expect(() => sanearProductoT2({ nombre: 'A'.repeat(81) })).toThrow(expect.objectContaining({ statusCode: 400 }));
 });
 
-test('sanearProductoT2 asigna la familia otros cuando no reconoce la familia', () => {
-    expect(sanearProductoT2({ nombre: 'Insumo', familia: 'desconocida' }).familia).toBe('otros');
+test('sanearProductoT2 acepta familias personalizadas con slug válido', () => {
+    expect(sanearProductoT2({ nombre: 'Insumo', familia: 'especias' }).familia).toBe('especias');
+    expect(sanearProductoT2({ nombre: 'Insumo', familia: 'DESCONOCIDA!!' }).familia).toBe('otros');
 });
 
 test('sanearProductoT2 usa unidad und por defecto', () => {

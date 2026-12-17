@@ -68,7 +68,10 @@ function sanearProductoT2(raw) {
     const familiaRaw = raw.familia === undefined || raw.familia === null || raw.familia === ''
         ? 'otros'
         : stringValidado(raw.familia, 'La familia', 40);
-    const familia = Object.prototype.hasOwnProperty.call(FAMILIAS_T2, familiaRaw) ? familiaRaw : 'otros';
+    // Familias de fábrica o cualquier slug válido (permite personalizar grupos nuevos).
+    const familia = Object.prototype.hasOwnProperty.call(FAMILIAS_T2, familiaRaw) || PATRON_CLAVE.test(familiaRaw)
+        ? familiaRaw
+        : 'otros';
     const unidad = stringValidado(raw.unidad, 'La unidad', 20, { predeterminado: 'und' }) || 'und';
     const presentacion = stringValidado(raw.presentacion, 'La presentación', 120);
     const stockMinimo = raw.stockMinimo === undefined || raw.stockMinimo === null || raw.stockMinimo === ''
