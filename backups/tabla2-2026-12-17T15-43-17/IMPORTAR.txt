@@ -1,0 +1,14 @@
+Copia Inventario Tabla 2 — Las Gambusinas
+========================================
+
+Contenido:
+- meta.json
+- inventario_mapas.json   (t2-productos, t2-recetas, tablas/nombres)
+- inventario_t2_movimientos.json
+
+En la otra PC (backend con Mongo apuntando a su DB):
+1) Descomprimir esta carpeta en Backend-LasGambusinas/backups/
+2) Desde la raíz del backend:
+   node scripts/importar-tabla2.js backups/<esta-carpeta>
+
+El import reemplaza mapas t2-* / tablas y todos los movimientos T2.
