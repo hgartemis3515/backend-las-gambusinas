@@ -1,5 +1,7 @@
 # Plan: cantidad de inventario debajo del plato en mozos
 
+> **Superado por la implementación de `stock-mozos`.** No se escribe `plato.stock` ni existe el evento `inventario:stock`. El admin vincula plato → producto en inventario.html → Configuración → Mozos (hasta 8 por plato, 400 en total; `src/repository/inventarioStock.repository.js:24,272,376`). La app pide `GET /api/inventario/stock-mozos` al recibir `inventario:stock-actualizado` y usa el saldo cocido si existe (`src/utils/inventarioStockOperativo.js:32-44`). Ver `DOC_INVENTARIO_PANTALLA.md` §7.1.
+
 Fecha: 24 de octubre de 2026.  
 Estado: solo plan. No implementar hasta que se pida.
 

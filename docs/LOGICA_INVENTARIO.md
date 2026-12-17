@@ -11,6 +11,8 @@ El inventario tenía **dos cuentas distintas**: el servidor llevaba una y la pan
 
 Ahora hay **una sola cuenta**, en `src/utils/inventarioLibro.js`. Recorre en orden de hora todos los movimientos y ventas, día por día, y la pantalla solo muestra el resultado.
 
+Tabla 2 (insumos) no entra en Queda ni en el stock de cocina o mozos: lleva su propia cuenta en `src/utils/inventarioTabla2.js` y su colección `inventario_t2_movimientos`, y no emite `inventario:stock-actualizado`.
+
 | Comprobación con tus datos reales (10 al 17 de noviembre) | Antes | Ahora |
 | --- | --- | --- |
 | Saldo anterior de hoy = Queda de ayer | 89 filas no cuadraban | 651 de 651 cuadran |

@@ -50,4 +50,17 @@ function vigilarDia() {
 
 vigilarDia();
 
-module.exports = { marcarStock, revisionActual, EVENTO };
+function avisarVisible() {
+    const io = global.io;
+    if (!io || typeof io.of !== 'function') return;
+    const en = new Date().toISOString();
+    for (const ns of ['/cocina', '/mozos']) {
+        try {
+            io.of(ns).emit('inventario:stock-visible', { en });
+        } catch (error) {
+            logger.error('No se pudo emitir inventario:stock-visible', { ns, error: error.message });
+        }
+    }
+}
+
+module.exports = { marcarStock, revisionActual, EVENTO, avisarVisible };

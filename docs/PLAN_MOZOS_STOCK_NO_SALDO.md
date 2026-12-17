@@ -1,5 +1,7 @@
 # Plan: en mozos se ve el stock, no el saldo
 
+> **Superado por la implementación de `stock-mozos`.** Los cortes quedaron así: bajo = más de 0 y hasta 2 (`src/utils/inventarioStockOperativo.js:26-30`), no «1 a 10». Ver `DOC_INVENTARIO_PANTALLA.md` §7.1.
+
 Fecha: 24 de octubre de 2026.  
 Estado: solo plan. No implementar hasta que se pida.  
 Sustituye el número del plan `PLAN_MOZOS_CANTIDAD_INVENTARIO.md`. El resto de ese plan (unir plato y rubro, bajar al enviar) sigue valiendo.

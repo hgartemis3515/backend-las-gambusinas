@@ -19,11 +19,20 @@ const Plato = require('../database/models/plato.model');
 const CLAVE_PANEL = 'stock-panel:';
 const CLAVE_MOZOS = 'stock-mozos';
 const CLAVE_COCINA = 'stock-cocina';
+const CLAVE_VISIBLE = 'stock-visible';
 const MAX_PANEL = 80;
 const MAX_MOZOS = 400;
+const MAX_USUARIOS_VISIBLE = 200;
+const MAX_CATALOGO_VISIBLE = 400;
+const DEFAULTS_VISIBLE = {
+    comandas: { activo: true, max: 20 },
+    monitor: { activo: true, max: 40 },
+    mozos: { activo: false, max: 12 }
+};
 
 let cache = null;
 let inflight = null;
+let cacheVisible = null;
 
 function rangoHoy() {
     const borde = boundsDiaOperativo(ymdOperativo());
@@ -234,7 +243,7 @@ async function guardarPreferenciaPanel(req, body) {
     }
     await MapaSemantico.findOneAndUpdate(
         { clave: claveDoc },
-        { $set: { vista: { orden, estilos } } },
+        { $set: { 'vista.orden': orden, 'vista.estilos': estilos } },
         { upsert: true }
     );
     return { success: true, orden, estilos };
@@ -502,6 +511,149 @@ async function guardarFilaCocina(body) {
     return stockCocina();
 }
 
+function errorStock(statusCode, mensaje) {
+    return Object.assign(new Error(mensaje), { statusCode });
+}
+
+function validarSuperficie(superficie) {
+    if (typeof superficie !== 'string' || !Object.hasOwn(DEFAULTS_VISIBLE, superficie)) {
+        throw errorStock(400, 'La superficie no es válida');
+    }
+}
+
+async function cargarStockVisible() {
+    const doc = await MapaSemantico.findOne({ clave: CLAVE_VISIBLE }).select('vista').lean();
+    const vista = doc?.vista || {};
+    const superficies = Object.fromEntries(Object.entries(DEFAULTS_VISIBLE).map(([superficie, defecto]) => {
+        const datos = vista[superficie] || {};
+        return [superficie, {
+            activo: datos.activo ?? defecto.activo,
+            max: datos.max ?? defecto.max,
+            usuarios: datos.usuarios || []
+        }];
+    }));
+    return { success: true, ...superficies, catalogo: vista.catalogo || [] };
+}
+
+function leerStockVisible() {
+    if (!cacheVisible) {
+        const lectura = cargarStockVisible().catch((error) => {
+            if (cacheVisible === lectura) cacheVisible = null;
+            throw error;
+        });
+        cacheVisible = lectura;
+    }
+    return cacheVisible;
+}
+
+function listaClavesPedida(lista, max, mensajeMax) {
+    const mensaje = 'Hay un producto que no se puede elegir';
+    if (!Array.isArray(lista)) throw errorStock(400, mensaje);
+    if (lista.length > max) throw errorStock(400, mensajeMax);
+    const claves = lista.map((valor) => {
+        const clave = typeof valor === 'string' ? valor.trim().toLowerCase() : '';
+        if (!claveStockValida(clave)) throw errorStock(400, mensaje);
+        return clave;
+    });
+    return [...new Set(claves)];
+}
+
+async function validarCatalogo(claves, permitido = []) {
+    if (!claves.length) return;
+    const activos = await catalogoClaves();
+    const catalogo = new Set(permitido);
+    if (claves.some((clave) => !activos.has(clave) || (catalogo.size && !catalogo.has(clave)))) {
+        throw errorStock(400, 'Hay un producto que no se puede elegir');
+    }
+}
+
+async function guardarStockVisible(body) {
+    const { superficie, activo, max, usuarios, catalogo } = body || {};
+    const cambios = {};
+    if (catalogo !== undefined && superficie === undefined) {
+        const claves = listaClavesPedida(catalogo, MAX_CATALOGO_VISIBLE, 'Hay un producto que no se puede elegir');
+        await validarCatalogo(claves);
+        cambios['vista.catalogo'] = claves;
+    } else {
+        validarSuperficie(superficie);
+        if (catalogo !== undefined) throw errorStock(400, 'Hay un producto que no se puede elegir');
+        if (activo !== undefined) {
+            if (typeof activo !== 'boolean') throw errorStock(400, 'El valor de Mostrar no es válido');
+            cambios[`vista.${superficie}.activo`] = activo;
+        }
+        if (max !== undefined) {
+            if (!Number.isInteger(max) || max < 1 || max > 40) {
+                throw errorStock(400, 'El máximo va de 1 a 40');
+            }
+            cambios[`vista.${superficie}.max`] = max;
+        }
+        if (usuarios !== undefined) {
+            if (!Array.isArray(usuarios) || usuarios.length > MAX_USUARIOS_VISIBLE
+                || usuarios.some((id) => typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id))) {
+                throw errorStock(400, 'Hay un usuario que no es válido');
+            }
+            cambios[`vista.${superficie}.usuarios`] = [...new Set(usuarios.map((id) => id.toLowerCase()))];
+        }
+    }
+    if (Object.keys(cambios).length) {
+        await MapaSemantico.findOneAndUpdate({ clave: CLAVE_VISIBLE }, { $set: cambios }, { upsert: true });
+        cacheVisible = null;
+    }
+    return leerStockVisible();
+}
+
+async function accesoStockPersonal(req, superficie) {
+    const id = idUsuario(req);
+    validarSuperficie(superficie);
+    const visible = await leerStockVisible();
+    const { activo, max, usuarios } = visible[superficie];
+    const asignado = activo && (!usuarios.length || usuarios.includes(id.toLowerCase()));
+    const habilitado = asignado && (superficie === 'mozos' || await req.puedeVerStockPersonal());
+    return { id, habilitado, max, catalogo: visible.catalogo };
+}
+
+async function stockMio(req, superficie) {
+    const { id, habilitado, max, catalogo } = await accesoStockPersonal(req, superficie);
+    const respuesta = { success: true, superficie, habilitado, max, claves: [], items: [] };
+    if (!habilitado) {
+        return { ...respuesta, familias: [], revision: revisionActual(), dia: ymdOperativo(), actualizado: '' };
+    }
+
+    let claves = [];
+    if (superficie !== 'monitor') {
+        const doc = await MapaSemantico.findOne({ clave: CLAVE_PANEL + id }).select('vista').lean();
+        const permitidas = new Set(catalogo);
+        claves = sanearOrden(doc?.vista?.mio)
+            .filter((clave) => !permitidas.size || permitidas.has(clave))
+            .slice(0, max);
+    }
+    const datos = superficie === 'mozos' ? await stockOperativo(null) : await stockCocina();
+    const { familias, revision, dia, actualizado } = datos;
+    const items = claves.length ? completarClaves(datos.items, claves) : [];
+    const resultado = { ...respuesta, claves, items, familias, revision, dia, actualizado };
+    if (req.query?.catalogo === '1') {
+        const permitidas = new Set(catalogo);
+        resultado.catalogo = (datos.filas || datos.items)
+            .filter((it) => it.disponible !== false && (!permitidas.size || permitidas.has(it.clave)))
+            .map(({ clave, nombre, familia, familiaId, unidad }) => ({ clave, nombre, familia, familiaId, unidad }));
+    }
+    return resultado;
+}
+
+async function guardarStockMio(req, body) {
+    const { superficie, claves: lista } = body || {};
+    const { id, habilitado, max, catalogo } = await accesoStockPersonal(req, superficie);
+    if (!habilitado) throw errorStock(403, 'El stock personal no está habilitado');
+    const claves = listaClavesPedida(lista, max, `Puedes elegir hasta ${max} productos`);
+    await validarCatalogo(claves, catalogo);
+    await MapaSemantico.findOneAndUpdate(
+        { clave: CLAVE_PANEL + id },
+        { $set: { 'vista.mio': claves } },
+        { upsert: true }
+    );
+    return { success: true, claves };
+}
+
 module.exports = {
     stockOperativo,
     leerPreferenciaPanel,
@@ -509,5 +661,9 @@ module.exports = {
     stockMozos,
     guardarConfigMozos,
     stockCocina,
-    guardarFilaCocina
+    guardarFilaCocina,
+    leerStockVisible,
+    guardarStockVisible,
+    stockMio,
+    guardarStockMio
 };

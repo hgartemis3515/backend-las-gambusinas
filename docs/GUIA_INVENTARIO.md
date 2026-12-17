@@ -78,7 +78,19 @@ Hoja de producción del período. Es la fuente de verdad.
 | Diferencia | Lo que encontró el último conteo frente a lo que había en ese momento. Se puede ocultar. |
 | Estado | Normal, bajo o crítico, según Queda. Se puede ocultar. |
 
-En Configuración → Tabla puedes ocultar Saldo y Conteo, Diferencia, Estado, Corrección, Transformación, los indicadores de Ingreso Total y determinadas filas. En **Cuadros de Transformar** puedes ocultar el resumen de mapas y los controles de Ingreso. Estas preferencias se guardan en el navegador.
+En Configuración → Tabla puedes ocultar Saldo y Conteo, Diferencia, Estado, Corrección, Transformación, los indicadores de Ingreso Total y determinadas filas. En **Cuadros de Transformar** puedes ocultar el resumen de mapas y los controles de Ingreso. El orden, las columnas y las filas ocultas se guardan en el servidor, y puedes guardar y cargar perfiles con ese orden. Ahí mismo se cambian los **nombres de Tabla 1 y Tabla 2**.
+
+### Tabla 1 y Tabla 2
+
+A la izquierda del buscador eliges **Tabla 1** (la hoja de siempre) o **Tabla 2** (insumos: táper, aceite y parecidos). Tabla 2 lleva su propia cuenta. Para agregar un insumo, en Relación de platos elige «Crear en: Tabla 2»; si está vacía, «Cargar lista de insumos (87)» trae la lista base. Tabla 2 **no** alimenta el stock que ven cocina y mozos.
+
+En la rama `feat/tabla2-columnas` (pendiente de merge), Tabla 2 tiene las mismas columnas que Tabla 1 y su Venta comandas sale de las recetas por plato.
+
+### Configuración → Mozos y Cocina
+
+- **Mozos**: «Mostrar stock en Mozos» prende o apaga la etiqueta de stock en la app. Para cada plato eliges hasta 8 productos cuyo stock se ve. También el estilo (Modal o `Stc:0`), la abreviación y si el cero sale en rojo o parpadea.
+- **Cocina**: para cada producto pones un nombre corto y eliges qué saldo ve cocina (crudo, macerado o cocido). Vale para el botón STOCK de Ver comandas y para la franja del monitor.
+- **Stock personal** (rama `feat/stock-personal`, en construcción): habilitas por pantalla (Ver comandas, Monitor, Mozos) que cada persona elija sus productos, con un máximo y, si quieres, solo para algunos usuarios.
 
 Al sumar o restar el **Ingreso** de Pollo fresco, solo se convierte ese cambio: 1 pollo que entra sale en Transformación y entran 2 pechos y 2 piernas, igual que el **+** de Transformar. El pollo que entra se convierte entero aunque el saldo del fresco estuviera en 0 o en negativo. No se vuelve a cortar el ingreso que ya estaba. Al bajar el ingreso, se devuelven los pollos que todavía tienen su pecho y su pierna en la hoja. Si ya se usaron, solo baja el ingreso del fresco y sale un aviso. Si Pollo fresco está bloqueado, el ingreso se guarda pero no pasa a piezas.
 

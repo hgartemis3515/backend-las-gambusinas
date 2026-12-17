@@ -2,7 +2,7 @@
 
 Cómo funciona `backend-gambusinas/public/inventario.html` como hoja de producción de un restaurante. El código de esa hoja manda. Los planes viejos (`DOC_INVENTARIO_PANTALLA.md`, `PLAN_INVENTARIO_HTML.md`) describen etapas anteriores.
 
-La hoja vive en el panel (`/inventario.html`, permiso `ver-inventario`). El backend guarda el kardex. Cocina y mozos no pintan esta pantalla: una venta del salón llega por la API y la hoja la muestra en la columna Venta.
+La hoja vive en el panel (`/inventario.html`, permiso `ver-inventario`). El backend guarda el kardex. Cocina y mozos no pintan esta pantalla: una venta del salón llega por la API y la hoja la muestra en la columna Venta. Sí muestran el **stock** que sale de ella (Queda de Tabla 1): ver `DOC_INVENTARIO_PANTALLA.md` §7.1.
 
 El día corre de 04:00 a 04:00, hora de Lima.
 
