@@ -27,6 +27,8 @@ const MAX_PANEL = 80;
 const MAX_MOZOS = 400;
 const TAMS_LETRA_MODAL = [16, 18, 22, 26, 32];
 const TAMS_NUMERO_MODAL = [20, 28, 36, 48];
+const MAX_NUBE = 24;
+const GROSORES_NUBE = [1, 2, 3, 4, 6];
 
 let cache = null;
 let inflight = null;
@@ -618,12 +620,45 @@ function sanearCapaModal(raw, base) {
     return out;
 }
 
+function sanearNubeModal(raw) {
+    const vistos = new Set();
+    const out = [];
+    (Array.isArray(raw) ? raw : []).forEach((item) => {
+        const clave = String(item || '').trim().toLowerCase();
+        if (!claveStockValida(clave) || vistos.has(clave) || out.length >= MAX_NUBE) return;
+        vistos.add(clave);
+        out.push(clave);
+    });
+    return out;
+}
+
+function sanearNubeEstiloModal(raw) {
+    const base = {
+        tam: 1,
+        grosor: 2,
+        colorFondo: '#facc15',
+        colorBorde: '#1a1200',
+        colorLetra: '#1a1200'
+    };
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const tam = Number(src.tam);
+    base.tam = tam === 0 || tam === 2 ? tam : 1;
+    const grosor = Number(src.grosor);
+    base.grosor = GROSORES_NUBE.includes(grosor) ? grosor : 2;
+    base.colorFondo = colorHexModal(src.colorFondo) || base.colorFondo;
+    base.colorBorde = colorHexModal(src.colorBorde) || base.colorBorde;
+    base.colorLetra = colorHexModal(src.colorLetra) || base.colorLetra;
+    return base;
+}
+
 function sanearVistaModal(raw) {
     const base = {
         orden: [],
         ocultos: [],
         modal: modalCapaVacia(),
-        cuadros: {}
+        cuadros: {},
+        nube: [],
+        nubeEstilo: sanearNubeEstiloModal(null)
     };
     const src = raw && typeof raw === 'object' ? raw : {};
     base.orden = (Array.isArray(src.orden) ? src.orden : []).map(String).filter((c) => claveStockValida(c)).slice(0, MAX_MOZOS);
@@ -637,6 +672,8 @@ function sanearVistaModal(raw) {
         if (Object.keys(capa).length) cuadros[clave] = capa;
     });
     base.cuadros = cuadros;
+    base.nube = sanearNubeModal(src.nube);
+    base.nubeEstilo = sanearNubeEstiloModal(src.nubeEstilo);
     return base;
 }
 
@@ -677,7 +714,8 @@ async function guardarVistaModal(body) {
     logger.info('Vista del modal Stock de cocina actualizada', {
         orden: limpia.orden.length,
         ocultos: limpia.ocultos.length,
-        cuadros: Object.keys(limpia.cuadros).length
+        cuadros: Object.keys(limpia.cuadros).length,
+        nube: limpia.nube.length
     });
     return stockCocina();
 }
