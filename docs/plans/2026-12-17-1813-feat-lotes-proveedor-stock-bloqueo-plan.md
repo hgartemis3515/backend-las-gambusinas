@@ -145,7 +145,7 @@ No hubo búsqueda externa. Los patrones locales de movimientos, lote de venta ma
 - KTD1. **El lote son filas nuevas de ingreso o de salida que comparten un id.** Cada fila vive en `inventario_t2_movimientos` con la clase que ya suma el kardex. Guardar el lote como el documento único de Bloqueo borraría el ingreso anterior al guardar el siguiente. Un conteo tampoco sirve: el conteo reemplaza la apertura del día siguiente. El id de la Tabla 1 no se reutiliza, porque el servidor lo descarta salvo en la venta manual. Governs R2, R7.
 - KTD2. **El catálogo de proveedores es un mapa propio.** Cada proveedor guarda claves de la Tabla 2. Al escribir el lote, cada fila copia el nombre del proveedor en ese momento. Borrar el proveedor no borra lotes ya guardados. Governs R1, R8.
 - KTD3. **El lote se valida entero y se inserta con una sola fecha.** Si la escritura falla, se borran las filas de ese id. Las condiciones de R3, R4 y R5 se comprueban antes de insertar y, si fallan, no queda ninguna fila. Una fila repetida del mismo insumo, un lote vacío, un insumo ausente o una mezcla de ingreso y salida tampoco dejan filas. Governs R2, R3, R4, R5, R6.
-- KTD4. **La resta ocurre en la proyección, por parte, antes de armar el número de mozos y el de cocina.** La clave sale del mapa de id de fila que ya usa la hoja. Reemplazar el guion bajo por un guion es incorrecto, porque `pollo_fresco` apunta a `pollo-origen`. Si dos líneas caen en la misma clave y la misma parte, cuenta la mayor, no la suma. El libro no se toca y la cocina no resta una segunda vez. Una reserva que no es un número finito cuenta como cero. Governs R9.
+- KTD4. **La resta ocurre en la proyección, por parte, antes de armar el número de mozos y el de cocina.** La clave sale del mapa de id de fila que ya usa la hoja. El mapa estático de la hoja gana. Solo si el id no está ahí, los guiones bajos pasan a guiones. Así `pollo_fresco` sigue en `pollo-origen`, y un insumo agregado después, cuyo id no está en ese mapa, también resta. Si dos líneas caen en la misma clave y la misma parte, cuenta la mayor, no la suma. El libro no se toca y la cocina no resta una segunda vez. Una reserva que no es un número finito cuenta como cero. Governs R9.
 - KTD5. **Guardar Bloqueo avisa stock, y el reloj del día avisa una vez cuando se cumple la hora de fin.** Cocina y mozos siguen escuchando `inventario:stock-actualizado` y vuelven a pedir el stock. Un lote de la Tabla 2 no emite ese evento. Quien guardó el lote recarga el kardex de la Tabla 2, igual que un movimiento suelto. Governs R7, R9, R10.
 - KTD6. **El documento de Bloqueo lleva una revisión numérica.** El modal envía la revisión que cargó. Si no coincide, la respuesta trae el documento vigente y no avisa stock. La primera escritura sobre un documento que todavía no tiene revisión sí se acepta. Governs R11.
 
@@ -162,9 +162,14 @@ sequenceDiagram
   Operador->>Modal: Proveedor y cantidades
   Modal->>Lotes: Un ingreso o una salida
   Lotes->>Lotes: Catalogo, conteo de hoy y tope de descarga
-  Lotes->>Kardex: Todas las filas con un id, o ninguna
-  Lotes-->>Modal: Lote nuevo o rechazo
-  Modal->>Kardex: Recarga la hoja y limpia cantidades
+  alt Aceptado
+    Lotes->>Kardex: Todas las filas con un id
+    Lotes-->>Modal: Lote nuevo
+    Modal->>Kardex: Recarga la hoja y limpia cantidades
+  else Rechazado
+    Lotes-->>Modal: Nada escrito
+    Modal->>Operador: Conserva las cantidades y muestra el motivo
+  end
 ```
 
 La reserva viaja por el id de la fila hasta la parte que cada pantalla ya muestra. El Queda del libro llega a la hoja sin esa resta.
@@ -212,7 +217,7 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
   - `tests/inventario-stock-operativo.test.js`
 - **Approach:**
   1. Pasar el bloqueo vigente a la proyección que ya arma los números de cocina y mozos.
-  2. Traducir el id de fila con el mapa de la hoja y restar por parte antes de elegir la parte que ve cada pantalla.
+  2. Resolver el id con el mapa estático de la hoja y, solo si falta, cambiar guiones bajos por guiones. Restar por parte antes de elegir la parte que ve cada pantalla.
   3. Dejar `src/utils/inventarioLibro.js` sin cambios.
 - **Execution note:** Escribir primero la prueba de Pecho a la Leña que falla con el comportamiento actual.
 - **Patterns to follow:** `proyectarStock` y `saldoParaMozos` en `src/utils/inventarioStockOperativo.js`. El objeto `claveDeFila` de `public/inventario.html`.
@@ -221,6 +226,7 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
   - La misma fila con reserva cruda 10 mantiene el número de mozos en el cocido.
   - Reserva cocida 20 sobre queda 15 produce texto 0.
   - El id de pollo fresco resuelve a la clave de origen, y una reserva sobre esa clave no cae en una clave armada solo cambiando el guion.
+  - Un id ausente del mapa estático, `milanesa_junior`, resuelve a `milanesa-junior` y resta. Un id que ya trae guiones se usa tal cual.
   - Dos líneas que resuelven a Pecho a la Leña, con reservas cocidas 4 y 10, dejan la parte en 10 de reserva.
   - Un bloqueo con la hora de fin ya cumplida no resta.
   - Una reserva que no es un número finito no resta. Una reserva antigua sin partes cuenta como cruda y no cambia el cocido.
@@ -240,13 +246,13 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
 - **Approach:**
   1. Al guardar un Bloqueo vigente, subir la revisión de stock que ya dispara el aviso.
   2. Extraer la decisión de “la hora de fin acaba de cumplirse” para probarla con un reloj falso. El ciclo de 30 segundos la consulta una vez por tick y avisa solo al cruzar esa hora.
-  3. Guardar la revisión del documento. Si la copia del modal no coincide, devolver el documento vigente y no avisar stock. El modal recarga.
-  4. Ajustar en la guía la frase que hoy limita la reserva a la hoja, para que diga que cocina y mozos ven la parte menos la reserva.
+  3. Guardar la revisión del documento. Si la copia del modal no coincide, devolver el documento vigente y no avisar stock. El modal dice que no se aplicó, carga el documento vigente y no muestra éxito.
+  4. En la guía, conservar que la reserva resta el tope de transformación de la hoja, y agregar que cocina y mozos ven la parte menos la reserva.
 - **Execution note:** Cubrir primero el rechazo de la revisión y el aviso al guardar.
 - **Patterns to follow:** `guardarBloqueo` y `marcarStock`. El ciclo `vigilarDia`.
 - **Test scenarios:**
   - Guardar un bloqueo con la revisión vigente aumenta la revisión de stock.
-  - Guardar con una revisión distinta no aumenta la revisión de stock y devuelve las líneas que ya estaban guardadas.
+  - Guardar con una revisión distinta no aumenta la revisión de stock y devuelve las líneas que ya estaban guardadas. El modal muestra que no se aplicó.
   - Un documento sin revisión acepta el primer guardado y queda con revisión.
   - Con la hora de fin en el pasado y sin aviso previo por esa hora, la decisión pide un aviso. Una segunda consulta con la misma hora no pide otro.
   - Una hora de fin guardada solo como hora y minuto no cuenta como cumplida.
@@ -288,6 +294,7 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
   1. Agregar el id de lote y el nombre copiado del proveedor a la fila. Las filas viejas quedan sin id.
   2. Validar el cuerpo completo y luego insertar. Ante un fallo, borrar las filas de ese id.
   3. Revertir borra por id de lote. Anular por id de fila rechaza la fila que tiene lote.
+  4. Una lectura agrupa las filas de un proveedor por id de lote, con fecha y totales.
 - **Execution note:** Escribir primero las pruebas de los dos lotes que suman, del rechazo por conteo y de la reversión que no deja filas a medias.
 - **Patterns to follow:** `crearMovimientoT2` para los límites de cantidad. `eliminarVentaManual` como borrado de un grupo. `armarKardexT2` para leer el Queda.
 - **Test scenarios:**
@@ -300,6 +307,7 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
   - El cuerpo sin cantidades, con el mismo insumo dos veces, con un insumo ausente o con ingreso y salida mezclados no deja filas.
   - Anular por id una fila del lote responde rechazo y la fila sigue. Anular una fila de hoy sin lote la borra. Anular una fila de ayer sin lote sigue rechazada.
   - Si la escritura señala fallo, una lectura posterior no encuentra filas de ese id.
+  - Dos lotes del mismo proveedor se listan por separado, con su fecha, aunque uno sea de un día operativo anterior.
 - **Verification:** El kardex de un rango que ya sumaba ingreso, corrección, venta y descarga manual sigue dando el mismo resultado cuando las filas no tienen lote.
 
 ### U5. Modal de ingreso y descarga
@@ -311,15 +319,17 @@ U1 y U2 son el frente de stock visible y no dependen de los lotes. U3 precede a 
   - `public/inventario.html`
   - `public/assets/css/tw-inventario.css`
 - **Approach:**
-  1. Agregar el modal junto al de Bloqueo y reutilizar las clases visuales de ese modal.
-  2. Incluir ahí el alta de proveedor y la marca de sus insumos.
-  3. Al guardar con éxito, recargar el kardex de la Tabla 2, vaciar las cantidades y mostrar el lote en la lista reversible. No rellenar el formulario con el lote anterior.
-  4. Mostrar el Queda de hoy junto a cada insumo. Si el servidor rechaza el lote, dejar las cantidades escritas y mostrar el motivo.
+  1. Un botón Lote en la cabecera de la Tabla 2 abre el modal, y solo se ve con esa tabla activa. El marcado del modal va junto al de Bloqueo y reutiliza sus clases.
+  2. Si no hay proveedores, el primer paso crea uno y marca sus insumos. Con la lista vacía el guardado sigue inactivo.
+  3. Al elegir un proveedor, las cantidades empiezan en blanco y la lista de revertir trae los lotes ya guardados, con fecha y totales.
+  4. Al guardar con éxito, recargar el kardex de la Tabla 2, vaciar las cantidades y sumar ese lote a la lista. No rellenar el formulario con el lote anterior.
+  5. Mostrar el Queda de hoy junto a cada insumo. Si el servidor rechaza el lote, dejar las cantidades escritas y mostrar el motivo.
 - **Patterns to follow:** El bloque `bloqueo.abierto` de `public/inventario.html`. La recarga que ya sigue a un movimiento suelto de la Tabla 2.
 - **Test scenarios:**
   - Elegir un proveedor muestra solo sus insumos. Guardar 3 y 5 crea un lote, el formulario queda en blanco y un segundo guardado de 2 crea otro lote.
   - Pasar a descarga y pedir 100 de un insumo con Queda 1 muestra el rechazo y el Queda no cambia.
   - Revertir el lote lo quita de la lista y el Queda vuelve al valor anterior.
+  - Al abrir un proveedor que ya tiene un lote de un día anterior, ese lote aparece en la lista y se puede revertir si ningún conteo lo impide.
   - Cerrar el modal sin guardar no crea filas.
   - Un proveedor sin insumos deja el guardado inactivo.
 - **Verification:** Esos recorridos se hacen en la pantalla de inventario. Las pruebas de U4 cubren el contrato que el modal llama. No hace falta un arnés nuevo de navegador para dar por cerrada la unidad del servidor.

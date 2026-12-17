@@ -632,17 +632,25 @@ function sanearNubeModal(raw) {
     return out;
 }
 
+function tamNubeNumeroModal(valor) {
+    const n = Number(valor);
+    if (n === 0) return 14;
+    if (n === 1) return 18;
+    if (n === 2) return 26;
+    if (!Number.isFinite(n)) return 18;
+    return Math.min(40, Math.max(12, Math.round(n)));
+}
+
 function sanearNubeEstiloModal(raw) {
     const base = {
-        tam: 1,
+        tam: 18,
         grosor: 2,
         colorFondo: '#facc15',
         colorBorde: '#1a1200',
         colorLetra: '#1a1200'
     };
     const src = raw && typeof raw === 'object' ? raw : {};
-    const tam = Number(src.tam);
-    base.tam = tam === 0 || tam === 2 ? tam : 1;
+    base.tam = tamNubeNumeroModal(src.tam == null ? base.tam : src.tam);
     const grosor = Number(src.grosor);
     base.grosor = GROSORES_NUBE.includes(grosor) ? grosor : 2;
     base.colorFondo = colorHexModal(src.colorFondo) || base.colorFondo;
