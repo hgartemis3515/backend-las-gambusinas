@@ -55,7 +55,7 @@ function envelope(operacion, cuerpo) {
 function postSoap(url, xml, action) {
     const destino = new URL(url);
     const body = Buffer.from(xml);
-    return new Promise((resolve, reject) => {
+    const intentar = (queda) => new Promise((resolve, reject) => {
         const req = https.request({
             hostname: destino.hostname,
             path: destino.pathname,
@@ -65,26 +65,57 @@ function postSoap(url, xml, action) {
                 SOAPAction: `urn:${action}`,
                 'Content-Length': body.length,
             },
-            timeout: 20000,
+            timeout: 25000,
         }, (res) => {
             const trozos = [];
             res.on('data', (c) => trozos.push(c));
-            res.on('end', () => resolve(Buffer.concat(trozos).toString('utf8')));
+            res.on('end', () => {
+                const texto = Buffer.concat(trozos).toString('utf8');
+                const rechazado = res.statusCode >= 400 || !texto.includes('Envelope');
+                if (rechazado && queda > 1) {
+                    setTimeout(() => intentar(queda - 1).then(resolve, reject), 2000);
+                    return;
+                }
+                if (res.statusCode >= 400) {
+                    reject(new Error(`SUNAT HTTP ${res.statusCode}`));
+                    return;
+                }
+                resolve(texto);
+            });
         });
-        req.on('error', reject);
+        req.on('error', (error) => {
+            if (queda > 1) {
+                setTimeout(() => intentar(queda - 1).then(resolve, reject), 2000);
+                return;
+            }
+            reject(error);
+        });
         req.on('timeout', () => req.destroy(new Error('Timeout SOAP SUNAT')));
         req.end(body);
     });
+    return intentar(4);
+}
+
+/** @param {string} soap */
+function fallaSoap(soap) {
+    const falla = soap.match(/<faultstring[^>]*>([^<]+)/i);
+    if (!falla) return null;
+    const texto = falla[1]
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+    const error = new Error(texto);
+    error.codigo = (soap.match(/Client\.(\d+)/) || [])[1] || 'SOAP';
+    return error;
 }
 
 /** @param {string} soap */
 function extraerAplicacion(soap) {
-    const falla = soap.match(/<faultstring[^>]*>([^<]+)/i);
-    if (falla) {
-        const error = new Error(falla[1]);
-        error.codigo = 'SOAP';
-        throw error;
-    }
+    const falla = fallaSoap(soap);
+    if (falla) throw falla;
     const app = soap.match(/<(?:\w+:)?applicationResponse[^>]*>([^<]+)/i);
     if (!app) throw new Error('SUNAT no devolvió applicationResponse');
     return Buffer.from(app[1], 'base64');
@@ -240,7 +271,9 @@ class SunatDirecto extends ProveedorFiscal {
         const zip = zipBin.toString('base64');
         const soap = envelope('sendSummary', `<fileName>${nombre}.zip</fileName><contentFile>${zip}</contentFile>`);
         const respuesta = await this.post(soap, 'sendSummary');
-        const ticket = (respuesta.match(/<(?:\w+:)?ticket[^>]*>([^<]+)/i) || [])[1];
+        const falla = fallaSoap(respuesta);
+        if (falla) throw falla;
+        const ticket = (respuesta.match(/<(?:[\w-]+:)?ticket[^>]*>([^<]+)/i) || [])[1];
         if (!ticket) throw new Error('SUNAT no devolvió ticket de resumen');
         return { ticket };
     }
@@ -258,13 +291,23 @@ class SunatDirecto extends ProveedorFiscal {
         await this.exigirListo();
         const soap = envelope('getStatus', `<ticket>${ticket}</ticket>`);
         const respuesta = await this.post(soap, 'getStatus');
-        if (/0127/.test(respuesta) && !/applicationResponse/.test(respuesta)) {
+        const falla = fallaSoap(respuesta);
+        if (falla) throw falla;
+        const statusCode = (respuesta.match(/<(?:[\w-]+:)?statusCode[^>]*>([^<]+)/i) || [])[1] || '';
+        if (statusCode === '0127') {
             return { aceptado: false, codigo: '0127', descripcion: 'Ticket inexistente', observaciones: [], hash: null, xmlNombre: null, xmlBase64: null, cdrBase64: null, ticket };
         }
-        if (/En proceso|98/.test(respuesta) && !/applicationResponse/.test(respuesta)) {
+        if (statusCode === '98' || (!statusCode && /En proceso/i.test(respuesta))) {
             return { aceptado: false, codigo: '98', descripcion: 'Ticket en proceso', observaciones: [], hash: null, xmlNombre: null, xmlBase64: null, cdrBase64: null, ticket };
         }
-        const cdrZip = extraerAplicacion(respuesta);
+        const b64 = (respuesta.match(/<(?:[\w-]+:)?content(?:\s[^>]*)?>([^<]+)/i) || [])[1]
+            || (respuesta.match(/<(?:[\w-]+:)?applicationResponse(?:\s[^>]*)?>([^<]+)/i) || [])[1];
+        if (!b64) {
+            const error = new Error(`SUNAT no devolvió el CDR del ticket (${statusCode || 'sin estado'})`);
+            error.codigo = statusCode || 'SOAP';
+            throw error;
+        }
+        const cdrZip = Buffer.from(b64.replace(/\s/g, ''), 'base64');
         const cdr = descomprimir(cdrZip);
         const leido = leerCdr(cdr.contenido.toString('utf8'));
         leido.ticket = ticket;

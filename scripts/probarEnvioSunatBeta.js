@@ -1,5 +1,8 @@
 /**
- * Suite beta: boleta, factura, NC de cada una, resumen (vía boleta) y baja.
+ * Set básico beta (guía de homologación SUNAT, grupos del salón):
+ * facturas gravada, exonerada, inafecta, gratuita y con descuento;
+ * NC de factura; resumen de boletas (máx. 5); NC de boleta; comunicación de baja.
+ * Series del sistema: F001, B001, FC01, BC01. ISC, percepción, otra moneda y nota de débito no aplican.
  * Guarda XML/CDR en uploads/cpe/evidencia-beta/<timestamp>/.
  * Uso: npm run test:sunat:beta
  * Exit 0 solo si cada flujo deja CDR con ResponseCode 0 (o ticket 98 consultado a 0).
@@ -20,9 +23,18 @@ const RUC = process.env.SUNAT_RUC || '20000000001';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const DIR = path.join(process.cwd(), 'uploads', 'cpe', 'evidencia-beta', stamp);
 
+let nro = Number(String(Date.now()).slice(-8));
+let loteSeq = (Date.now() % 90000) + 1;
+
 function correlativo(serie) {
-    const n = String(Date.now()).slice(-8);
-    return { serie, numero: n, idCompleto: `${serie}-${n}` };
+    nro = nro >= 99999999 ? 1 : nro + 1;
+    const numero = String(nro).padStart(8, '0');
+    return { serie, numero, idCompleto: `${serie}-${numero}` };
+}
+
+function idLote(tipo, fecha) {
+    loteSeq = loteSeq >= 99999 ? 1 : loteSeq + 1;
+    return `${tipo}-${String(fecha).replace(/-/g, '')}-${loteSeq}`;
 }
 
 function emisor() {
@@ -36,17 +48,18 @@ function emisor() {
     };
 }
 
-function calc(tipo, items) {
+function calc(tipo, items, extra = {}) {
     return motor.calcular({
         tipoComprobante: tipo,
         items,
+        descuentoGlobal: extra.descuentoGlobal,
         config: { tasaIgv: Number(process.env.IGV_PORCENTAJE || 10.5), preciosIncluyenIGV: true },
     });
 }
 
-function armarDoc({ tipo, serie, receptor, items }) {
+function armarDoc({ tipo, serie, receptor, items, descuentoGlobal }) {
     const c = correlativo(serie);
-    const calculo = calc(tipo === '07' ? '03' : tipo, items);
+    const calculo = calc(tipo === '07' ? '03' : tipo, items, { descuentoGlobal });
     const fechaEmision = new Date();
     return {
         ruc: RUC,
@@ -66,6 +79,7 @@ function armarDoc({ tipo, serie, receptor, items }) {
         leyendas: calculo.leyendas,
         formaPago: calculo.formaPago,
         mediosPago: calculo.mediosPago || [],
+        descuentoGlobal: calculo.descuentoGlobal,
     };
 }
 
@@ -102,16 +116,18 @@ async function enviarBill(sunat, doc) {
     return { doc, cdr, ...ev, hash: firmado.hash };
 }
 
-async function enviarResumenBoleta(sunat, doc) {
+async function enviarResumenBoleta(sunat, docs) {
+    const lista = Array.isArray(docs) ? docs : [docs];
+    const doc = lista[0];
     const referencia = fechaLima(doc.fechaEmision);
     const generacion = fechaLima(new Date());
-    const id = `RC-${referencia.replace(/-/g, '')}-BETA${String(Date.now()).slice(-4)}`;
+    const id = idLote('RC', referencia);
     const xml = xmlResumen({
         id,
         fechaReferencia: referencia,
         fechaGeneracion: generacion < referencia ? referencia : generacion,
         emisor: doc.emisor,
-        lineas: [lineaDesdeComprobante(doc)],
+        lineas: lista.map(lineaDesdeComprobante),
     });
     const firmado = firmarXml(xml);
     const nombre = `${RUC}-${id}`;
@@ -123,7 +139,7 @@ async function enviarResumenBoleta(sunat, doc) {
         ticket,
         codigo: cdr.codigo,
         descripcion: cdr.descripcion,
-        boleta: doc.idCompleto,
+        boletas: lista.map((d) => d.idCompleto),
         xmlRuta,
     });
     return { doc, cdr, ticket, loteId: id, ...ev };
@@ -132,7 +148,7 @@ async function enviarResumenBoleta(sunat, doc) {
 async function enviarBaja(sunat, factura) {
     const referencia = fechaLima(factura.fechaEmision);
     const generacion = fechaLima(new Date());
-    const id = `RA-${generacion.replace(/-/g, '')}-BETA${String(Date.now()).slice(-4)}`;
+    const id = idLote('RA', generacion);
     const built = xmlBaja(factura, 'Prueba beta de baja', {
         id,
         fechaReferencia: referencia,
@@ -178,44 +194,81 @@ function notaDesde(origen, motivoCodigo, serie) {
 async function main() {
     if (!process.env.CERT_PATH) throw new Error('Falta CERT_PATH. Ejecute npm run setup:cert:demo');
     const sunat = new SunatDirecto({ persistirLote: false });
+    const postOriginal = sunat.post.bind(sunat);
+    sunat.post = async (xml, action) => {
+        const respuesta = await postOriginal(xml, action);
+        if (action !== 'getStatus' && !/applicationResponse/i.test(respuesta) && !/<(?:[\w-]+:)?ticket\b/i.test(respuesta)) {
+            fs.mkdirSync(DIR, { recursive: true });
+            const ruta = path.join(DIR, `soap-${action}-${Date.now()}.txt`);
+            fs.writeFileSync(ruta, respuesta);
+            console.error(`SOAP ${action} sin applicationResponse (${respuesta.length} bytes) → ${ruta}`);
+        }
+        return respuesta;
+    };
     const resultados = [];
+    const receptorFactura = { tipoDoc: '6', numDoc: '20100066603', nombre: 'EMPRESA CLIENTE SAC', direccion: 'Av. Prueba 123' };
+    const receptorBoleta = { tipoDoc: '1', numDoc: '45678912', nombre: 'ANA RUIZ DEMO', direccion: '' };
     const items = [
         { descripcion: 'Lomo saltado', cantidad: 1, precioUnitario: 45 },
         { descripcion: 'Chicha morada', cantidad: 2, precioUnitario: 8 },
+        { descripcion: 'Arroz con leche', cantidad: 1, precioUnitario: 12 },
     ];
 
     console.log(`Evidencia → ${DIR}`);
-    console.log(`Fecha Lima ${partesLima(new Date()).fecha}`);
+    console.log(`RUC ${RUC} · Fecha Lima ${partesLima(new Date()).fecha}`);
 
-    const factura = armarDoc({
-        tipo: '01',
-        serie: 'F001',
-        receptor: { tipoDoc: '6', numDoc: '20100066603', nombre: 'EMPRESA CLIENTE SAC', direccion: 'Av. Prueba 123' },
-        items,
-    });
+    const anotar = (flujo, id, cdr, extra = {}) => {
+        resultados.push({ flujo, id, codigo: cdr.codigo, descripcion: cdr.descripcion, ...extra });
+        console.log(`${flujo} ${id} → ${cdr.codigo} ${cdr.descripcion || ''}`);
+    };
+
+    const factura = armarDoc({ tipo: '01', serie: 'F001', receptor: receptorFactura, items });
     const f = await enviarBill(sunat, factura);
-    resultados.push({ flujo: 'factura', id: factura.idCompleto, codigo: f.cdr.codigo, cdrRuta: f.cdrRuta });
-    console.log(`Factura ${factura.idCompleto} → ${f.cdr.codigo}`);
+    anotar('factura-gravada', factura.idCompleto, f.cdr, { cdrRuta: f.cdrRuta });
 
     const ncFactura = notaDesde(factura, '01', 'FC01');
     const ncf = await enviarBill(sunat, ncFactura);
-    resultados.push({ flujo: 'nc-factura', id: ncFactura.idCompleto, codigo: ncf.cdr.codigo, cdrRuta: ncf.cdrRuta });
-    console.log(`NC factura ${ncFactura.idCompleto} → ${ncf.cdr.codigo}`);
+    anotar('nc-factura', ncFactura.idCompleto, ncf.cdr, { cdrRuta: ncf.cdrRuta });
 
-    const boleta = armarDoc({
-        tipo: '03',
-        serie: 'B001',
-        receptor: { tipoDoc: '1', numDoc: '45678912', nombre: 'ANA RUIZ DEMO', direccion: '' },
-        items: [{ descripcion: 'Ceviche', cantidad: 1, precioUnitario: 720 }],
+    const variantes = [
+        ['factura-exonerada', [{ descripcion: 'Agua mineral', cantidad: 1, precioUnitario: 5, tipoAfectacionIgv: '20' }]],
+        ['factura-inafecta', [{ descripcion: 'Bolsa reutilizable', cantidad: 1, precioUnitario: 3, tipoAfectacionIgv: '30' }]],
+        ['factura-gratuita', [{ descripcion: 'Cortesia de la casa', cantidad: 1, precioUnitario: 10, tipoAfectacionIgv: '15' }]],
+    ];
+    for (const [flujo, lineas] of variantes) {
+        const doc = armarDoc({ tipo: '01', serie: 'F001', receptor: receptorFactura, items: lineas });
+        const envio = await enviarBill(sunat, doc);
+        anotar(flujo, doc.idCompleto, envio.cdr, { cdrRuta: envio.cdrRuta });
+    }
+    const conDescuento = armarDoc({
+        tipo: '01',
+        serie: 'F001',
+        receptor: receptorFactura,
+        items: [{ descripcion: 'Menu del dia', cantidad: 1, precioUnitario: 40 }],
+        descuentoGlobal: { porcentaje: 10 },
     });
-    const b = await enviarResumenBoleta(sunat, boleta);
-    resultados.push({ flujo: 'boleta-rc', id: boleta.idCompleto, lote: b.loteId, codigo: b.cdr.codigo, cdrRuta: b.cdrRuta });
-    console.log(`Boleta/RC ${boleta.idCompleto} / ${b.loteId} → ${b.cdr.codigo}`);
+    const fd = await enviarBill(sunat, conDescuento);
+    anotar('factura-descuento', conDescuento.idCompleto, fd.cdr, { cdrRuta: fd.cdrRuta });
 
-    const ncBoleta = notaDesde(boleta, '01', 'BC01');
+    const boletas = [
+        armarDoc({ tipo: '03', serie: 'B001', receptor: receptorBoleta, items: [{ descripcion: 'Ceviche', cantidad: 1, precioUnitario: 720 }] }),
+        armarDoc({ tipo: '03', serie: 'B001', receptor: receptorBoleta, items: [{ descripcion: 'Inca kola', cantidad: 1, precioUnitario: 8 }] }),
+        armarDoc({ tipo: '03', serie: 'B001', receptor: receptorBoleta, items: [{ descripcion: 'Agua mineral', cantidad: 1, precioUnitario: 5, tipoAfectacionIgv: '20' }] }),
+        armarDoc({ tipo: '03', serie: 'B001', receptor: receptorBoleta, items: [{ descripcion: 'Bolsa reutilizable', cantidad: 1, precioUnitario: 3, tipoAfectacionIgv: '30' }] }),
+        armarDoc({
+            tipo: '03',
+            serie: 'B001',
+            receptor: receptorBoleta,
+            items: [{ descripcion: 'Menu del dia', cantidad: 1, precioUnitario: 40 }],
+            descuentoGlobal: { porcentaje: 10 },
+        }),
+    ];
+    const b = await enviarResumenBoleta(sunat, boletas);
+    anotar('boletas-rc', b.loteId, b.cdr, { cdrRuta: b.cdrRuta, documentos: boletas.map((d) => d.idCompleto) });
+
+    const ncBoleta = notaDesde(boletas[0], '01', 'BC01');
     const ncb = await enviarResumenBoleta(sunat, ncBoleta);
-    resultados.push({ flujo: 'nc-boleta-rc', id: ncBoleta.idCompleto, lote: ncb.loteId, codigo: ncb.cdr.codigo, cdrRuta: ncb.cdrRuta });
-    console.log(`NC boleta/RC ${ncBoleta.idCompleto} / ${ncb.loteId} → ${ncb.cdr.codigo}`);
+    anotar('nc-boleta-rc', ncb.loteId, ncb.cdr, { cdrRuta: ncb.cdrRuta, documento: ncBoleta.idCompleto });
 
     const facturaBaja = armarDoc({
         tipo: '01',
@@ -242,6 +295,7 @@ async function main() {
 }
 
 main().catch((err) => {
-    console.error(err.message);
+    console.error(err.stack || err.message);
+    if (err.errores) console.error(JSON.stringify(err.errores));
     process.exit(1);
 });

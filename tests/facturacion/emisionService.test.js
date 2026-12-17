@@ -142,12 +142,48 @@ describe('emisionService.emitir', () => {
 });
 
 describe('padron', () => {
+    const previoUrl = process.env.FACTURACION_PADRON_URL;
+    const previoToken = process.env.FACTURACION_PADRON_TOKEN;
+    afterEach(() => {
+        if (previoUrl == null) delete process.env.FACTURACION_PADRON_URL;
+        else process.env.FACTURACION_PADRON_URL = previoUrl;
+        if (previoToken == null) delete process.env.FACTURACION_PADRON_TOKEN;
+        else process.env.FACTURACION_PADRON_TOKEN = previoToken;
+    });
+
     test('sin servicio externo deja la ficha en pendiente', async () => {
-        const previo = process.env.FACTURACION_PADRON_URL;
         delete process.env.FACTURACION_PADRON_URL;
         const r = await consultarPadron('1', '45678912');
         expect(r).toMatchObject({ tipoDoc: '1', validacionPadron: 'pendiente', encontrado: false });
-        if (previo) process.env.FACTURACION_PADRON_URL = previo;
+    });
+
+    test('apisperu consulta RENIEC y SUNAT y arma la ficha del cobro', async () => {
+        process.env.FACTURACION_PADRON_URL = 'https://dniruc.apisperu.com/api/v1';
+        process.env.FACTURACION_PADRON_TOKEN = 'tok';
+        const llamadas = [];
+        const fetchImpl = async (url) => {
+            llamadas.push(String(url));
+            const ruta = String(url);
+            if (ruta.includes('/dni/')) {
+                return { ok: true, json: async () => ({ dni: '45678912', nombres: 'ANA', apellidoPaterno: 'RUIZ', apellidoMaterno: 'DEMO' }) };
+            }
+            return { ok: true, json: async () => ({ ruc: '20131312955', razonSocial: 'SUNAT', direccion: 'Lima', estado: 'ACTIVO', condicion: 'HABIDO' }) };
+        };
+        const dni = await consultarPadron('1', '45678912', { fetchImpl });
+        expect(dni).toMatchObject({ nombre: 'ANA RUIZ DEMO', validacionPadron: 'ok', encontrado: true, direccion: '' });
+        expect(llamadas[0]).toContain('/dni/45678912');
+        expect(llamadas[0]).toContain('token=tok');
+        const ruc = await consultarPadron('6', '20131312955', { fetchImpl });
+        expect(ruc).toMatchObject({ nombre: 'SUNAT', direccion: 'Lima', estado: 'ACTIVO', condicion: 'HABIDO', validacionPadron: 'ok' });
+        const noHabido = await consultarPadron('6', '20131312955', {
+            fetchImpl: async () => ({ ok: true, json: async () => ({ razonSocial: 'CERRADA SAC', estado: 'BAJA DE OFICIO', condicion: 'NO HABIDO', direccion: 'Lima' }) }),
+        });
+        expect(noHabido.encontrado).toBe(true);
+        expect(noHabido.validacionPadron).toBe('pendiente');
+        const ausente = await consultarPadron('1', '45678912', {
+            fetchImpl: async () => ({ ok: true, json: async () => ({ success: false, message: 'No se encontró el DNI' }) }),
+        });
+        expect(ausente).toMatchObject({ encontrado: false, validacionPadron: 'pendiente' });
     });
 });
 
