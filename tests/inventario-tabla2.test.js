@@ -22,6 +22,7 @@ jest.mock('../src/database/models/inventarioReporte.model', () => ({
 }));
 jest.mock('../src/database/models/cierreCajaRestaurante.model', () => ({}));
 jest.mock('../src/database/models/auditoriaAcciones.model', () => ({ create: jest.fn() }));
+jest.mock('../src/database/models/comanda.model', () => ({ aggregate: jest.fn() }));
 jest.mock('../src/database/models/plato.model', () => ({}));
 jest.mock('../src/repository/roles.repository', () => ({ tienePermiso: jest.fn() }));
 jest.mock('../src/utils/inventarioMapas', () => ({
@@ -57,10 +58,11 @@ const spyModeloMongoose = jest.spyOn(mongoose, 'model').mockImplementation((nomb
 const MapaSemantico = require('../src/database/models/inventarioMapa.model');
 const MovimientoT2 = require('../src/database/models/inventarioTabla2Movimiento.model');
 const AuditoriaAcciones = require('../src/database/models/auditoriaAcciones.model');
+const Comanda = require('../src/database/models/comanda.model');
 spyModeloMongoose.mockRestore();
 const inventarioTabla2 = require('../src/repository/inventarioTabla2.repository');
 const inventarioTabla1 = require('../src/repository/inventario.repository');
-const { armarKardexT2, sanearProductoT2, sanearNombresTablas, slugClave } = require('../src/utils/inventarioTabla2');
+const { armarKardexT2, ventasInsumoPorDia, sanearProductoT2, sanearNombresTablas, sanearRecetasT2, slugClave } = require('../src/utils/inventarioTabla2');
 const { SEMILLA_T2 } = require('../src/utils/inventarioTabla2Semilla');
 const { boundsDiaOperativo, ymdOperativo } = require('../src/utils/diaOperativoRestaurante');
 const routerT2 = require('../src/controllers/inventarioTabla2Controller');
@@ -96,6 +98,9 @@ beforeEach(() => {
     movimientos = [];
     writes = [];
     nextId = 1;
+    Comanda.aggregate.mockReset().mockResolvedValue([]);
+    MovimientoT2.find.mockClear();
+    MovimientoT2.aggregate.mockClear();
     MapaSemantico.findOne.mockImplementation(({ clave }) => ({
         lean: async () => mapa.has(clave) ? { clave, ...mapa.get(clave) } : null
     }));
@@ -118,6 +123,31 @@ beforeEach(() => {
                 return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
             }
             return { matchedCount: 1, modifiedCount: 0, upsertedCount: 0 };
+        }
+
+        if (Array.isArray(update) && filtro.clave === 't2-recetas') {
+            const [anteriores, nuevas] = update[0].$set.mapas.$concatArrays;
+            const [conservadas, cerradas] = anteriores.$concatArrays;
+            const [, platoId] = conservadas.$filter.cond.$not[0].$and[0].$eq;
+            const vigentes = mapas.filter((linea) => linea.platoId === platoId && linea.hasta == null);
+            const restantes = mapas.filter((linea) => linea.platoId !== platoId || linea.hasta != null);
+            const expresion = nuevas.$let.in.$map;
+            const [, desdeHoy] = expresion.in.$mergeObjects[1].desde.$let.in.$ifNull;
+            const hastaAyer = cerradas.$map.in.$mergeObjects[1].hasta;
+            const mismas = (a, b) => a.clave === b.clave && a.servicio === b.servicio && a.cantidad === b.cantidad;
+            const candidatas = expresion.input.$literal;
+            const historial = vigentes.filter((previa) => previa.desde < desdeHoy && !candidatas.some((nueva) => mismas(previa, nueva)))
+                .map((previa) => ({ ...previa, hasta: hastaAyer }));
+            if (restantes.length + historial.length > filtro.$expr.$lte[1]) return { matchedCount: 0 };
+            if (filtro.$and?.some(({ mapas }) => !vigentes.some((previa) => mismas(previa, mapas.$elemMatch)))) {
+                return { matchedCount: 0 };
+            }
+            const lineas = candidatas.map((linea) => ({
+                ...linea,
+                desde: vigentes.find((previa) => mismas(previa, linea))?.desde ?? desdeHoy
+            }));
+            mapa.set(filtro.clave, { ...actual, mapas: restantes.concat(historial, lineas) });
+            return { matchedCount: 1 };
         }
 
         if (update.$push && update.$push.mapas) {
@@ -155,27 +185,7 @@ beforeEach(() => {
         return { matchedCount: 0, modifiedCount: 0 };
     });
     jest.spyOn(MovimientoT2, 'find').mockImplementation(queryMovimientos);
-    jest.spyOn(MovimientoT2, 'aggregate').mockImplementation(async (pipeline) => {
-        const hasta = pipeline && pipeline[0] && pipeline[0].$match && pipeline[0].$match.fecha
-            ? pipeline[0].$match.fecha.$lt
-            : null;
-        if (!hasta) return [];
-        const porClave = new Map();
-        const anterioresOrdenados = movimientos.slice().sort((a, b) =>
-            new Date(a.fecha).getTime() - new Date(b.fecha).getTime() ||
-            String(a._id || '').localeCompare(String(b._id || ''))
-        );
-        for (const mov of anterioresOrdenados) {
-            if (mov.fecha >= hasta) continue;
-            let saldo = porClave.has(mov.clave) ? porClave.get(mov.clave) : 0;
-            if (mov.clase === 'ingreso') saldo += mov.cantidad;
-            else if (mov.clase === 'salida') saldo -= mov.cantidad;
-            else if (mov.clase === 'correccion') saldo += mov.cantidad;
-            else if (mov.clase === 'conteo') saldo = mov.cantidad;
-            porClave.set(mov.clave, saldo);
-        }
-        return Array.from(porClave, ([clave, saldoAnterior]) => ({ clave, saldoAnterior }));
-    });
+    MovimientoT2.aggregate.mockResolvedValue([]);
     jest.spyOn(MovimientoT2, 'findById').mockImplementation(async (id) => movimientos.find((mov) => String(mov._id) === String(id)) || null);
     jest.spyOn(MovimientoT2, 'create').mockImplementation(async (doc) => {
         const guardado = { ...doc, _id: doc._id || String(nextId++), fecha: doc.fecha || new Date() };
@@ -190,84 +200,218 @@ beforeEach(() => {
     });
 });
 
-afterEach(() => jest.restoreAllMocks());
-
-test('kardex toma como saldo anterior los movimientos previos al rango', () => {
-    const filas = armarKardexT2(
-        [{ clave: 'aceite', nombre: 'Aceite', familia: 'aceites', unidad: 'und', stockMinimo: 0 }],
-        [{ clave: 'aceite', clase: 'ingreso', cantidad: 8, fecha: new Date('2026-01-01T10:00:00Z') }],
-        new Date('2026-01-02T00:00:00Z'),
-        new Date('2026-01-02T23:59:59Z')
-    );
-    expect(filas[0].saldoAnterior).toBe(8);
+afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
 });
 
-test('kardex acumula ingreso, salida y corrección con signo', () => {
-    const filas = armarKardexT2(
-        [{ clave: 'aceite', nombre: 'Aceite', stockMinimo: 0 }],
-        [
-            { clave: 'aceite', clase: 'ingreso', cantidad: 5, fecha: new Date('2026-01-02T10:00:00Z') },
-            { clave: 'aceite', clase: 'salida', cantidad: 2, fecha: new Date('2026-01-02T11:00:00Z') },
-            { clave: 'aceite', clase: 'correccion', cantidad: -1, fecha: new Date('2026-01-02T12:00:00Z') }
-        ],
-        new Date('2026-01-02T00:00:00Z'),
-        new Date('2026-01-02T23:59:59Z')
-    );
-    expect(filas[0]).toEqual(expect.objectContaining({ ingreso: 5, salida: 2, correccion: -1, queda: 2 }));
+const platoA = '507f1f77bcf86cd799439011';
+const platoB = '507f1f77bcf86cd799439012';
+const lineaAceite = { platoId: platoA, plato: ' Plato A ', clave: 'aceite', cantidad: 0.1 };
+
+test('sanea la receta y reserva la fecha de vigencia para el servidor', () => {
+    expect(sanearRecetasT2([{ ...lineaAceite, servicio: 'otro', desde: '2000-01-01' }], [{ clave: 'aceite' }]))
+        .toEqual([{ ...lineaAceite, plato: 'Plato A', servicio: 'todos' }]);
 });
 
-test('kardex fija el saldo al contar y aplica los movimientos posteriores', () => {
+test.each([
+    [{ platoId: 'invalido' }, 'Plato inválido'],
+    [{ clave: 'quitado' }, 'Ese insumo no está en la Tabla 2'],
+    [{ clave: '$aceite' }, 'Ese insumo no está en la Tabla 2'],
+    [{ cantidad: 0 }, 'La cantidad por plato debe ser mayor a cero'],
+    [{ cantidad: Infinity }, 'La cantidad por plato debe ser mayor a cero'],
+    [{ cantidad: 1000.001 }, 'La cantidad por plato es demasiado grande'],
+    [{ plato: 'x'.repeat(161) }, 'El plato no puede superar 160 caracteres']
+])('rechaza una línea de receta inválida %p', (cambio, message) => {
+    expect(() => sanearRecetasT2([{ ...lineaAceite, ...cambio }], [{ clave: 'aceite' }]))
+        .toThrow(expect.objectContaining({ statusCode: 400, message }));
+});
+
+test('limita las recetas a 2000 líneas, 50 por plato y una por insumo y servicio', () => {
+    const productos = Array.from({ length: 51 }, (_, i) => ({ clave: `insumo-${i}` }));
+    expect(() => sanearRecetasT2(Array(2001).fill(lineaAceite), productos))
+        .toThrow('Demasiadas líneas de receta');
+    expect(() => sanearRecetasT2(productos.map(({ clave }) => ({ ...lineaAceite, clave })), productos))
+        .toThrow('Demasiados insumos para un plato');
+    expect(() => sanearRecetasT2([lineaAceite, { ...lineaAceite, servicio: 'otro' }], [{ clave: 'aceite' }]))
+        .toThrow('Ese insumo ya está en la receta de ese plato');
+    expect(sanearRecetasT2([lineaAceite, { ...lineaAceite, servicio: 'llevar' }], [{ clave: 'aceite' }]))
+        .toHaveLength(2);
+});
+
+function apiRecetas() {
+    const app = express();
+    app.use(express.json());
+    app.use('/api', routerT2);
+    const token = require('jsonwebtoken').sign({ id: platoA, rol: 'admin', name: 'Admin' }, process.env.JWT_SECRET || 'las-gambusinas-admin-secret-key-2024');
+    const ruta = '/api/inventario/t2/recetas';
+    return {
+        guardar: (body) => request(app).put(ruta).set('Authorization', `Bearer ${token}`).send(body),
+        leer: () => request(app).get(ruta).set('Authorization', `Bearer ${token}`)
+    };
+}
+
+test('PUT de recetas conserva el consumo pasado y descarta las versiones reemplazadas el mismo día', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout'] });
+    jest.setSystemTime(new Date('2026-01-10T09:00:00.000Z'));
+    const hoy = '2026-01-10';
+    const ayer = '2026-01-09';
+    const primera = { ...lineaAceite, cantidad: 0.05, servicio: 'todos', desde: '2026-01-01' };
+    const sinCambios = { ...primera, servicio: 'llevar' };
+    mapa.set('t2-productos', { mapas: [{ clave: 'aceite', nombre: 'Aceite' }] });
+    mapa.set('t2-recetas', { mapas: [primera, sinCambios] });
+    const ventas = Array.from({ length: 10 }, (_, i) => ({
+        dia: `2026-01-${String(i + 1).padStart(2, '0')}`, plato: platoA, llevar: false, cantidad: 100
+    }));
+    Comanda.aggregate.mockResolvedValue(ventas);
+    const antes = await inventarioTabla2.kardexT2(hoy);
+    const { guardar, leer } = apiRecetas();
+    const response = await guardar({
+        platoId: platoA, plato: ' $Plato nuevo ', lineas: [
+            { clave: 'aceite', cantidad: 0.1, desde: '2000-01-01', hasta: '2000-01-01' },
+            { clave: 'aceite', cantidad: 0.05, servicio: 'llevar' }
+        ]
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ success: true, recetas: [
+        { ...primera, plato: '$Plato nuevo', cantidad: 0.1, desde: hoy },
+        { ...sinCambios, plato: '$Plato nuevo' }
+    ] });
+    expect((await leer()).body).toEqual(response.body);
+    expect(mapa.get('t2-recetas').mapas).toContainEqual({ ...primera, hasta: ayer });
+    const despues = await inventarioTabla2.kardexT2(hoy);
+    expect(antes.filas[0]).toMatchObject({ saldoAnterior: -45, venta: 5 });
+    expect(despues.filas[0]).toMatchObject({ saldoAnterior: -45, venta: 10 });
+    const cambio = await guardar({ platoId: platoA, lineas: [{ clave: 'aceite', cantidad: 0.2 }] });
+    expect(cambio.body.recetas).toEqual([{ ...primera, plato: '', cantidad: 0.2, desde: hoy }]);
+    const borrado = await guardar({ platoId: platoA, lineas: [] });
+    expect(borrado.body).toEqual({ success: true, recetas: [] });
+    expect(mapa.get('t2-recetas').mapas).toEqual([{ ...primera, hasta: ayer }, { ...sinCambios, plato: '$Plato nuevo', hasta: ayer }]);
+    const cerrado = await inventarioTabla2.kardexT2(hoy);
+    expect(cerrado.filas[0]).toMatchObject({ saldoAnterior: -45, venta: 0 });
+});
+
+test('dos PUT concurrentes de platos distintos conservan las recetas de ambos', async () => {
+    mapa.set('t2-productos', { mapas: [{ clave: 'aceite', nombre: 'Aceite' }] });
+    const { guardar, leer } = apiRecetas();
+    const respuestas = await Promise.all([
+        guardar({ platoId: platoA, plato: 'Plato A', lineas: [{ clave: 'aceite', cantidad: 0.1 }] }),
+        guardar({ platoId: platoB, plato: 'Plato B', lineas: [{ clave: 'aceite', cantidad: 0.2 }] })
+    ]);
+    expect(respuestas.map(({ status }) => status)).toEqual([200, 200]);
+    const { recetas } = (await leer()).body;
+    expect(recetas).toHaveLength(2);
+    expect(recetas).toEqual(expect.arrayContaining([
+        expect.objectContaining({ platoId: platoA, cantidad: 0.1 }),
+        expect.objectContaining({ platoId: platoB, cantidad: 0.2 })
+    ]));
+});
+
+test('PUT permite conservar un insumo quitado solo si la línea sigue vigente e idéntica en el mismo plato', async () => {
+    const retirada = { ...lineaAceite, plato: 'Plato A', clave: 'retirado', servicio: 'llevar', desde: '2026-01-01' };
+    const linea = { clave: retirada.clave, cantidad: retirada.cantidad, servicio: retirada.servicio };
+    mapa.set('t2-productos', { mapas: [{ clave: 'aceite', nombre: 'Aceite' }] });
+    mapa.set('t2-recetas', { mapas: [retirada] });
+    const { guardar } = apiRecetas();
+    const body = { platoId: platoA, plato: 'Plato A', lineas: [linea, { clave: 'aceite', cantidad: 1 }] };
+    const conservada = await guardar(body);
+    expect(conservada.status).toBe(200);
+    expect(conservada.body.recetas).toContainEqual(retirada);
+    const rechazada = { success: false, error: 'Ese insumo no está en la Tabla 2' };
+    for (const cambio of [
+        { platoId: platoB },
+        { lineas: [{ ...linea, cantidad: 0.2 }] },
+        { lineas: [{ ...linea, servicio: 'todos' }] }
+    ]) {
+        const respuesta = await guardar({ ...body, ...cambio });
+        expect(respuesta.status).toBe(400);
+        expect(respuesta.body).toEqual(rechazada);
+    }
+    await guardar({ ...body, lineas: [] });
+    const reactivada = await guardar(body);
+    expect(reactivada.status).toBe(400);
+    expect(reactivada.body).toEqual(rechazada);
+});
+
+test('el documento de recetas vacío se lee como una lista vacía', async () => {
+    await expect(inventarioTabla2.leerRecetasT2()).resolves.toEqual([]);
+});
+
+const dia1 = '2026-01-01';
+const dia2 = '2026-01-02';
+const dia3 = '2026-01-03';
+const insumoAceite = { clave: 'aceite', nombre: 'Aceite', stockMinimo: 3 };
+
+test('kardex toma como saldo anterior el cierre previo con las ventas de receta', () => {
+    const ventas = new Map([['aceite', new Map([[dia1, 10]])]]);
+    const filas = armarKardexT2([insumoAceite], [{ clave: 'aceite', dia: dia1, ingreso: 8 }], ventas, dia2, dia2);
+    expect(filas[0]).toMatchObject({ saldoAnterior: -2, ingresoTotal: 0, venta: 0, queda: -2, bajoMinimo: true });
+});
+
+test('kardex suma ingreso, corrección, venta y descarga manual en el rango', () => {
     const filas = armarKardexT2(
-        [{ clave: 'aceite', nombre: 'Aceite' }],
-        [
-            { clave: 'aceite', clase: 'ingreso', cantidad: 8, fecha: new Date('2026-01-02T10:00:00Z'), _id: '1' },
-            { clave: 'aceite', clase: 'conteo', cantidad: 3, fecha: new Date('2026-01-02T11:00:00Z'), _id: '2' },
-            { clave: 'aceite', clase: 'ingreso', cantidad: 2, fecha: new Date('2026-01-02T12:00:00Z'), _id: '3' }
-        ],
-        new Date('2026-01-02T00:00:00Z'),
-        new Date('2026-01-02T23:59:59Z')
+        [insumoAceite],
+        [{ clave: 'aceite', dia: dia2, ingreso: 5, salida: 2, correccion: -1 }],
+        new Map([['aceite', new Map([[dia2, 1]])]]), dia2, dia2
     );
-    expect(filas[0]).toEqual(expect.objectContaining({ ingreso: 10, conteo: 3, queda: 5 }));
+    expect(filas[0]).toMatchObject({ ingreso: 5, salida: 2, correccion: -1, venta: 1, ingresoTotal: 5, queda: 1 });
+});
+
+test('el saldo real cierra el día y abre el siguiente sin modificar el saldo calculado del mismo día', () => {
+    const dias = [{ clave: 'aceite', dia: dia2, ingreso: 12, saldoReal: 10 }];
+    const hoy = armarKardexT2([insumoAceite], dias, new Map(), dia2, dia2);
+    const siguiente = armarKardexT2([insumoAceite], dias, new Map(), dia3, dia3);
+    const ambos = armarKardexT2([insumoAceite], dias, new Map(), dia2, dia3);
+    expect(hoy[0]).toMatchObject({ queda: 12, saldoReal: 10, conteo: 10, diferencia: -2 });
+    expect(siguiente[0]).toMatchObject({ saldoAnterior: 10, queda: 10, saldoReal: null, diferencia: null });
+    expect(ambos[0]).toMatchObject({ saldoAnterior: 0, queda: 10, saldoReal: 10, diferencia: -2 });
+});
+
+test('no aplica conteos futuros y el conteo cero reemplaza un saldo intermedio', () => {
+    const dias = [
+        { clave: 'aceite', dia: dia3, saldoReal: 99 },
+        { clave: 'aceite', dia: dia1, ingreso: 4, saldoReal: 0 },
+        { clave: 'aceite', dia: dia2, ingreso: 2 }
+    ];
+    const filas = armarKardexT2([insumoAceite], dias, new Map(), dia1, dia2);
+    expect(filas[0]).toMatchObject({ ingreso: 6, queda: 2, conteo: 0, saldoReal: 0, diferencia: -4 });
 });
 
 test('kardex da ceros para productos sin movimientos', () => {
-    const filas = armarKardexT2([{ clave: 'aceite', nombre: 'Aceite' }], [], new Date(0), new Date());
-    expect(filas[0]).toEqual(expect.objectContaining({
-        saldoAnterior: 0, ingreso: 0, salida: 0, correccion: 0, conteo: null, queda: 0, bajoMinimo: false
-    }));
+    const filas = armarKardexT2([{ clave: 'aceite', nombre: 'Aceite' }], [], new Map(), dia2, dia2);
+    expect(filas[0]).toMatchObject({
+        saldoAnterior: 0, ingreso: 0, salida: 0, correccion: 0, venta: 0, ingresoTotal: 0,
+        conteo: null, saldoReal: null, diferencia: null, queda: 0, bajoMinimo: false
+    });
 });
 
-test('kardex ignora movimientos de claves ausentes de la lista de productos', () => {
-    const filas = armarKardexT2([], [
-        { clave: 'retirado', clase: 'ingreso', cantidad: 50, fecha: new Date() }
-    ], new Date(0), new Date());
-    expect(filas).toEqual([]);
+test('kardex ignora movimientos y ventas de insumos ausentes del catálogo', () => {
+    const filas = armarKardexT2([insumoAceite], [
+        { clave: 'retirado', dia: dia2, ingreso: 50 }
+    ], new Map([['retirado', new Map([[dia2, 9]])]]), dia2, dia2);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({ clave: 'aceite', ingreso: 0, venta: 0, queda: 0 });
 });
 
 test('kardex marca bajo mínimo solo cuando hay mínimo positivo y saldo menor', () => {
-    const filas = armarKardexT2(
-        [
-            { clave: 'a', nombre: 'A', stockMinimo: 2 },
-            { clave: 'b', nombre: 'B', stockMinimo: 0 }
-        ],
-        [{ clave: 'a', clase: 'conteo', cantidad: 1, fecha: new Date() }],
-        new Date(0),
-        new Date()
-    );
+    const filas = armarKardexT2([insumoAceite, { clave: 'vaso', stockMinimo: 0 }],
+        [{ clave: 'aceite', dia: dia2, ingreso: 1 }], new Map(), dia2, dia2);
     expect(filas.map((fila) => fila.bajoMinimo)).toEqual([true, false]);
 });
 
-test('kardex redondea saldos a tres decimales', () => {
-    const filas = armarKardexT2(
-        [{ clave: 'a', nombre: 'A' }],
-        [
-            { clave: 'a', clase: 'ingreso', cantidad: 0.1, fecha: new Date(1) },
-            { clave: 'a', clase: 'ingreso', cantidad: 0.2, fecha: new Date(2) }
-        ],
-        new Date(0),
-        new Date(3)
-    );
-    expect(filas[0].queda).toBe(0.3);
+test('ventas por receta respeta vigencia y llevar y redondea 0,1 por 3', () => {
+    const filas = [
+        { dia: dia1, plato: platoA, llevar: true, cantidad: 100 },
+        { dia: dia2, plato: platoA, llevar: false, cantidad: 3 },
+        { dia: dia3, plato: platoA, llevar: true, cantidad: 1 }
+    ];
+    const recetas = [
+        { ...lineaAceite, servicio: 'todos', desde: dia2 },
+        { ...lineaAceite, clave: 'taper', cantidad: 1, servicio: 'llevar', desde: dia2 }
+    ];
+    const ventas = ventasInsumoPorDia(filas, recetas);
+    expect(ventas.get('aceite')).toEqual(new Map([[dia2, 0.3], [dia3, 0.1]]));
+    expect(ventas.get('taper')).toEqual(new Map([[dia3, 1]]));
 });
 
 test('slug genera claves válidas y elimina diacríticos', () => {
@@ -445,6 +589,9 @@ test('todas las rutas de Tabla 2 exigen autenticación de administrador', async 
         ['delete', '/api/inventario/t2/productos/aceite'],
         ['post', '/api/inventario/t2/semilla'],
         ['get', '/api/inventario/t2/kardex'],
+        ['get', '/api/inventario/t2/recetas'],
+        ['put', '/api/inventario/t2/recetas'],
+        ['get', '/api/inventario/t2/ventas'],
         ['get', '/api/inventario/t2/movimientos'],
         ['post', '/api/inventario/t2/movimientos'],
         ['delete', '/api/inventario/t2/movimientos/507f1f77bcf86cd799439011']
@@ -550,99 +697,106 @@ test.each([1000000.01, -1000000.01])('crearMovimientoT2 rechaza cantidad fuera d
     }));
 });
 
-test('kardex nuevo equivale al kardex anterior con historiales aleatorios y consulta solo el rango', async () => {
-    const anterior = (productos, movimientos, desde, hasta) => {
-        const inicio = new Date(desde).getTime();
-        const fin = new Date(hasta).getTime();
-        const ordenados = movimientos.slice().sort((a, b) =>
-            new Date(a.fecha).getTime() - new Date(b.fecha).getTime() ||
-            String(a._id || '').localeCompare(String(b._id || ''))
-        );
-        return productos.map((producto) => {
-            let saldo = 0;
-            let saldoAnterior = 0;
-            let ingreso = 0;
-            let salida = 0;
-            let correccion = 0;
-            let conteo = null;
-            for (const mov of ordenados) {
-                if (mov.clave !== producto.clave) continue;
-                const fecha = new Date(mov.fecha).getTime();
-                if (fecha > fin) continue;
-                if (fecha >= inicio) {
-                    if (mov.clase === 'ingreso') { ingreso += mov.cantidad; saldo += mov.cantidad; }
-                    else if (mov.clase === 'salida') { salida += mov.cantidad; saldo -= mov.cantidad; }
-                    else if (mov.clase === 'correccion') { correccion += mov.cantidad; saldo += mov.cantidad; }
-                    else if (mov.clase === 'conteo') { conteo = mov.cantidad; saldo = mov.cantidad; }
-                } else {
-                    if (mov.clase === 'ingreso') saldo += mov.cantidad;
-                    else if (mov.clase === 'salida') saldo -= mov.cantidad;
-                    else if (mov.clase === 'correccion') saldo += mov.cantidad;
-                    else if (mov.clase === 'conteo') saldo = mov.cantidad;
-                    saldoAnterior = saldo;
-                }
-            }
-            const redondear = (n) => Math.round((n + Number.EPSILON) * 1000) / 1000;
-            return {
-                ...producto,
-                saldoAnterior: redondear(saldoAnterior),
-                ingreso: redondear(ingreso),
-                salida: redondear(salida),
-                correccion: redondear(correccion),
-                conteo: conteo === null ? null : redondear(conteo),
-                queda: redondear(saldo),
-                bajoMinimo: producto.stockMinimo > 0 && redondear(saldo) < producto.stockMinimo
-            };
-        });
-    };
-
-    mapa.set('t2-productos', { mapas: [
-        { clave: 'a', nombre: 'A', stockMinimo: 1 },
-        { clave: 'b', nombre: 'B', stockMinimo: 0 }
-    ] });
-    for (let caso = 0; caso < 25; caso += 1) {
-        movimientos = [];
-        const desde = new Date(`2026-03-${String(10 + caso % 5).padStart(2, '0')}T00:00:00Z`);
-        const hasta = new Date(`2026-03-${String(15 + caso % 5).padStart(2, '0')}T23:59:59Z`);
-        for (let i = 0; i < 40; i += 1) {
-            const dia = 5 + (i % 20);
-            const clase = ['ingreso', 'salida', 'correccion', 'conteo'][i % 4];
-            movimientos.push({
-                _id: String(i + 1).padStart(24, '0'),
-                clave: i % 2 ? 'a' : 'b',
-                nombre: i % 2 ? 'A' : 'B',
-                clase,
-                cantidad: clase === 'conteo' ? (i % 7) : ((i % 5) - 2),
-                fecha: new Date(`2026-03-${String(dia).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}:00:00Z`)
-            });
-        }
-        movimientos.push({ _id: 'ffffffffffffffffffffffff', clave: 'a', nombre: 'A', clase: 'conteo', cantidad: 3.125, fecha: desde });
-        const desdeOperativo = boundsDiaOperativo(desde.toISOString().slice(0, 10)).inicio;
-        const hastaOperativo = boundsDiaOperativo(hasta.toISOString().slice(0, 10)).fin;
-        const esperado = anterior(
-            await inventarioTabla2.leerProductosT2(),
-            movimientos,
-            desdeOperativo,
-            hastaOperativo
-        );
-        const obtenido = await inventarioTabla2.kardexT2(
-            desde.toISOString().slice(0, 10),
-            hasta.toISOString().slice(0, 10)
-        );
-        expect(obtenido.filas).toEqual(esperado);
-    }
+test('el kardex por días lee un agregado acotado por fin y omite comandas sin receta', async () => {
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    MovimientoT2.aggregate.mockResolvedValueOnce([
+        { clave: 'aceite', dia: dia1, ingreso: 12, saldoReal: 10 },
+        { clave: 'aceite', dia: dia2, salida: 2, saldoReal: null }
+    ]);
+    const resultado = await inventarioTabla2.kardexT2(dia2);
+    expect(resultado).toMatchObject({
+        desde: boundsDiaOperativo(dia2).inicio, hasta: boundsDiaOperativo(dia2).fin,
+        filas: [expect.objectContaining({ saldoAnterior: 10, queda: 8 })]
+    });
+    expect(MovimientoT2.aggregate).toHaveBeenCalledTimes(1);
+    expect(MovimientoT2.aggregate.mock.calls[0][0][0]).toEqual({ $match: { fecha: { $lte: boundsDiaOperativo(dia2).fin } } });
+    expect(MovimientoT2.find).not.toHaveBeenCalled();
+    expect(Comanda.aggregate).not.toHaveBeenCalled();
 });
 
-test('kardex consulta movimientos solo dentro de desde y hasta', async () => {
-    mapa.set('t2-productos', { mapas: [{ clave: 'a', nombre: 'A', stockMinimo: 0 }] });
-    movimientos = [{ _id: '1', clave: 'a', nombre: 'A', clase: 'ingreso', cantidad: 1, fecha: new Date('2026-04-12T10:00:00Z') }];
-    await inventarioTabla2.kardexT2('2026-04-12', '2026-04-12');
-    expect(MovimientoT2.find).toHaveBeenCalledWith({
-        fecha: {
-            $gte: boundsDiaOperativo('2026-04-12').inicio,
-            $lte: boundsDiaOperativo('2026-04-12').fin
-        }
+test('el kardex consulta ventas desde el día después del último saldo real e ignora recetas de insumos quitados', async () => {
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    mapa.set('t2-recetas', { mapas: [
+        { ...lineaAceite, servicio: 'todos', desde: '2025-01-01' },
+        { ...lineaAceite, platoId: platoB, clave: 'retirado', servicio: 'todos', desde: '2024-01-01' }
+    ] });
+    MovimientoT2.aggregate.mockResolvedValueOnce([{ clave: 'aceite', dia: dia1, ingreso: 2, saldoReal: 5 }]);
+    Comanda.aggregate.mockResolvedValueOnce([
+        { dia: dia2, plato: platoA, llevar: false, cantidad: 30 },
+        { dia: dia3, plato: platoA, llevar: true, cantidad: 10 }
+    ]);
+    const resultado = await inventarioTabla2.kardexT2(dia3);
+    expect(resultado.filas[0]).toMatchObject({ saldoAnterior: 2, venta: 1, queda: 1 });
+    expect(Comanda.aggregate).toHaveBeenCalledTimes(1);
+    expect(Comanda.aggregate.mock.calls[0][0][0]).toEqual({ $match: {
+        createdAt: { $gte: boundsDiaOperativo(dia2).inicio, $lte: boundsDiaOperativo(dia3).fin },
+        eliminada: { $ne: true }, fechaEliminacion: { $eq: null }, status: { $nin: ['cancelado', 'cancelada'] },
+        'platos.plato': { $in: [new mongoose.Types.ObjectId(platoA)] }
+    } });
+});
+
+test('el agregado de ventas descarta líneas anuladas y conserva los índices para cantidades heredadas', async () => {
+    const { inicio, fin } = boundsDiaOperativo(dia2);
+    const id = new mongoose.Types.ObjectId(platoA);
+    await inventarioTabla2.platosVendidosPorDia(inicio, fin, [id]);
+    const pipeline = Comanda.aggregate.mock.calls[0][0];
+    const indice = pipeline.findIndex((etapa) => etapa.$unwind);
+    expect(pipeline[indice]).toEqual({ $unwind: { path: '$platos', includeArrayIndex: 'i' } });
+    expect(pipeline[indice + 1]).toEqual({ $match: {
+        'platos.plato': { $in: [id] }, 'platos.eliminado': { $ne: true }, 'platos.anulado': { $ne: true }
+    } });
+    const campos = pipeline[indice + 2].$project;
+    expect(campos.dia.$dateToString).toEqual({
+        format: '%Y-%m-%d', date: { $subtract: ['$createdAt', 14400000] }, timezone: 'America/Lima'
     });
+    const cantidad = campos.cantidad.$let;
+    expect(cantidad.vars.cantidad.$convert.input).toBe('$platos.cantidad');
+    const alternativa = cantidad.in.$cond[2].$let;
+    expect(alternativa.vars.cantidad.$convert.input).toEqual({ $arrayElemAt: ['$cantidades', '$i'] });
+    expect(alternativa.in.$cond[2]).toBe(1);
+});
+
+test('registra saldo real pasado en el fin operativo menos 1 ms y valida dia', async () => {
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    const datos = { clave: 'aceite', clase: 'conteo', cantidad: 10 };
+    const guardado = await inventarioTabla2.crearMovimientoT2({ ...datos, dia: dia1 });
+    expect(guardado.fecha.getTime()).toBe(boundsDiaOperativo(dia1).fin.getTime() - 1);
+    for (const dia of ['2026-02-30', '2999-01-01', null]) {
+        await expect(inventarioTabla2.crearMovimientoT2({ ...datos, dia })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    await expect(inventarioTabla2.crearMovimientoT2({ ...datos, clase: 'ingreso', dia: dia1 }))
+        .rejects.toMatchObject({ statusCode: 400 });
+});
+
+test('ventas devuelve un total y detalle de receta y descargas manuales', async () => {
+    const fecha = new Date('2026-01-02T09:10:00Z');
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    mapa.set('t2-recetas', { mapas: [{ ...lineaAceite, plato: 'Plato A', servicio: 'todos', desde: dia1 }] });
+    Comanda.aggregate.mockResolvedValueOnce([{
+        dia: dia2, plato: platoA, llevar: true, cantidad: 3
+    }]).mockResolvedValueOnce([{
+        _id: platoB, createdAt: fecha, comandaNumber: 12, dia: dia2, plato: platoA, llevar: true, cantidad: 3
+    }]);
+    const descarga = { _id: '1', cantidad: 2, motivo: 'Prueba', fecha };
+    MovimientoT2.aggregate.mockResolvedValueOnce([{ manuales: [descarga], totales: [{ cantidad: 2 }] }]);
+    const obtenido = await inventarioTabla2.ventasT2(dia2, dia2, 'aceite');
+    expect(obtenido).toEqual({ total: 2.3, detalle: [{
+        comandaId: platoB, comanda: 'Comanda 12', hora: fecha, plato: 'Plato A',
+        platos: 3, factor: 0.1, cantidad: 0.3, llevar: true
+    }], manuales: [descarga] });
+    await expect(inventarioTabla2.ventasT2(dia2, dia2)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(inventarioTabla2.ventasT2(dia2, dia2, 'retirado')).rejects.toMatchObject({ statusCode: 400 });
+});
+
+test('ventas corta el detalle a 500 líneas y conserva el total del período', async () => {
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    mapa.set('t2-recetas', { mapas: [{ ...lineaAceite, servicio: 'todos', desde: dia1 }] });
+    const vendida = { dia: dia2, plato: platoA, llevar: false, cantidad: 1, _id: platoB };
+    Comanda.aggregate.mockResolvedValueOnce([{ ...vendida, cantidad: 550 }])
+        .mockResolvedValueOnce(Array(501).fill(vendida));
+    const resultado = await inventarioTabla2.ventasT2(dia2, dia2, 'aceite');
+    expect(resultado).toMatchObject({ total: 55, manuales: [], truncado: true });
+    expect(resultado.detalle).toHaveLength(500);
 });
 
 test('Tabla 2 devuelve 500 genérico y conserva 400', async () => {

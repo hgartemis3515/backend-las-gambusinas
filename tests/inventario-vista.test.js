@@ -3,6 +3,8 @@ const inventario = require('../src/repository/inventario.repository');
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
+const fs = require('node:fs');
+const path = require('node:path');
 
 jest.mock('../src/utils/inventarioMapas', () => ({ clavesExtra: () => [], leerGuardados: async () => [], sanearLista: (l) => l }));
 jest.mock('../src/utils/inventarioSalidaVentas', () => ({ egresosVentaHasta: async () => ({ ventas: [] }), invalidarCacheVentas: () => {} }));
@@ -71,4 +73,23 @@ test('Tabla 1 devuelve 500 genérico y conserva 400', async () => {
         .set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ success: false, error: 'Rango inválido' });
+});
+
+test('Tabla 2 muestra por defecto los siete encabezados y los colores de la hoja', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    const tabla2 = html.split('<template x-if="activeTab === \'tabla\' && tablaActiva === 2">')[1];
+    const cabecera = tabla2.match(/<thead>([\s\S]*?)<\/thead>/)[1];
+    const [grupos, columnas] = [...cabecera.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)];
+    expect([...grupos[1].matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map(([, texto]) => texto)).toEqual([
+        '1. Apertura', '2. Entró hoy', '3. Salió hoy', '4. Saldo'
+    ]);
+    const visibles = [...columnas[1].matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/g)]
+        .filter(([, atributos]) => !atributos.includes('x-show='));
+    expect(visibles.map(([, , texto]) => texto)).toEqual([
+        'Insumo', 'Saldo ant.', 'Ingreso', 'Ingreso total', 'Venta comandas', 'Saldo', 'Saldo real'
+    ]);
+    const clases = ['sticky', 'th-cifra-blanca', 'th-cifra-oro', 'th-cifra-blanca', 'th-cifra-oro', 'th-cifra-blanca', 'th-saldo-real'];
+    visibles.forEach(([, atributos], i) => {
+        expect(atributos.match(/class="([^"]+)"/)[1].split(' ')).toContain(clases[i]);
+    });
 });

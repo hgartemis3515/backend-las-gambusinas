@@ -131,6 +131,30 @@ router.get('/inventario/t2/kardex', adminAuth, checkPermission('ver-inventario')
     }
 });
 
+router.get('/inventario/t2/recetas', adminAuth, checkPermission('ver-inventario'), async (_req, res) => {
+    try {
+        res.json({ success: true, recetas: await inventario.leerRecetasT2() });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/t2/recetas', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json({ success: true, recetas: await inventario.guardarRecetaPlatoT2(req.body) });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/t2/ventas', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json({ success: true, ...await inventario.ventasT2(req.query.desde, req.query.hasta, req.query.clave) });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.get('/inventario/t2/movimientos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const movimientos = await inventario.listarMovimientosT2(req.query.desde, req.query.hasta, req.query.clave);
