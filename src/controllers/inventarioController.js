@@ -218,7 +218,10 @@ function exigirSesion(req, res, next) {
 function errorHttp(error, res) {
     const status = error.statusCode || 500;
     if (status >= 500) logger.error('Inventario', { error: error.message });
-    return res.status(status).json({ success: false, error: error.message || 'Error de inventario' });
+    return res.status(status).json({
+        success: false,
+        error: status >= 500 ? 'Error de inventario' : (error.message || 'Error de inventario')
+    });
 }
 
 router.get('/inventario/kardex', adminAuth, checkPermission('ver-inventario'), async (req, res) => {

@@ -2849,14 +2849,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     <!-- PESTAÑA 1: INVENTARIO TABLA (REDISEÑO MODERNO DEL 27 DE OCTUBRE)    -->
     <!-- =================================================================== -->
     <div
-      x-show="activeTab === 'tabla' && vistaDesfasada()"
+      x-show="activeTab === 'tabla' && vistaDesfasada() && tablaActiva !== 2"
       x-cloak
       class="rounded-xl border border-[#26263a] bg-[#14141f] px-4 py-10 text-center"
     >
       <p class="text-white font-semibold text-sm">Cargando el período de la tabla…</p>
       <button type="button" class="mt-3 text-xs font-bold text-[#d4af37] cursor-pointer" @click="cargarKardex()">Reintentar</button>
     </div>
-    <section x-show="activeTab === 'tabla' && !vistaDesfasada()" class="hoja-seccion space-y-4">
+    <section x-show="activeTab === 'tabla' && !vistaDesfasada() && tablaActiva !== 2" class="hoja-seccion space-y-4">
       <!-- ENCABEZADO DE HOJA DE PRODUCCIÓN DEL PERÍODO Y BUSCADOR AVANZADO -->
       <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 sm:p-5 space-y-4 shadow-xl">
         <!-- Fila 1: Título de hoja, ciclo operativo y botones principales de acción -->
@@ -2932,6 +2932,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         <!-- Fila 2: Buscador mejorado + Selector de período + Orden de hoja -->
         <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 min-w-[260px] max-w-xl">
+            <div role="group" aria-label="Elegir tabla" class="inline-flex shrink-0 items-center gap-1 bg-[#0a0a0f] border border-[#26263a] rounded-xl p-1">
+              <button type="button" data-tabla-btn="1" @click="cambiarTabla(1)" :aria-pressed="tablaActiva === 1" class="px-3 py-1.5 rounded-lg text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0f]" :class="tablaActiva === 1 ? 'bg-[#d4af37] text-[#1a1200] shadow-sm' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" x-text="nombresTablas['1']"></button>
+              <button type="button" data-tabla-btn="2" @click="cambiarTabla(2)" :aria-pressed="tablaActiva === 2" class="px-3 py-1.5 rounded-lg text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0f]" :class="tablaActiva === 2 ? 'bg-[#d4af37] text-[#1a1200] shadow-sm' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" x-text="nombresTablas['2']"></button>
+            </div>
           <!-- Buscador por nombre de producto o corte -->
           <div class="flex-1 min-w-[260px] max-w-md relative">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#d4af37] text-sm font-bold">⌕</span>
@@ -2951,6 +2956,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#a0a0b8] hover:text-white text-xs font-bold px-1"
               title="Limpiar búsqueda"
             >✕</button>
+          </div>
           </div>
 
           <!-- Selector de períodos con botones claros -->
@@ -3514,6 +3520,208 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </div>
       </div>
     </section>
+    <template x-if="activeTab === 'tabla' && tablaActiva === 2">
+      <section class="space-y-4" :style="'font-size:' + tamLetras + 'px'">
+        <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="sec-title" x-text="nombresTablas['2']"></h2>
+            <p class="text-sm text-[#a0a0b8] mt-1">Insumos y suministros. Se anota a mano: ingreso, salida y conteo.</p>
+          </div>
+          <button type="button" @click="cargarTabla2()" class="px-3 py-2 rounded-lg bg-[#1c1c2b] border border-[#26263a] text-white text-xs font-bold hover:bg-[#26263a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Actualizar</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 min-w-[260px] max-w-xl">
+            <div role="group" aria-label="Elegir tabla" class="inline-flex shrink-0 items-center gap-1 bg-[#0a0a0f] border border-[#26263a] rounded-xl p-1">
+              <button type="button" data-tabla-btn="1" @click="cambiarTabla(1)" :aria-pressed="tablaActiva === 1" class="px-3 py-1.5 rounded-lg text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0f]" :class="tablaActiva === 1 ? 'bg-[#d4af37] text-[#1a1200] shadow-sm' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" x-text="nombresTablas['1']"></button>
+              <button type="button" data-tabla-btn="2" @click="cambiarTabla(2)" :aria-pressed="tablaActiva === 2" class="px-3 py-1.5 rounded-lg text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0f]" :class="tablaActiva === 2 ? 'bg-[#d4af37] text-[#1a1200] shadow-sm' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" x-text="nombresTablas['2']"></button>
+            </div>
+            <div class="flex-1 min-w-[180px] relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#d4af37] text-sm font-bold">⌕</span>
+              <input type="search" x-model="t2.busqueda" placeholder="Buscar insumo… (ej. Aceite, Táper, Bolsa)" aria-label="Buscar insumo" autocomplete="off" class="w-full bg-[#0a0a0f] border border-[#26263a] focus:border-[#d4af37] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder:text-[#5a5a7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] transition shadow-inner">
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Período de Tabla 2" class="flex items-center gap-1 bg-[#0a0a0f] border border-[#26263a] rounded-xl p-1">
+              <span class="px-2 text-[10px] uppercase tracking-wider text-[#a0a0b8] font-bold">Período:</span>
+              <template x-for="p in [{id:'hoy',label:'Hoy'},{id:'ayer',label:'Ayer'},{id:'rango',label:'Rango'}]" :key="'t2-periodo-' + p.id">
+                <button type="button" @click="seleccionarPeriodoTabla2(p.id)" :aria-pressed="t2.periodo === p.id" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="t2.periodo === p.id ? 'bg-[#d4af37] text-[#1a1200] font-bold shadow-sm' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" x-text="p.label"></button>
+              </template>
+            </div>
+            <template x-if="t2.periodo === 'rango'">
+              <div class="flex items-center gap-1">
+                <label class="sr-only" for="t2-desde">Desde</label>
+                <input id="t2-desde" type="date" x-model="t2.desde" aria-label="Desde" class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                <span class="text-[#a0a0b8] text-xs">a</span>
+                <label class="sr-only" for="t2-hasta">Hasta</label>
+                <input id="t2-hasta" type="date" x-model="t2.hasta" aria-label="Hasta" class="bg-[#14141f] border border-[#26263a] rounded px-1.5 py-1 text-[11px] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                <button type="button" @click="verRangoTabla2()" class="px-2.5 py-1 rounded-lg bg-[#1c1c2b] text-[#a0a0b8] text-xs font-semibold hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Ver</button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div role="group" aria-label="Filtrar por familia" class="flex flex-wrap gap-1.5">
+          <button type="button" @click="t2.familia = 'todas'" :aria-pressed="t2.familia === 'todas'" class="px-3 py-1.5 rounded-full border text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="t2.familia === 'todas' ? 'bg-[#d4af37] text-[#1a1200] border-[#d4af37]' : 'bg-[#14141f] text-[#a0a0b8] border-[#26263a] hover:text-white'">Todas <span x-text="t2.filas.length"></span></button>
+          <template x-for="familia in familiasTabla2()" :key="'t2-chip-' + familia.id">
+            <button type="button" @click="t2.familia = familia.id" :aria-pressed="t2.familia === familia.id" class="px-3 py-1.5 rounded-full border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="t2.familia === familia.id ? 'bg-[#d4af37] text-[#1a1200] border-[#d4af37]' : 'bg-[#14141f] text-[#a0a0b8] border-[#26263a] hover:text-white'"><span x-text="familia.nombre"></span> <span x-text="familia.cantidad"></span></button>
+          </template>
+        </div>
+
+        <div aria-live="polite" aria-atomic="true" class="space-y-3">
+          <div x-show="t2.cargando" role="status" class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3">
+            <p class="text-sm text-[#a0a0b8]" x-text="'Cargando ' + nombresTablas['2'] + '…'"></p>
+            <div class="space-y-2" aria-hidden="true">
+              <template x-for="n in [1,2,3,4,5,6]" :key="'t2-skeleton-' + n">
+                <div class="h-9 rounded bg-[#1c1c2b] animate-pulse"></div>
+              </template>
+            </div>
+          </div>
+          <div x-show="t2.error" role="alert" class="bg-rose-950/40 border border-rose-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-bold text-rose-200" x-text="'No se pudo cargar ' + nombresTablas['2'] + '.'"></p>
+              <p class="text-xs text-rose-300 mt-1" x-text="t2.error"></p>
+            </div>
+            <button type="button" @click="cargarTabla2()" class="px-3 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Reintentar</button>
+          </div>
+          <div x-show="t2.cargado && !t2.productos.length && !t2.error" class="bg-[#14141f] border border-[#26263a] rounded-xl p-6 text-center space-y-3">
+            <p class="text-white font-semibold" x-text="'Todavía no hay insumos en ' + nombresTablas['2'] + '.'"></p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button type="button" @click="sembrarTabla2()" :disabled="t2.sembrando" class="px-4 py-2 rounded-lg bg-[#d4af37] text-[#1a1200] font-bold text-sm disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" x-text="t2.sembrando ? 'Cargando lista…' : 'Cargar lista de insumos (87)'"></button>
+              <button type="button" @click="abrirCrearInsumoTabla2()" class="px-4 py-2 rounded-lg bg-[#1c1c2b] border border-[#26263a] text-[#a0a0b8] hover:text-white font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Agregar insumo en Relación de platos</button>
+            </div>
+          </div>
+          <p x-show="t2.cargado && t2.productos.length && !filasTabla2Visibles().length && !t2.error" class="bg-[#14141f] border border-[#26263a] rounded-xl p-5 text-center text-[#a0a0b8] text-sm">No hay insumos que coincidan con «<span x-text="t2.busqueda"></span>».</p>
+        </div>
+
+        <div x-show="t2.cargado && filasTabla2Visibles().length" class="bg-[#14141f] border border-[#26263a] rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[1050px] text-xs">
+              <thead>
+                <tr class="bg-[#0a0a0f] border-b border-[#26263a] text-[#a0a0b8] uppercase tracking-wide">
+                  <th class="text-left px-3 py-3">Insumo</th>
+                  <th class="text-center px-2 py-3">Unid.</th>
+                  <th class="text-right px-2 py-3">Stock anterior</th>
+                  <th class="text-right px-2 py-3">Ingreso</th>
+                  <th class="text-right px-2 py-3">Salida</th>
+                  <th class="text-right px-2 py-3">Corrección</th>
+                  <th class="text-right px-2 py-3">Conteo</th>
+                  <th class="text-right px-2 py-3">Queda</th>
+                  <th class="text-right px-2 py-3">Mínimo</th>
+                  <th class="text-center px-3 py-3">Acciones</th>
+                </tr>
+              </thead>
+              <template x-for="item in filasPlanasTabla2()" :key="item.key">
+                <tbody class="divide-y divide-[#26263a]">
+                  <template x-if="item.tipo === 'familia'">
+                    <tr class="bg-[#0a0a0f]">
+                      <th colspan="10" class="px-3 py-2 text-left text-[#d4af37] font-extrabold" x-text="item.nombre + ' · ' + item.cantidad"></th>
+                    </tr>
+                  </template>
+                  <template x-if="item.tipo === 'insumo'">
+                    <tr class="border-t border-[#26263a] hover:bg-[#1c1c2b]/50">
+                      <td class="px-3 py-2.5">
+                        <div class="font-semibold text-white" x-text="item.insumo.nombre"></div>
+                        <div class="text-[10px] text-[#a0a0b8]" x-show="item.insumo.presentacion" x-text="item.insumo.presentacion"></div>
+                        <span x-show="item.insumo.revisar" class="inline-flex mt-1 px-1.5 py-0.5 rounded bg-amber-900/50 border border-amber-700 text-amber-200 text-[10px] font-bold">Revisar nombre</span>
+                      </td>
+                      <td class="px-2 py-2.5 text-center text-[#a0a0b8]" x-text="item.insumo.unidad"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-[#a0a0b8]" :style="'font-size:' + tamNumeros + 'px'" x-text="formatNum(item.insumo.saldoAnterior)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-emerald-300" :style="'font-size:' + tamNumeros + 'px'" x-text="formatNum(item.insumo.ingreso)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-rose-300" :style="'font-size:' + tamNumeros + 'px'" x-text="formatNum(item.insumo.salida)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-amber-300" :style="'font-size:' + tamNumeros + 'px'" x-text="formatNum(item.insumo.correccion)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-sky-300" :style="'font-size:' + tamNumeros + 'px'" x-text="item.insumo.conteo == null ? '—' : formatNum(item.insumo.conteo)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono font-extrabold" :style="'font-size:' + tamNumeros + 'px'" :class="item.insumo.queda < 0 ? 'text-rose-300' : (item.insumo.bajoMinimo ? 'text-amber-300' : 'text-[#d4af37]')" x-text="formatNum(item.insumo.queda)"></td>
+                      <td class="px-2 py-2.5 text-right num-mono text-[#a0a0b8]" :style="'font-size:' + tamNumeros + 'px'" x-text="formatNum(item.insumo.stockMinimo)"></td>
+                      <td class="px-3 py-2.5">
+                        <div class="flex flex-wrap justify-center gap-1">
+                          <button type="button" @click="iniciarEdicionMovimientoTabla2(item.insumo, 'ingreso')" class="px-2 py-1 rounded bg-emerald-950/70 text-emerald-200 hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">+ Ingreso</button>
+                          <button type="button" @click="iniciarEdicionMovimientoTabla2(item.insumo, 'salida')" class="px-2 py-1 rounded bg-rose-950/70 text-rose-200 hover:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">− Salida</button>
+                          <button type="button" @click="iniciarEdicionMovimientoTabla2(item.insumo, 'conteo')" class="px-2 py-1 rounded bg-sky-950/70 text-sky-200 hover:bg-sky-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Conteo</button>
+                          <details class="relative">
+                            <summary class="list-none cursor-pointer px-2 py-1 rounded bg-[#1c1c2b] text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" aria-label="Más acciones">⋯</summary>
+                            <div class="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-[#26263a] bg-[#14141f] p-1 shadow-xl">
+                              <button type="button" @click="editarInsumoTabla2(item.insumo)" class="block w-full text-left px-2 py-1.5 rounded text-white hover:bg-[#1c1c2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Editar</button>
+                              <button type="button" @click="abrirMovTabla2(item.insumo)" class="block w-full text-left px-2 py-1.5 rounded text-white hover:bg-[#1c1c2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Ver movimientos</button>
+                              <button type="button" @click="iniciarEdicionMovimientoTabla2(item.insumo, 'correccion')" class="block w-full text-left px-2 py-1.5 rounded text-amber-200 hover:bg-[#1c1c2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Corrección</button>
+                              <button type="button" @click="quitarInsumoTabla2(item.insumo)" class="block w-full text-left px-2 py-1.5 rounded text-rose-300 hover:bg-rose-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Quitar</button>
+                            </div>
+                          </details>
+                        </div>
+                        <div x-show="item.insumo.bajoMinimo" class="text-right text-[10px] text-amber-300 mt-1">Bajo mínimo</div>
+                      </td>
+                    </tr>
+                  </template>
+                  <template x-if="item.tipo === 'edicion'">
+                    <tr class="bg-[#0a0a0f]">
+                      <td colspan="10" class="p-3">
+                        <form @submit.prevent="guardarMovTabla2()" class="flex flex-wrap items-end gap-2">
+                          <label class="text-[10px] text-[#a0a0b8]">Cantidad
+                            <input :data-t2-cantidad="item.clave" type="number" step="any" :min="t2.edicion.clase === 'correccion' ? null : 0" x-model="t2.edicion.cantidad" required class="block w-32 bg-[#14141f] border border-[#26263a] rounded px-2 py-1.5 text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                          </label>
+                          <label class="flex-1 min-w-[200px] text-[10px] text-[#a0a0b8]">Motivo (opcional)
+                            <input type="text" maxlength="200" x-model="t2.edicion.motivo" class="block w-full bg-[#14141f] border border-[#26263a] rounded px-2 py-1.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                          </label>
+                          <button type="submit" :disabled="t2.guardando" class="px-3 py-1.5 rounded bg-[#d4af37] text-[#1a1200] font-bold disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Guardar</button>
+                          <button type="button" @click="t2.edicion = null" class="px-3 py-1.5 rounded bg-[#1c1c2b] text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cancelar</button>
+                        </form>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </template>
+            </table>
+          </div>
+        </div>
+
+        <aside x-show="t2.insumoMovimientos" class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3" aria-label="Movimientos del insumo">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="sec-title text-sm">Movimientos · <span x-text="t2.insumoMovimientos && t2.insumoMovimientos.nombre"></span></h3>
+            <button type="button" @click="t2.insumoMovimientos = null; t2.movimientos = []" aria-label="Cerrar movimientos" class="text-[#a0a0b8] hover:text-white px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cerrar</button>
+          </div>
+          <p x-show="!t2.movimientos.length" class="text-xs text-[#a0a0b8]">No hay movimientos en este período.</p>
+          <div class="space-y-1">
+            <template x-for="mov in t2.movimientos" :key="mov._id">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#26263a] py-2 text-xs">
+                <div>
+                  <span class="font-bold text-white" x-text="mov.clase"></span>
+                  <span class="num-mono text-[#d4af37] ml-2" x-text="formatNum(mov.cantidad) + ' ' + ((t2.insumoMovimientos && t2.insumoMovimientos.unidad) || 'und')"></span>
+                  <span class="text-[#a0a0b8] ml-2" x-text="mov.motivo"></span>
+                  <span class="block text-[10px] text-[#a0a0b8]" x-text="new Date(mov.fecha).toLocaleString('es-PE')"></span>
+                </div>
+                <button type="button" x-show="t2.insumoMovimientos && mov.clave === t2.insumoMovimientos.clave && ymdOperativo(new Date(mov.fecha)) === fechaHoy()" @click="anularMovTabla2(mov)" class="px-2 py-1 rounded bg-rose-950/60 text-rose-200 hover:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Anular</button>
+              </div>
+            </template>
+          </div>
+        </aside>
+
+        <template x-if="t2.productoEditando">
+          <div class="fixed inset-0 z-[120] bg-black/70 flex items-center justify-center p-4" @keydown.escape.window="t2.productoEditando = null">
+            <form @submit.prevent="guardarEdicionInsumoTabla2()" class="w-full max-w-lg bg-[#14141f] border border-[#26263a] rounded-xl p-5 space-y-3 shadow-2xl">
+              <div class="flex items-center justify-between">
+                <h3 class="sec-title text-base">Editar insumo</h3>
+                <button type="button" @click="t2.productoEditando = null" aria-label="Cerrar edición" class="text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">✕</button>
+              </div>
+              <label class="block text-xs text-[#a0a0b8]">Nombre<input required maxlength="80" x-model="t2.productoEditando.nombre" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+              <label class="block text-xs text-[#a0a0b8]">Familia
+                <select x-model="t2.productoEditando.familia" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                  <option value="aceites">Aceites</option><option value="salsas">Salsas</option><option value="harinas">Harinas</option><option value="vinagres">Vinagres, vino y sillao</option><option value="fideos">Fideos</option><option value="limpieza">Limpieza</option><option value="bolsas">Bolsas</option><option value="papel">Servilletas y papel</option><option value="taperes">Táperes</option><option value="descartables">Descartables</option><option value="otros">Otros</option>
+                </select>
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <label class="text-xs text-[#a0a0b8]">Unidad<input maxlength="20" x-model="t2.productoEditando.unidad" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+                <label class="text-xs text-[#a0a0b8]">Mínimo<input type="number" min="0" step="any" x-model.number="t2.productoEditando.stockMinimo" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+              </div>
+              <label class="block text-xs text-[#a0a0b8]">Presentación<input maxlength="120" x-model="t2.productoEditando.presentacion" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="t2.productoEditando = null" class="px-3 py-2 rounded-lg bg-[#1c1c2b] text-[#a0a0b8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cancelar</button>
+                <button type="submit" class="px-3 py-2 rounded-lg bg-[#d4af37] text-[#1a1200] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </template>
+      </section>
+    </template>
     <!-- =================================================================== -->
     <!-- PESTAÑA 2: CRUDO Y COCIDO                                           -->
     <!-- =================================================================== -->
@@ -6026,6 +6234,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </span>
               <span class="text-[10px] text-[#a0a0b8] num-mono">Paso 1 · Identidad</span>
             </div>
+            <div role="group" aria-label="Crear en" class="inline-flex items-center gap-1 bg-[#0a0a0f] border border-[#26263a] rounded-lg p-1">
+              <span class="px-2 text-[10px] uppercase tracking-wider text-[#a0a0b8] font-bold">Crear en:</span>
+              <button type="button" @click="seleccionarDestinoNuevoProducto(1)" :aria-pressed="destinoNuevoProducto === 1" class="px-2.5 py-1 rounded text-[11px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="destinoNuevoProducto === 1 ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#a0a0b8] hover:text-white'">Tabla 1</button>
+              <button type="button" @click="seleccionarDestinoNuevoProducto(2)" :aria-pressed="destinoNuevoProducto === 2" class="px-2.5 py-1 rounded text-[11px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="destinoNuevoProducto === 2 ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#a0a0b8] hover:text-white'" x-text="nombresTablas['2']"></button>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div class="sm:col-span-2">
                 <label class="block text-[10px] font-bold uppercase text-[#a0a0b8] mb-0.5">Nombre del producto</label>
@@ -6049,7 +6262,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <div>
+              <div x-show="destinoNuevoProducto !== 2">
                 <label class="block text-[10px] font-bold uppercase text-[#a0a0b8] mb-0.5">Unidad</label>
                 <select x-model="nuevoProductoForm.unidad" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white">
                   <option value="unid">unid (Pieza)</option>
@@ -6058,7 +6271,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                   <option value="lt">lt (Litros)</option>
                 </select>
               </div>
-              <div>
+              <div x-show="destinoNuevoProducto !== 2">
                 <label class="block text-[10px] font-bold uppercase text-[#a0a0b8] mb-0.5">Grupo en Tabla</label>
                 <select x-model="nuevoProductoForm.grupo" class="w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white">
                   <template x-for="g in gruposParaNuevoProducto()" :key="'grp-inl-' + g.id">
@@ -6067,10 +6280,31 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </select>
               </div>
             </div>
+            <div x-show="destinoNuevoProducto === 2" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="block text-[10px] font-bold uppercase text-[#a0a0b8]">Familia
+                <select x-model="t2.nuevaFamilia" class="mt-0.5 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                  <option value="aceites">Aceites</option><option value="salsas">Salsas</option><option value="harinas">Harinas</option><option value="vinagres">Vinagres, vino y sillao</option><option value="fideos">Fideos</option><option value="limpieza">Limpieza</option><option value="bolsas">Bolsas</option><option value="papel">Servilletas y papel</option><option value="taperes">Táperes</option><option value="descartables">Descartables</option><option value="otros">Otros</option>
+                </select>
+              </label>
+              <label class="block text-[10px] font-bold uppercase text-[#a0a0b8]">Presentación
+                <input type="text" maxlength="120" x-model="t2.nuevaPresentacion" placeholder="Ej. 900 ml x 12 und" class="mt-0.5 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+              </label>
+              <label class="block text-[10px] font-bold uppercase text-[#a0a0b8]">Unidad Tabla 2
+                <select x-model="t2.nuevaUnidad" class="mt-0.5 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"><option value="und">und</option><option value="kg">kg</option><option value="lt">lt</option></select>
+              </label>
+              <label class="block text-[10px] font-bold uppercase text-[#a0a0b8]">Mínimo
+                <input type="number" min="0" step="any" x-model.number="t2.nuevoMinimo" class="mt-0.5 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-2 py-1 text-xs text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+              </label>
+            </div>
+            <p x-show="destinoNuevoProducto === 2 && crearProductoError" role="alert" class="text-[11px] font-bold text-rose-300" x-text="crearProductoError"></p>
+            <div x-show="destinoNuevoProducto === 2" class="flex flex-wrap justify-end gap-2">
+              <button type="button" @click="panelCrearProductoInline = false" class="px-3 py-1.5 rounded-lg bg-[#1c1c2b] text-[#a0a0b8] text-xs font-bold hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cancelar</button>
+              <button type="button" @click="guardarInsumoTabla2()" :disabled="t2.guardandoProducto" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] font-extrabold text-xs hover:brightness-110 transition cursor-pointer shadow disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" x-text="'✓ Guardar insumo en ' + nombresTablas['2']"></button>
+            </div>
           </div>
 
           <!-- Sub-cuadro 2: Comportamiento Crudo/Cocido y Reserva -->
-          <div class="xl:col-span-4 p-3 space-y-2">
+          <div x-show="destinoNuevoProducto !== 2" class="xl:col-span-4 p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-white">Paso 2 · Manejo de Stock y Reserva</span>
               <span class="text-[10px] text-emerald-400 font-bold" x-text="nuevoProductoForm.materiaPrima ? 'Materia Prima' : (nuevoProductoForm.tieneCocido ? 'Crudo + Cocido' : 'Solo Crudo')"></span>
@@ -6127,7 +6361,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           </div>
 
           <!-- Sub-cuadro 3: Cortes rápidos y Botón Guardar en Línea -->
-          <div class="xl:col-span-4 p-3 flex flex-col justify-between gap-2 bg-[#0d0d16]">
+          <div x-show="destinoNuevoProducto !== 2" class="xl:col-span-4 p-3 flex flex-col justify-between gap-2 bg-[#0d0d16]">
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#d4af37]">Paso 3 · Confirmación inmediata</span>
@@ -6170,6 +6404,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </button>
               <button
                 type="button"
+                x-show="destinoNuevoProducto !== 2"
                 @click="guardarProductoDesdeRelacion(); if (!crearProductoError) panelCrearProductoInline = false;"
                 data-testid="btn-guardar-producto-inline"
                 class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] font-extrabold text-xs hover:brightness-110 transition cursor-pointer shadow"
@@ -9194,6 +9429,23 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </div>
 
         <div x-show="tabConfig === 'tabla'" class="space-y-4">
+          <form @submit.prevent="guardarNombresTablas()" class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
+            <div>
+              <h3 class="sec-title text-sm">Nombres de las tablas</h3>
+              <p class="text-xs text-[#a0a0b8] mt-0.5">Así se ven en el selector, a la izquierda del buscador. Se guarda en el servidor para todas las pantallas.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#26263a]">
+              <label class="block text-xs text-[#a0a0b8]">Nombre de la Tabla 1
+                <input type="text" x-model="nombresTablasForm['1']" maxlength="40" placeholder="Tabla 1" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white placeholder:text-[#5a5a7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+              </label>
+              <label class="block text-xs text-[#a0a0b8]">Nombre de la Tabla 2
+                <input type="text" x-model="nombresTablasForm['2']" maxlength="40" placeholder="Tabla 2" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white placeholder:text-[#5a5a7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+              </label>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Guardar nombres</button>
+            </div>
+          </form>
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3" data-testid="config-perfiles-orden">
             <div>
               <h3 class="sec-title text-sm">Perfiles del orden Personalizado</h3>
@@ -11765,6 +12017,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         mapaSemanticoSeleccionadoId: 'pollo-fresco',
         forzarSinMapaRelacion: false,
         panelCrearProductoInline: false,
+        tablaActiva: 1,
+        nombresTablas: { '1': 'Tabla 1', '2': 'Tabla 2' },
+        nombresTablasForm: { '1': 'Tabla 1', '2': 'Tabla 2' },
+        destinoNuevoProducto: 1,
+        t2: {
+          cargado: false, cargando: false, error: '', productos: [], filas: [],
+          busqueda: '', familia: 'todas', periodo: 'hoy', desde: '', hasta: '',
+          edicion: null, guardando: false, guardandoProducto: false, movimientos: [], insumoMovimientos: null,
+          productoEditando: null, sembrando: false, recargar: false, nuevaFamilia: 'otros',
+          nuevaPresentacion: '', nuevaUnidad: 'und', nuevoMinimo: 0,
+          solicitudKardex: 0, solicitudMovimientos: 0
+        },
         panelVincularManualInline: false,
         ultimaRelacionModificadaId: null,
         ultimoProductoModificadoId: null,
@@ -12358,6 +12622,369 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           pierna_pato: 'pierna-pato'
         },
 
+        leerTablaActiva() {
+          try {
+            this.tablaActiva = localStorage.getItem('inventario-tabla-activa') === '2' ? 2 : 1;
+          } catch (e) {
+            this.tablaActiva = 1;
+          }
+        },
+
+        cambiarTabla(numero) {
+          const tabla = Number(numero) === 2 ? 2 : 1;
+          this.tablaActiva = tabla;
+          try {
+            localStorage.setItem('inventario-tabla-activa', String(tabla));
+          } catch (e) {}
+          if (tabla === 2 && !this.t2.cargado) this.cargarTabla2();
+          // El selector existe en las dos vistas; el botón pulsado queda oculto y el foco caería al <body>.
+          this.$nextTick(() => {
+            const btn = [...document.querySelectorAll('[data-tabla-btn="' + tabla + '"]')].find((b) => b.offsetParent !== null);
+            if (btn && document.activeElement !== btn) btn.focus();
+          });
+        },
+
+        async cargarNombresTablas() {
+          try {
+            const data = await this.api('/inventario/tablas');
+            this.nombresTablas = { '1': data.nombres && data.nombres['1'] || 'Tabla 1', '2': data.nombres && data.nombres['2'] || 'Tabla 2' };
+            this.nombresTablasForm = { ...this.nombresTablas };
+          } catch (e) {
+            this.configError = e.message || 'No se pudieron cargar los nombres de las tablas.';
+          }
+        },
+
+        async guardarNombresTablas() {
+          this.configError = '';
+          try {
+            const data = await this.api('/inventario/tablas', {
+              method: 'PUT',
+              body: JSON.stringify({ nombres: this.nombresTablasForm })
+            });
+            this.nombresTablas = { ...data.nombres };
+            this.nombresTablasForm = { ...data.nombres };
+            this.toastMessage = 'Nombres guardados.';
+          } catch (e) {
+            this.configError = e.message || 'No se pudieron guardar los nombres de las tablas.';
+          }
+        },
+
+        fechaAyerTabla2() {
+          return this.diaOffset(this.fechaHoy(), -1);
+        },
+
+        rangoTabla2() {
+          const hoy = this.fechaHoy();
+          if (this.t2.periodo === 'ayer') return { desde: this.fechaAyerTabla2(), hasta: this.fechaAyerTabla2() };
+          if (this.t2.periodo === 'rango') return { desde: this.t2.desde || hoy, hasta: this.t2.hasta || this.t2.desde || hoy };
+          return { desde: hoy, hasta: hoy };
+        },
+
+        queryTabla2(clave) {
+          const rango = this.rangoTabla2();
+          const params = new URLSearchParams({ desde: rango.desde, hasta: rango.hasta });
+          if (clave) params.set('clave', clave);
+          return params.toString();
+        },
+
+        async refrescarKardexTabla2() {
+          const solicitud = ++this.t2.solicitudKardex;
+          const rango = this.rangoTabla2();
+          const query = this.queryTabla2();
+          const data = await this.api('/inventario/t2/kardex?' + query);
+          const vigente = this.rangoTabla2();
+          if (solicitud !== this.t2.solicitudKardex || rango.desde !== vigente.desde || rango.hasta !== vigente.hasta) return;
+          this.t2.filas = data.filas || [];
+        },
+
+        async cargarTabla2() {
+          const solicitud = ++this.t2.solicitudKardex;
+          if (this.t2.cargando) {
+            this.t2.recargar = true;
+            return;
+          }
+          const rango = this.rangoTabla2();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(rango.desde) || !/^\d{4}-\d{2}-\d{2}$/.test(rango.hasta) || rango.hasta < rango.desde) {
+            this.t2.error = 'Rango de fechas inválido';
+            this.t2.cargado = false;
+            return;
+          }
+          this.t2.cargando = true;
+          this.t2.error = '';
+          const rangoSolicitud = { desde: rango.desde, hasta: rango.hasta };
+          try {
+            const query = this.queryTabla2();
+            const [productos, kardex] = await Promise.all([
+              this.api('/inventario/t2/productos'),
+              this.api('/inventario/t2/kardex?' + query)
+            ]);
+            const vigente = this.rangoTabla2();
+            if (rangoSolicitud.desde !== vigente.desde || rangoSolicitud.hasta !== vigente.hasta) return;
+            this.t2.productos = productos.productos || [];
+            // Un refresco más nuevo ya pintó sus filas: no pisarlas, pero sí terminar la primera carga.
+            if (solicitud === this.t2.solicitudKardex) this.t2.filas = kardex.filas || [];
+            this.t2.cargado = true;
+          } catch (e) {
+            if (solicitud === this.t2.solicitudKardex || !this.t2.cargado) {
+              this.t2.error = e.message || 'No se pudo cargar ' + this.nombresTablas['2'] + '.';
+              this.t2.cargado = false;
+            }
+          } finally {
+            this.t2.cargando = false;
+            if (this.t2.recargar) {
+              this.t2.recargar = false;
+              this.cargarTabla2();
+            }
+          }
+        },
+
+        filasTabla2Visibles() {
+          const texto = this.norm(this.t2.busqueda.trim());
+          return (this.t2.filas || []).filter((fila) => {
+            if (this.t2.familia !== 'todas' && fila.familia !== this.t2.familia) return false;
+            if (!texto) return true;
+            return this.norm([fila.nombre, fila.presentacion, fila.familia, fila.clave].join(' ')).includes(texto);
+          });
+        },
+
+        familiasTabla2() {
+          const familias = [
+            ['aceites', 'Aceites'], ['salsas', 'Salsas'], ['harinas', 'Harinas'],
+            ['vinagres', 'Vinagres, vino y sillao'], ['fideos', 'Fideos'], ['limpieza', 'Limpieza'],
+            ['bolsas', 'Bolsas'], ['papel', 'Servilletas y papel'], ['taperes', 'Táperes'],
+            ['descartables', 'Descartables'], ['otros', 'Otros']
+          ];
+          const visibles = this.filasTabla2Visibles();
+          return familias.map(([id, nombre]) => ({
+            id, nombre, cantidad: (this.t2.filas || []).filter((fila) => fila.familia === id).length,
+            filas: visibles.filter((fila) => fila.familia === id)
+          }));
+        },
+
+        filasPlanasTabla2() {
+          const filas = [];
+          for (const familia of this.familiasTabla2()) {
+            if (!familia.filas.length) continue;
+            filas.push({
+              tipo: 'familia',
+              key: 't2-grupo-' + familia.id,
+              nombre: familia.nombre,
+              cantidad: familia.filas.length
+            });
+            for (const insumo of familia.filas) {
+              filas.push({ tipo: 'insumo', key: 't2-insumo-' + insumo.clave, clave: insumo.clave, insumo });
+              if (this.t2.edicion && this.t2.edicion.clave === insumo.clave) {
+                filas.push({ tipo: 'edicion', key: 't2-edicion-' + insumo.clave, clave: insumo.clave });
+              }
+            }
+          }
+          return filas;
+        },
+
+        verRangoTabla2() {
+          ++this.t2.solicitudMovimientos;
+          this.t2.insumoMovimientos = null;
+          this.t2.movimientos = [];
+          this.cargarTabla2();
+        },
+
+        seleccionarPeriodoTabla2(periodo) {
+          this.t2.periodo = periodo;
+          if (periodo === 'rango') {
+            const hoy = this.fechaHoy();
+            this.t2.desde = this.t2.desde || hoy;
+            this.t2.hasta = this.t2.hasta || hoy;
+          }
+          this.verRangoTabla2();
+        },
+
+        async sembrarTabla2() {
+          if (this.t2.sembrando) return;
+          this.t2.sembrando = true;
+          this.t2.error = '';
+          try {
+            const data = await this.api('/inventario/t2/semilla', { method: 'POST', body: JSON.stringify({}) });
+            this.t2.productos = data.productos || [];
+            await this.refrescarKardexTabla2();
+            this.toastMessage = 'Se cargaron ' + (data.agregados || 0) + ' insumos en ' + this.nombresTablas['2'] + '.';
+          } catch (e) {
+            this.t2.error = e.message || 'No se pudo cargar la lista de insumos.';
+          } finally {
+            this.t2.sembrando = false;
+          }
+        },
+
+        iniciarEdicionMovimientoTabla2(fila, clase) {
+          this.t2.edicion = { clave: fila.clave, nombre: fila.nombre, unidad: fila.unidad || 'und', clase, cantidad: '', motivo: '' };
+          const clave = fila.clave;
+          this.$nextTick(() => {
+            if (!this.t2.edicion || this.t2.edicion.clave !== clave) return;
+            const input = document.querySelector('[data-t2-cantidad="' + clave + '"]');
+            if (input) input.focus();
+          });
+        },
+
+        async guardarMovTabla2() {
+          const edicion = this.t2.edicion;
+          if (!edicion || this.t2.guardando) return;
+          const cantidad = Number(edicion.cantidad);
+          // Number('') es 0: un conteo vacío dejaría el stock en 0 sin querer.
+          if (String(edicion.cantidad ?? '').trim() === '') { this.toastMessage = 'Escribe la cantidad.'; return; }
+          if (Math.abs(cantidad) > 1000000) { this.toastMessage = 'La cantidad es demasiado grande'; return; }
+          if (!Number.isFinite(cantidad) ||
+              ((edicion.clase === 'ingreso' || edicion.clase === 'salida') && cantidad <= 0) ||
+              (edicion.clase === 'conteo' && cantidad < 0) ||
+              (edicion.clase === 'correccion' && cantidad === 0)) {
+            this.toastMessage = edicion.clase === 'correccion'
+              ? 'La corrección no puede ser cero.'
+              : edicion.clase === 'conteo' ? 'El conteo no puede ser negativo.' : 'Ingreso y salida requieren una cantidad mayor a cero.';
+            return;
+          }
+          this.t2.guardando = true;
+          try {
+            await this.api('/inventario/t2/movimientos', {
+              method: 'POST',
+              body: JSON.stringify({ clave: edicion.clave, clase: edicion.clase, cantidad, motivo: edicion.motivo })
+            });
+            this.t2.edicion = null;
+            await this.refrescarKardexTabla2();
+            const clase = { ingreso: 'Ingreso', salida: 'Salida', conteo: 'Conteo', correccion: 'Corrección' }[edicion.clase];
+            this.toastMessage = clase + ' de ' + this.formatNum(cantidad) + ' ' + edicion.unidad + ' guardado · ' + edicion.nombre + '.';
+            if (this.t2.insumoMovimientos && this.t2.insumoMovimientos.clave === edicion.clave) {
+              await this.abrirMovTabla2(this.t2.insumoMovimientos);
+            }
+          } catch (e) {
+            this.toastMessage = e.message || 'No se pudo guardar el movimiento.';
+          } finally {
+            this.t2.guardando = false;
+          }
+        },
+
+        async abrirMovTabla2(fila) {
+          const solicitud = ++this.t2.solicitudMovimientos;
+          this.t2.insumoMovimientos = fila;
+          this.t2.movimientos = [];
+          const rango = this.rangoTabla2();
+          const clave = fila.clave;
+          try {
+            const data = await this.api('/inventario/t2/movimientos?' + this.queryTabla2(fila.clave));
+            const vigente = this.rangoTabla2();
+            if (solicitud !== this.t2.solicitudMovimientos ||
+                !this.t2.insumoMovimientos ||
+                this.t2.insumoMovimientos.clave !== clave ||
+                rango.desde !== vigente.desde || rango.hasta !== vigente.hasta) return;
+            this.t2.movimientos = data.movimientos || [];
+          } catch (e) {
+            if (solicitud !== this.t2.solicitudMovimientos) return;
+            this.toastMessage = e.message || 'No se pudieron cargar los movimientos.';
+          }
+        },
+
+        async anularMovTabla2(movimiento) {
+          if (!this.t2.insumoMovimientos ||
+              movimiento.clave !== this.t2.insumoMovimientos.clave) return;
+          if (this.ymdOperativo(new Date(movimiento.fecha)) !== this.fechaHoy()) return;
+          if (!window.confirm('¿Anular este movimiento? Se quita de la Tabla 2.')) return;
+          try {
+            await this.api('/inventario/t2/movimientos/' + encodeURIComponent(movimiento._id), { method: 'DELETE' });
+            await this.refrescarKardexTabla2();
+            if (this.t2.insumoMovimientos) await this.abrirMovTabla2(this.t2.insumoMovimientos);
+            this.toastMessage = 'Movimiento anulado.';
+          } catch (e) {
+            this.toastMessage = e.message || 'No se pudo anular el movimiento.';
+          }
+        },
+
+        editarInsumoTabla2(fila) {
+          this.t2.productoEditando = { ...fila };
+        },
+
+        async guardarEdicionInsumoTabla2() {
+          const producto = this.t2.productoEditando;
+          if (!producto) return;
+          try {
+            const data = await this.api('/inventario/t2/productos/' + encodeURIComponent(producto.clave), {
+              method: 'PUT',
+              body: JSON.stringify({
+                nombre: producto.nombre, familia: producto.familia, unidad: producto.unidad,
+                presentacion: producto.presentacion, stockMinimo: Number(producto.stockMinimo)
+              })
+            });
+            this.t2.productos = data.productos || this.t2.productos;
+            this.t2.productoEditando = null;
+            await this.refrescarKardexTabla2();
+            this.toastMessage = 'Insumo actualizado.';
+          } catch (e) {
+            this.toastMessage = e.message || 'No se pudo guardar el insumo.';
+          }
+        },
+
+        async quitarInsumoTabla2(fila) {
+          if (!window.confirm('¿Quitar «' + fila.nombre + '» de ' + this.nombresTablas['2'] + '? Sus movimientos se guardan, pero deja de verse.')) return;
+          try {
+            const data = await this.api('/inventario/t2/productos/' + encodeURIComponent(fila.clave), { method: 'DELETE' });
+            this.t2.productos = data.productos || this.t2.productos;
+            if (this.t2.insumoMovimientos && this.t2.insumoMovimientos.clave === fila.clave) {
+              this.t2.insumoMovimientos = null;
+              this.t2.movimientos = [];
+            }
+            await this.refrescarKardexTabla2();
+            this.toastMessage = 'Insumo quitado de ' + this.nombresTablas['2'] + '.';
+          } catch (e) {
+            this.toastMessage = e.message || 'No se pudo quitar el insumo.';
+          }
+        },
+
+        seleccionarDestinoNuevoProducto(numero) {
+          this.destinoNuevoProducto = Number(numero) === 2 ? 2 : 1;
+          if (this.destinoNuevoProducto === 2 && !this.t2.nuevaUnidad) this.t2.nuevaUnidad = 'und';
+        },
+
+        async guardarInsumoTabla2() {
+          if (this.t2.guardandoProducto) return;
+          this.crearProductoError = '';
+          const nombre = String(this.nuevoProductoForm.nombre || '').trim();
+          if (!nombre) {
+            this.crearProductoError = 'El nombre es obligatorio.';
+            return;
+          }
+          const claveEscrita = String(this.nuevoProductoForm.clave || '').trim();
+          const payload = {
+            nombre,
+            familia: this.t2.nuevaFamilia || 'otros',
+            presentacion: this.t2.nuevaPresentacion || '',
+            unidad: this.t2.nuevaUnidad || 'und',
+            stockMinimo: Number(this.t2.nuevoMinimo || 0)
+          };
+          if (this.nuevoProductoForm.claveEditada && claveEscrita) payload.clave = claveEscrita;
+          this.t2.guardandoProducto = true;
+          try {
+            const data = await this.api('/inventario/t2/productos', { method: 'POST', body: JSON.stringify(payload) });
+            this.t2.productos = data.productos || this.t2.productos;
+            this.crearProductoError = '';
+            this.panelCrearProductoInline = false;
+            this.nuevoProductoForm.nombre = '';
+            this.nuevoProductoForm.clave = '';
+            this.nuevoProductoForm.claveEditada = false;
+            this.t2.nuevaPresentacion = '';
+            this.t2.nuevaUnidad = 'und';
+            this.t2.nuevoMinimo = 0;
+            await this.refrescarKardexTabla2();
+            const familia = this.familiasTabla2().find((item) => item.id === payload.familia);
+            this.toastMessage = 'Insumo «' + nombre + '» quedó en ' + this.nombresTablas['2'] + ', familia ' + (familia ? familia.nombre : 'Otros') + '.';
+          } catch (e) {
+            this.crearProductoError = e.message || 'No se pudo guardar el insumo.';
+          } finally {
+            this.t2.guardandoProducto = false;
+          }
+        },
+
+        abrirCrearInsumoTabla2() {
+          this.seleccionarDestinoNuevoProducto(2);
+          this.panelCrearProductoInline = true;
+          this.irA('platos');
+        },
+
         async init() {
           if (!this.token()) { window.location.href = '/login.html'; return; }
           if (typeof sharedTienePermiso === 'function' && !sharedTienePermiso('ver-inventario')) {
@@ -12394,11 +13021,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.cargarColoresLocal();
           this.cargarVistaTablaLocal();
           this.cargarOrdenPersonal();
+          this.leerTablaActiva();
+          this.cargarNombresTablas();
+          if (this.tablaActiva === 2) this.cargarTabla2();
           await Promise.all([
             this.cargarVistaServidor(),
             this.cargarMapas(),
             this.cargarRelacionesGuardadas().then(() => this.cargarPlatos()),
-            this.refrescarTurnos(false),
+            this.refrescarTurnos(false).then(() => this.precargarKardex()),
             this.cargarProductosServidor()
           ]);
           await this.cargarKardex();
@@ -15950,6 +16580,19 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           } catch (e) {}
         },
 
+        precargarKardex() {
+          const vista = this.vistaKardex();
+          const r = vista === 'transformar' ? this.rangoPeriodoTransformar() : this.rangoPeriodo();
+          const q = this.queryRango(r);
+          const k = this.api('/inventario/kardex?carta=1&' + q);
+          const m = this.api('/inventario/movimientos?' + q);
+          k.catch(() => {});
+          m.catch(() => {});
+          this._precargaKardexPedidaEn = Date.now();
+          this._precargaKardexUsada = false;
+          this._precargaKardex = { q: q, k: k, m: m };
+        },
+
         // Una sola recarga a la vez. Si piden otra mientras corre, se hace una más al terminar (no N en paralelo).
         cargarKardex() {
           if (this._kardexEnCurso) {
@@ -15986,8 +16629,16 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const vista = this.vistaKardex();
             const r = vista === 'transformar' ? this.rangoPeriodoTransformar() : this.rangoPeriodo();
             const q = this.queryRango(r);
-            const kPromise = this.api('/inventario/kardex?carta=1&' + q);
-            const movPromise = this.api('/inventario/movimientos?' + q);
+            const pre = this._precargaKardex;
+            this._precargaKardex = null;
+            this._precargaKardexUsada = !!(pre && pre.q === q);
+            const kPromise = pre && pre.q === q
+              ? pre.k.catch(() => this.api('/inventario/kardex?carta=1&' + q))
+              : this.api('/inventario/kardex?carta=1&' + q);
+            const movPromise = pre && pre.q === q
+              ? pre.m.catch(() => this.api('/inventario/movimientos?' + q))
+              : this.api('/inventario/movimientos?' + q);
+            movPromise.catch(() => {});
             const k = await kPromise;
             const sigue = () => this.vistaKardex() === vista && q === this.queryRango(vista === 'transformar' ? this.rangoPeriodoTransformar() : this.rangoPeriodo());
             // Respuesta vieja: cambió el período o la sección. Pintarla haría saltar los números.
@@ -17958,7 +18609,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           ];
           eventos.forEach((ev) => socket.on(ev, refrescar));
           socket.on('connect', () => {
-            if (this._socketConectado) this.cargarKardex();
+            if (this._socketConectado) {
+              this.cargarKardex();
+            } else if (this._precargaKardexUsada && Date.now() - (this._precargaKardexPedidaEn || 0) > 1500) {
+              this.cargarKardex();
+            }
+            this._precargaKardexUsada = false;
             this._socketConectado = true;
           });
           document.addEventListener('visibilitychange', () => {

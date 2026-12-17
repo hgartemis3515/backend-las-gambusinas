@@ -1,5 +1,8 @@
 const MapaSemantico = require('../src/database/models/inventarioMapa.model');
 const inventario = require('../src/repository/inventario.repository');
+const express = require('express');
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
 
 jest.mock('../src/utils/inventarioMapas', () => ({ clavesExtra: () => [], leerGuardados: async () => [], sanearLista: (l) => l }));
 jest.mock('../src/utils/inventarioSalidaVentas', () => ({ egresosVentaHasta: async () => ({ ventas: [] }), invalidarCacheVentas: () => {} }));
@@ -8,7 +11,7 @@ jest.mock('../src/database/models/inventarioRubro.model', () => ({ find() {}, bu
 jest.mock('../src/database/models/plato.model', () => ({}));
 jest.mock('../src/database/models/inventarioMapa.model', () => ({ findOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('../src/database/models/inventarioReporte.model', () => ({}));
-jest.mock('../src/utils/logger', () => ({}));
+jest.mock('../src/utils/logger', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const memoria = new Map();
 
@@ -44,4 +47,28 @@ test('la vista del inventario guarda el orden, los perfiles y los productos ocul
     ]);
     expect(guardado.perfiles[0].vista.filasOcultas).toEqual(['papas']);
     expect(await inventario.leerVistaInventario()).toEqual(guardado);
+});
+
+test('Tabla 1 devuelve 500 genérico y conserva 400', async () => {
+    const router = require('../src/controllers/inventarioController');
+    const app = express();
+    app.use('/api', router);
+    const token = jwt.sign(
+        { id: '507f1f77bcf86cd799439013', rol: 'admin', name: 'Admin' },
+        process.env.JWT_SECRET || 'las-gambusinas-admin-secret-key-2024'
+    );
+
+    jest.spyOn(inventario, 'kardex')
+        .mockRejectedValueOnce(Object.assign(new Error('detalle interno Tabla 1'), { statusCode: 500 }));
+    let response = await request(app).get('/api/inventario/kardex')
+        .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ success: false, error: 'Error de inventario' });
+
+    jest.spyOn(inventario, 'kardex')
+        .mockRejectedValueOnce(Object.assign(new Error('Rango inválido'), { statusCode: 400 }));
+    response = await request(app).get('/api/inventario/kardex')
+        .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ success: false, error: 'Rango inválido' });
 });

@@ -1,6 +1,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const { whenConnected } = require('./src/database/database');
 const express = require('express');
+const compression = require('compression');
 const http = require('http');
 const os = require('os');
 const { Server } = require('socket.io');
@@ -33,6 +34,7 @@ const mensajesRoutes = require('./src/controllers/mensajesController')
 const alertasRoutes = require('./src/controllers/alertasController')
 const reportesRoutes = require('./src/controllers/reportesController')
 const inventarioRoutes = require('./src/controllers/inventarioController')
+const inventarioTabla2Routes = require('./src/controllers/inventarioTabla2Controller')
 const rolesRoutes = require('./src/controllers/rolesController')
 const configuracionRoutes = require('./src/controllers/configuracionController')
 const archivoCajaRoutes = require('./src/controllers/archivoCajaController')
@@ -68,6 +70,9 @@ const asignacionAutomaticaGuarnicionesRoutes = require('./src/controllers/asigna
 const { adminAuth } = require('./src/middleware/adminAuth')
 
 const app = express();
+app.use(compression({
+  filter: (req, res) => !req.url.startsWith('/socket.io') && compression.filter(req, res),
+}));
 const server = http.createServer(app);
 const port = process.env.PORT || 3000;
 const path = require('path');
@@ -351,6 +356,7 @@ app.use('/api', mensajesRoutes);
 app.use('/api', alertasRoutes);
 app.use('/api', reportesRoutes);
 app.use('/api', inventarioRoutes);
+app.use('/api', inventarioTabla2Routes);
 app.use('/api', rolesRoutes);
 app.use('/api', configuracionRoutes);
 app.use('/api', archivoCajaRoutes);
@@ -404,6 +410,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
     const base = path.basename(filePath);
     if (filePath.includes(`${path.sep}assets${path.sep}`) && /\.[0-9a-f]{8,}\./i.test(base)) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (base === 'inventario.html') {
+      res.setHeader('Cache-Control', 'no-cache');
     } else if (filePath.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-store');
     }
