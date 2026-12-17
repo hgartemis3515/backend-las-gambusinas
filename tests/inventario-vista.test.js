@@ -102,4 +102,6 @@ test('Tabla 2 tiene botón Editar, modal de administración y pestaña de config
     expect(html).toContain('opcionesTamTabla2()');
     expect(html).toContain('setColorFamiliaTabla2');
     expect(html).toContain('estiloTamTabla2()');
+    expect(html).toContain('t2-modal-capa');
+    expect(html).not.toContain('z-[125]');
 });

@@ -65,6 +65,38 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     /* La hoja queda debajo de la barra fija y del menú lateral. */
     .tabla-scroll-fija thead th { z-index: 2 !important; }
     .tabla-scroll-fija td.sticky { z-index: 1; }
+    /* Por encima de la hoja (sticky) y de la barra de búsqueda (z-index 9999). */
+    .t2-modal-capa {
+      position: fixed;
+      inset: 0;
+      z-index: 10000 !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.78);
+    }
+    .t2-modal-capa-alta { z-index: 10050 !important; }
+    body:has(.t2-modal-capa) .tabla-scroll-fija thead th,
+    body:has(.t2-modal-capa) .tabla-scroll-fija td.sticky {
+      z-index: 0 !important;
+    }
+    .t2-modal-panel {
+      width: min(56rem, 100%);
+      max-height: min(92vh, 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #14141f;
+      border: 1px solid #26263a;
+      border-radius: 1rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .t2-modal-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
     body {
       background-color: #0a0a0f;
       color: #ffffff;
@@ -3773,25 +3805,25 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </template>
 
         <template x-if="t2.productoEditando">
-          <div class="fixed inset-0 z-[130] bg-black/70 flex items-center justify-center p-4" @keydown.escape.window="t2.productoEditando = null">
-            <form x-data="{ producto: t2.productoEditando }" @submit.prevent="guardarEdicionInsumoTabla2()" class="w-full max-w-lg bg-[#14141f] border border-[#26263a] rounded-xl p-5 space-y-3 shadow-2xl">
+          <div class="t2-modal-capa t2-modal-capa-alta" @click.self="t2.productoEditando = null" @keydown.escape.window="t2.productoEditando = null">
+            <form @submit.prevent="guardarEdicionInsumoTabla2()" @click.stop class="w-full max-w-lg bg-[#14141f] border border-[#26263a] rounded-xl p-5 space-y-3 shadow-2xl">
               <div class="flex items-center justify-between">
                 <h3 class="sec-title text-base">Editar insumo</h3>
                 <button type="button" @click="t2.productoEditando = null" aria-label="Cerrar edición" class="text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">✕</button>
               </div>
-              <label class="block text-xs text-[#a0a0b8]">Nombre<input required maxlength="80" x-model="producto.nombre" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+              <label class="block text-xs text-[#a0a0b8]">Nombre<input required maxlength="80" x-model="t2.productoEditando.nombre" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
               <label class="block text-xs text-[#a0a0b8]">Familia / Grupo
-                <select x-model="producto.familia" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+                <select x-model="t2.productoEditando.familia" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
                   <template x-for="fam in catalogoFamiliasTabla2()" :key="'edit-fam-' + fam.id">
                     <option :value="fam.id" x-text="fam.nombre"></option>
                   </template>
                 </select>
               </label>
               <div class="grid grid-cols-2 gap-3">
-                <label class="text-xs text-[#a0a0b8]">Unidad<input maxlength="20" x-model="producto.unidad" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
-                <label class="text-xs text-[#a0a0b8]">Mínimo<input type="number" min="0" step="any" x-model.number="producto.stockMinimo" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+                <label class="text-xs text-[#a0a0b8]">Unidad<input maxlength="20" x-model="t2.productoEditando.unidad" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+                <label class="text-xs text-[#a0a0b8]">Mínimo<input type="number" min="0" step="any" x-model.number="t2.productoEditando.stockMinimo" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
               </div>
-              <label class="block text-xs text-[#a0a0b8]">Presentación<input maxlength="120" x-model="producto.presentacion" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
+              <label class="block text-xs text-[#a0a0b8]">Presentación<input maxlength="120" x-model="t2.productoEditando.presentacion" class="mt-1 w-full bg-[#0a0a0f] border border-[#26263a] rounded px-3 py-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"></label>
               <div class="flex flex-wrap gap-2 pt-2">
                 <button type="button" @click="quitarInsumoTabla2(t2.productoEditando)" :disabled="t2.guardandoProducto" class="px-3 py-2 rounded-lg bg-rose-950/60 text-rose-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Quitar</button>
                 <button type="button" @click="corregirDesdeLapizTabla2()" :disabled="t2.guardandoProducto || !puedeEditarMovimientoTabla2('correccion')" class="px-3 py-2 rounded-lg bg-[#1c1c2b] text-amber-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Corrección</button>
@@ -3803,8 +3835,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         </template>
 
         <template x-if="t2Admin.abierto">
-          <div class="fixed inset-0 z-[125] bg-black/75 flex items-center justify-center p-3 sm:p-4" @keydown.escape.window="cerrarAdminTabla2()" role="dialog" aria-modal="true" aria-labelledby="t2-admin-titulo">
-            <div class="w-full max-w-4xl max-h-[92vh] overflow-hidden flex flex-col bg-[#14141f] border border-[#26263a] rounded-2xl shadow-2xl">
+          <div class="t2-modal-capa" @click.self="cerrarAdminTabla2()" @keydown.escape.window="if (!t2.productoEditando) cerrarAdminTabla2()" role="dialog" aria-modal="true" aria-labelledby="t2-admin-titulo">
+            <div class="t2-modal-panel" @click.stop>
               <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[#26263a]">
                 <div>
                   <h3 id="t2-admin-titulo" tabindex="-1" class="sec-title text-base">Administrar <span x-text="nombresTablas['2']"></span></h3>
@@ -3816,7 +3848,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <button type="button" @click="t2Admin.pestana = 'insumos'" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="t2Admin.pestana === 'insumos' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'">Insumos</button>
                 <button type="button" @click="t2Admin.pestana = 'familias'" class="px-3 py-1.5 rounded-lg text-xs font-bold" :class="t2Admin.pestana === 'familias' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'">Grupos / Familias</button>
               </div>
-              <div class="flex-1 overflow-y-auto p-4 space-y-4">
+              <div class="t2-modal-scroll p-4 space-y-4">
                 <div x-show="t2Admin.pestana === 'insumos'" class="space-y-4">
                   <form @submit.prevent="guardarNuevoInsumoAdminTabla2()" class="bg-[#0a0a0f] border border-[#26263a] rounded-xl p-3 space-y-2">
                     <h4 class="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Agregar insumo</h4>
