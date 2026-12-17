@@ -10,7 +10,8 @@ const {
     proyectarStock,
     completarClaves,
     familiasDe,
-    claveStockValida
+    claveStockValida,
+    clavesPedido
 } = require('../utils/inventarioStockOperativo');
 const inventario = require('./inventario.repository');
 const MapaSemantico = require('../database/models/inventarioMapa.model');
@@ -88,16 +89,13 @@ async function proyeccion() {
     return { ...data, revision: revisionActual(), actualizado: new Date().toISOString() };
 }
 
-function clavesDeQuery(valor) {
-    if (valor == null || valor === '') return null;
-    const lista = String(valor).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    if (!lista.length) return null;
-    return lista.slice(0, MAX_PANEL);
+function clavesDeQuery(valor, maximo = MAX_PANEL) {
+    return clavesPedido(valor, maximo);
 }
 
-async function stockOperativo(clavesQuery) {
+async function stockOperativo(clavesQuery, maximo = MAX_PANEL) {
     const base = await proyeccion();
-    const claves = clavesDeQuery(clavesQuery);
+    const claves = clavesDeQuery(clavesQuery, maximo);
     return {
         success: true,
         revision: base.revision,
@@ -306,7 +304,7 @@ async function stockMozos() {
             items: []
         };
     }
-    const data = await stockOperativo(cfg.vinculos.map((v) => v.clave).join(','));
+    const data = await stockOperativo(cfg.vinculos.map((v) => v.clave).join(','), MAX_MOZOS);
     return {
         success: true,
         revision: data.revision,

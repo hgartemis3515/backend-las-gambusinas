@@ -162,6 +162,21 @@ function claveStockValida(clave) {
     return CLAVE_RE.test(String(clave || ''));
 }
 
+/** Lista única de claves. Los repetidos no consumen el tope. */
+function clavesPedido(valor, maximo) {
+    if (valor == null || valor === '') return null;
+    const tope = Number.isFinite(maximo) && maximo > 0 ? Math.floor(maximo) : 80;
+    const vistos = new Set();
+    const lista = [];
+    String(valor).split(',').forEach((parte) => {
+        const clave = parte.trim().toLowerCase();
+        if (!clave || vistos.has(clave)) return;
+        vistos.add(clave);
+        if (lista.length < tope) lista.push(clave);
+    });
+    return lista.length ? lista : null;
+}
+
 module.exports = {
     proyectarStock,
     completarClaves,
@@ -169,5 +184,6 @@ module.exports = {
     claveStockValida,
     noDisponible,
     textoTipo,
-    saldoParaMozos
+    saldoParaMozos,
+    clavesPedido
 };

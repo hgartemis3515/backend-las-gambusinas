@@ -1,6 +1,6 @@
 'use strict';
 
-const { proyectarStock, completarClaves, saldoParaMozos } = require('../src/utils/inventarioStockOperativo');
+const { proyectarStock, completarClaves, saldoParaMozos, clavesPedido } = require('../src/utils/inventarioStockOperativo');
 
 function armar(extra) {
     return proyectarStock({
@@ -66,6 +66,13 @@ test('mozos usa el cocido si existe y el crudo si no', () => {
         disponible: true,
         partes: [{ tipo: 'crudo', texto: '0', queda: 0 }]
     })).toMatchObject({ texto: '0', enCero: true });
+});
+
+test('las claves repetidas no desplazan a las que van después', () => {
+    const repetidas = Array.from({ length: 80 }, () => 'pollo').concat(['gaseosa-inca-kola-1-2-litro']);
+    expect(clavesPedido(repetidas.join(','), 80)).toEqual(['pollo', 'gaseosa-inca-kola-1-2-litro']);
+    expect(clavesPedido('a,a,b', 1)).toEqual(['a']);
+    expect(clavesPedido('', 80)).toBeNull();
 });
 
 test('una clave retirada queda como stock no disponible', () => {
