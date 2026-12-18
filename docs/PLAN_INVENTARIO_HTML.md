@@ -2,7 +2,7 @@
 
 **Pantalla:** `backend-gambusinas/public/inventario.html`  
 **App:** `inventarioApp()` en Alpine.js.  
-**Verdad:** el kardex del backend. Esta hoja lo muestra y anota. Cocina y mozos no pintan estos cuadros y el envío de comandas no se frena por el saldo.
+**Verdad:** el kardex del backend. Esta hoja lo muestra y anota. Cocina y mozos no pintan estos cuadros, pero leen la proyección de Queda (`src/utils/inventarioStockOperativo.js`, `proyectarStock`) por `GET /api/inventario/stock-cocina` y `stock-mozos`. El envío de comandas no se frena por el saldo.
 
 Planes relacionados: `PLAN_INVENTARIO_RELACION_PLATOS.md`, `PLAN_INVENTARIO_VENTA_ESPECIAL.md`, `PLAN_INVENTARIO_SALIDA.md`, `PLAN_INVENTARIO_EDITOR_MAPA.md`.
 
@@ -98,7 +98,7 @@ Solo resta lo apartado para evento. No toca la columna Venta del salón. Aplicar
 |---|---|
 | `init` | Pide token y permiso `ver-inventario`. Carga el ejemplo, los platos, el kardex y el socket. |
 | `token` / `api` | Bearer y `fetch` a `/api`. |
-| `initSocket` | En `/admin`, vuelve a cargar el kardex si llega una comanda o una alerta. |
+| `initSocket` | En `/admin`, vuelve a cargar el kardex si llega una comanda o una alerta. Con `inventario:stock-actualizado` refresca Configuración → Mozos o Cocina si están abiertas y el reporte del día (`public/inventario.html:18748-18752`). |
 | `fechaHoy` / `ymdOperativo` / `diaOffset` / `sumarDias` | Fechas en America/Lima. |
 | `rangoPeriodo` / `setPeriodo` | Hoy, ayer, 7 días, todos o un rango. |
 | `cargarKardex` / `aplicarKardex` | Traen filas, movimientos y ventas, y los pintan. |
@@ -151,11 +151,11 @@ Solo resta lo apartado para evento. No toca la columna Venta del salón. Aplicar
 | `cargarPlatos` | Lee `/api/platos` y arma la relación, incluida la guarnición. |
 | `getRelacionGroups` / `toggleRelGroup` / `isRelGroupOpen` | Grupos por rubro. El padre no suma. |
 | `agregarLineaRelacion` | Alta manual. Ensalada no es rubro. Papa frita se guarda como Papas. |
-| `openConversionesModal` / `guardarConfiguracion` | Factores, aderezos y relaciones, en `localStorage`. |
+| `openConversionesModal` / `guardarConfiguracion` | Factores, aderezos y relaciones, en `localStorage`. El orden personalizado, las columnas y las filas ocultas van al servidor (`PUT /api/inventario/vista`, `src/controllers/inventarioController.js:412`); Configuración → Mozos y Cocina también (`PUT /api/inventario/stock-mozos` y `stock-cocina`, `:453,469`). |
 | `agregarAderezoDraft` / `quitarAderezoDraft` | Alta y baja de aderezos en el modal. |
 
 ## Qué no hace
 
 - No impide enviar una comanda.
 - No escribe el `stock` de la carta.
-- Cocina y mozos no leen estos cuadros.
+- Cocina y mozos no leen estos cuadros; leen la proyección de Queda (ver `DOC_INVENTARIO_PANTALLA.md` §7.1).

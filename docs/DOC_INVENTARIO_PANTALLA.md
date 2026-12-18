@@ -27,7 +27,7 @@ El período (Hoy, Ayer, 7 días, Todos, Personalizado) solo elige qué días se 
 
 ## 2. Lugar en el sistema
 
-Un solo negocio, varias apps. El inventario se anota en el **panel** (HTML del backend). El backend calcula. Cocina solo avisa. Mozos no tienen esta pantalla.
+Un solo negocio, varias apps. El inventario se anota en el **panel** (HTML del backend). El backend calcula. Cocina y mozos no abren esta hoja, pero sí muestran el **stock** que sale de ella (ver §7.1).
 
 | Pieza | Rol con el inventario |
 |---|---|
@@ -36,8 +36,8 @@ Un solo negocio, varias apps. El inventario se anota en el **panel** (HTML del b
 | Mongo `inventario_movimientos` | Cada ingreso, egreso, corrección o conteo. El saldo no se guarda suelto: se recalcula. |
 | Mongo `inventario_rubros` | Mínimo de alerta por rubro, crudo y cocido. `0` = no avisa. |
 | Reportes | El contador de platos vendidos. Se cruza con un mapa fijo y aparece como «Venta (reportes)». |
-| App cocina | Franja roja `AlertaInventarioFranja` en Ver Cocina Completo y Personalizado. No resta stock. |
-| App mozos | No muestra inventario. La carta sigue usando `plato.stock`, que **esta pantalla no actualiza**. |
+| App cocina | Franja roja `AlertaInventarioFranja` en Ver Cocina Completo y Personalizado. Además lee `GET /api/inventario/stock-cocina` (`appcocina/src/components/inventario/useStockOperativo.js:50`): botón STOCK con modal en Ver comandas (`Principal/KdsTopBar.jsx:222,363`) y franja de stock en el monitor (`monitor/CocinaMonitorLayout.jsx:1829`). No resta stock. |
+| App mozos | Lee `GET /api/inventario/stock-mozos` (`Las-Gambusinas/hooks/useStockBuscador.js:12`) y pinta una etiqueta de stock bajo los platos que el admin vinculó, solo con el buscador de platos abierto (`Pages/navbar/screens/OrdenesScreen.js:310`). No se escribe `plato.stock`. |
 | Cierre de caja | Emite `inventario:cierre` en `/admin`. El panel abre el modal «Reporte de inventario». |
 | Auditoría | Corrección, conteo, ingreso, egreso y «eliminar datos de hoy» quedan en `auditoria`. |
 
@@ -126,6 +126,38 @@ Historial corto de transformaciones debajo.
 - **Salida (B).** Elige destino, cantidad, y lista lo ya transformado. Destinos extra en todos los productos: Río Lindo (marca `R`) y Otros (texto libre). Esos dos no crean un rubro destino: solo restan del origen.
 - **Reporte de inventario.** Se abre solo al recibir `inventario:cierre` (cierre de caja). Lista correcciones, salidas (ventas de reportes + egresos manuales), transformaciones y saldos distintos de 0.
 
+Pestañas de Configuración hoy (`public/inventario.html:8863-8928`): Colores, Factores, Aderezos, Cocido, Preferencias, **Tabla**, **Mozos**, **Cocina** y, en la rama `feat/stock-personal`, **Stock personal** (ver §7.2).
+
+- **Tabla** (`:9516`): nombres de Tabla 1 y Tabla 2 (máx. 40 letras, se guardan en el servidor), perfiles de orden y columnas, tamaños de letra.
+- **Mozos** (`:9317`): interruptor «Mostrar stock en Mozos», estilo Modal / `Stc:0` / Solo `Stc:0`, con abreviación, cero en rojo o que parpadea, y vínculos plato → producto (hasta 8 por plato, 400 en total; `src/repository/inventarioStock.repository.js:24,272,376`).
+- **Cocina** (`:9389`): por producto, nombre corto (máx. 40) y qué saldo ve la cocina (crudo, macerado o cocido). Es igual para todas las pantallas de cocina.
+- **Bloqueo** va aparte, con el candado de la barra (`:2746`, `PUT /api/inventario/bloqueo`).
+
+### 4.5 Selector Tabla 1 / Tabla 2 (en `main`, `fc3a810`)
+
+A la izquierda del buscador hay dos botones con el nombre de cada tabla (`public/inventario.html:2937-2938`). La elección queda en el navegador (`localStorage` `inventario-tabla-activa`, `:12721`).
+
+- **Tabla 1** es la hoja de siempre. No cambió su lógica ni sus datos.
+- **Tabla 2** es un módulo aparte para insumos (táper, aceite y similares): sus movimientos van a la colección `inventario_t2_movimientos` (`src/database/models/inventarioTabla2Movimiento.model.js:19`) y su lista de productos al documento `t2-productos` (`src/repository/inventarioTabla2.repository.js:54`).
+- Nombres: en Configuración → Tabla, máx. 40 letras, en el servidor (`GET/PUT /api/inventario/tablas`, `src/controllers/inventarioTabla2Controller.js:64,72`).
+- Insumos: en «Relación de platos» se elige «Crear en: Tabla 1 / Tabla 2» (`inventario.html:6237-6240`). Con Tabla 2 vacía, el botón «Cargar lista de insumos (87)» carga los insumos de los dos PDF (`:3590`, `POST /api/inventario/t2/semilla`).
+- Movimientos: ingreso, salida y conteo por insumo (`POST/DELETE /api/inventario/t2/movimientos`, `inventarioTabla2Controller.js:143,163`).
+- Tabla 2 **no** entra en Queda ni en el stock de cocina o mozos: su controlador no llama a `marcarStock` y no emite `inventario:stock-actualizado`.
+
+Fuente: `.orca/orchestration/reports/backend-tabla2-entrega.md`.
+
+### 4.6 Columnas de Tabla 2 iguales a Tabla 1 y recetas
+
+> **En rama `feat/tabla2-columnas`, pendiente de merge.** Nada de esto está en `main`.
+
+- Columnas como Tabla 1: Insumo · Saldo ant. · Ingreso · Ingreso total · Venta comandas · Saldo · Saldo real, con los mismos grupos, colores y opciones de mostrar Corrección, Diferencia y Estado.
+- Venta comandas = platos vendidos × receta + descargas manuales (DM). Las recetas por plato y servicio se arman en «Relación de platos» y guardan versiones con `desde`/`hasta`, así un cambio de receta no altera los días anteriores.
+- Saldo real = cierre del día, como en Tabla 1: abre el Saldo ant. del día siguiente.
+- Rutas nuevas: `GET/PUT /api/inventario/t2/recetas` y `GET /api/inventario/t2/ventas`.
+- Tabla 1 queda igual (28 hashes de respuesta iguales antes y después).
+
+Fuente: `.orca/orchestration/reports/backend-tabla2-columnas-entrega.md` (§Resumen y §3).
+
 ## 5. La cuenta que pinta la Tabla
 
 El backend arma un kardex por rubro y por tipo (`crudo` | `cocido`):
@@ -188,11 +220,68 @@ Esas ventas se calculan al vuelo. No se guardan como movimiento. Si anulan la co
 | DELETE | `/api/inventario/hoy` | Borrar movimientos de hoy. |
 | PUT | `/api/inventario/rubros/:clave` | Umbral. La pantalla de inventario no lo edita hoy. |
 
+Rutas que faltaban en esta tabla (`src/controllers/inventarioController.js:349-509`, `src/controllers/inventarioTabla2Controller.js:64-163`):
+
+| Método | Ruta | Permiso | Uso |
+|---|---|---|---|
+| GET / PUT | `/api/inventario/vista` | `ver-inventario` | Orden personalizado, columnas y filas ocultas, guardados en el servidor. |
+| PUT | `/api/inventario/mapas` | `ver-inventario` | Mapas de la hoja (factores, relaciones). |
+| GET / PUT | `/api/inventario/bloqueo` | `ver-inventario` | Bloqueo y reservas. |
+| GET | `/api/inventario/stock` | `puedeVerStock` | Proyección de Queda para pantallas fuera de la hoja. |
+| GET / PUT | `/api/inventario/stock-panel` | `puedeVerStock` | Panel de stock de cada usuario en `comandas.html`. Un mozo recibe 403. |
+| GET | `/api/inventario/stock-mozos` | cualquier sesión válida | Stock por plato para la app de mozos. |
+| PUT | `/api/inventario/stock-mozos` | `ver-inventario` | Configuración → Mozos. |
+| GET | `/api/inventario/stock-cocina` | `puedeVerStock` | Stock con nombre corto y saldo de Configuración → Cocina. |
+| PUT | `/api/inventario/stock-cocina` | `ver-inventario` | Configuración → Cocina. |
+| GET / PUT | `/api/inventario/tablas` | `ver-inventario` | Nombres de Tabla 1 y Tabla 2. |
+| varias | `/api/inventario/t2/*` | `ver-inventario` | Productos, semilla, kardex y movimientos de Tabla 2. |
+
+`puedeVerStock` (`inventarioController.js:194-208`) deja pasar a admin, supervisor y cocinero, o a quien tenga `ver-inventario`, `ver-comandas-cocina`, `ver-cocina-completo` o `ver-cocina-personalizado`.
+
 Clases que acepta el alta: `ingreso`, `egreso`, `regulacion`, `inventario`.
 
-Sockets en `/admin` que recargan la hoja (con 800 ms de espera): `inventario:alerta`, `nueva-comanda`, `comanda-actualizada`. `inventario:cierre` abre el reporte.
+Sockets en `/admin` que recargan la hoja (con 800 ms de espera, `public/inventario.html:18742-18766`): `inventario:alerta`, `nueva-comanda`, `comanda-actualizada` y otros eventos de comandas y tickets. `inventario:cierre` abre el reporte.
+
+`inventario:stock-actualizado` `{ revision, en }` sale a `/admin`, `/cocina` y `/mozos` con 350 ms de espera (`src/utils/inventarioStockAviso.js:6-7,30-37`). Lo emite cada movimiento de inventario, cada cambio de comanda y el cambio de día (`src/repository/inventario.repository.js:628,676,802,912`; `src/database/models/comanda.model.js:1013`). En esta hoja refresca Configuración → Mozos o Cocina si están abiertas y el reporte del día (`inventario.html:18748-18752`). También lo escuchan `comandas.html:5424`, appcocina (`useStockOperativo.js:102`) y mozos (`Las-Gambusinas/hooks/useSocketMozos.js:646`).
 
 Cocina escucha `inventario:alerta` en `/cocina` y pinta nombre, tipo y saldo. No abre esta tabla.
+
+### 7.1 Stock fuera del inventario
+
+- **Fuente única.** `GET /api/inventario/stock*` lee la proyección de **Queda de Tabla 1 del día operativo** (`src/repository/inventarioStock.repository.js:49-72`, vía `filasCartaEn`). Se calcula una vez por revisión y queda en caché de memoria (`:74-98`). Cada `inventario:stock-actualizado` sube la revisión.
+- **Quién elige qué y dónde se guarda** (todo en `MapaSemantico`, `inventarioStock.repository.js:19-22`):
+
+| Pantalla | Quién elige | Dónde se guarda |
+|---|---|---|
+| `comandas.html`, panel de stock | Cada usuario | `stock-panel:<idUsuario>` `{ orden, estilos }`, máx. 80 |
+| App mozos, etiqueta por plato | El admin, en Configuración → Mozos | `stock-mozos` (global): `mostrar`, `vinculos` (≤ 400), estilo, abreviación, cero |
+| App cocina, nombres y saldo visible | El admin, en Configuración → Cocina | `stock-cocina` (global) |
+| App cocina, Ver comandas (modal STOCK) | Cada navegador oculta productos | `localStorage` `kdsStockModalOcultos` (`appcocina/src/components/inventario/StockInventarioModal.jsx:4`) |
+| App cocina, franja del monitor | Quien configura el monitor (`appcocina/src/components/monitor/MonitorConfigPanel.jsx:526`) | Perfil del cocinero en el servidor, máx. 40 |
+
+- **Mozos.** No se escribe `plato.stock`. Bajo = más de 0 y hasta 2; si hay saldo cocido, el mozo ve ese (`src/utils/inventarioStockOperativo.js:26-44`).
+- Tabla 2 no entra en esta proyección (ver §4.5).
+
+### 7.2 Stock personal
+
+> **En rama `feat/stock-personal`, en construcción.** Contrato: `.scratch/stock-visual-personal/plan.md` F1-F2. Puede cambiar antes del merge.
+
+Cada persona elige qué productos de stock ve. El admin habilita cada pantalla.
+
+- **Configuración global** en `MapaSemantico { clave: 'stock-visible' }`: por superficie (`comandas`, `monitor`, `mozos`) `activo`, `max` (1 a 40) y `usuarios` (vacío = todos los que ya tienen acceso); más `catalogo` (vacío = todo el inventario con stock). Sin documento rigen los valores de hoy: comandas activo con 20, monitor activo con 40, mozos apagado con 12 (`src/repository/inventarioStock.repository.js:22-31`).
+- **Elección personal** en `stock-panel:<idUsuario>`, campo `vista.mio` (`:651`). Guardar el panel de `comandas.html` ya no borra `mio`: el `$set` va por campo (`:246`). El monitor sigue guardando su lista en el perfil del cocinero.
+- **Rutas** (`src/controllers/inventarioController.js:477-509`):
+
+| Método y ruta | Permiso | Respuesta o error |
+|---|---|---|
+| `GET /api/inventario/stock-visible` | `ver-inventario` | `{ success, comandas, monitor, mozos, catalogo }` |
+| `PUT /api/inventario/stock-visible` | `ver-inventario` | Igual que GET. Emite `inventario:stock-visible` `{ en }` a `/cocina` y `/mozos` (`src/utils/inventarioStockAviso.js:53-64`) |
+| `GET /api/inventario/stock-mio?superficie=…&catalogo=1` | sesión válida | `{ success, superficie, habilitado, max, claves, items, familias, revision, dia, actualizado }` y `catalogo` si se pide. Si no está habilitado: 200 con `habilitado:false` e `items` vacío (`inventarioStock.repository.js:615-641`) |
+| `PUT /api/inventario/stock-mio` | sesión válida y superficie habilitada | `{ success, claves }`. 400 «Puedes elegir hasta N productos»; 403 «El stock personal no está habilitado» (`:643-655`) |
+
+- **Habilitado** = superficie activa, usuario en la lista (o lista vacía) y, para `comandas` y `monitor`, la misma regla que `puedeVerStock`; para `mozos`, cualquier sesión (`:605-613`).
+- **inventario.html.** Pestaña «Stock personal» en Configuración (`public/inventario.html:8928`, panel `:9438`), visible solo con `ver-inventario`: por superficie «Mostrar», «Máximo de productos» y lista opcional de usuarios; abajo «Productos que se pueden elegir» («Vacío = todos los productos con stock»).
+- El evento `inventario:stock-visible` es raro (solo al guardar esta configuración). Así las apps no releen permisos en cada comanda.
 
 ## 8. Diseño actual, en corto
 

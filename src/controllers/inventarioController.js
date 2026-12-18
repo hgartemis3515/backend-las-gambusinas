@@ -7,6 +7,7 @@ const { authMozoOpcional } = require('../middleware/authMozoOpcional');
 const AuditoriaAcciones = require('../database/models/auditoriaAcciones.model');
 const { objectIdUsuarioOrNull } = require('../utils/objectIdUsuario');
 const logger = require('../utils/logger');
+const { avisarVisible } = require('../utils/inventarioStockAviso');
 
 const ACCION_INVENTARIO = {
     regulacion: 'INVENTARIO_CORRECCION',
@@ -211,6 +212,17 @@ function exigirSesion(req, res, next) {
         if (!req.usuario || !req.usuario._id) {
             return res.status(401).json({ success: false, error: 'Token no proporcionado' });
         }
+        return next();
+    });
+}
+
+function sesionStock(req, res, next) {
+    return adminAuth(req, res, () => {
+        // Usa el mismo permiso de cocina; la denegación se devuelve como habilitado:false.
+        req.puedeVerStockPersonal = () => new Promise((resolve, reject) => {
+            const respuesta = { status: () => ({ json: () => resolve(false) }) };
+            puedeVerStock(req, respuesta, () => resolve(true)).catch(reject);
+        });
         return next();
     });
 }
@@ -473,6 +485,40 @@ router.get('/inventario/stock-cocina', adminAuth, puedeVerStock, async (req, res
 router.put('/inventario/stock-cocina', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         res.json(await stockOp.guardarFilaCocina(req.body || {}));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock-visible', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json(await stockOp.leerStockVisible());
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-visible', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const data = await stockOp.guardarStockVisible(req.body || {});
+        avisarVisible();
+        res.json(data);
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.get('/inventario/stock-mio', sesionStock, async (req, res) => {
+    try {
+        res.json(await stockOp.stockMio(req, req.query.superficie));
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
+router.put('/inventario/stock-mio', sesionStock, async (req, res) => {
+    try {
+        res.json(await stockOp.guardarStockMio(req, req.body || {}));
     } catch (error) {
         errorHttp(error, res);
     }

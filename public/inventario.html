@@ -9216,6 +9216,13 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           >
             <span>🔥</span> Cocina
           </button>
+          <button
+            x-show="typeof sharedTienePermiso === 'function' && sharedTienePermiso('ver-inventario')"
+            type="button"
+            @click="tabConfig = 'stock-personal'; cargarConfigStockPersonal()"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            :class="tabConfig === 'stock-personal' ? 'bg-[#d4af37] text-[#1a1200] shadow' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'"
+          >Stock personal</button>
         </div>
       </div>
 
@@ -9720,6 +9727,84 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           </div>
         </div>
 
+        <div x-show="tabConfig === 'stock-personal' && typeof sharedTienePermiso === 'function' && sharedTienePermiso('ver-inventario')" class="space-y-4">
+          <p class="text-sm text-[#a0a0b8]">Cada persona elige qué productos ve</p>
+          <p role="status" class="text-xs text-[#d4af37]" x-show="stockPersonal.estado" x-text="stockPersonal.estado"></p>
+          <p role="alert" class="text-xs text-rose-300" x-show="stockPersonal.error" x-text="stockPersonal.error"></p>
+          <button x-show="!stockPersonal.config && !stockPersonal.cargando" type="button" @click="cargarConfigStockPersonal()" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold">Reintentar</button>
+
+          <template x-if="stockPersonal.config">
+            <div class="space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <template x-for="superficie in stockPersonal.superficies" :key="superficie.id">
+                  <form @submit.prevent="guardarConfigStockPersonal(superficie.id)" class="bg-[#14141f] border border-[#26263a] rounded-xl p-3">
+                    <fieldset :disabled="stockPersonal.guardando" class="space-y-3">
+                      <legend class="sec-title text-sm" x-text="superficie.nombre"></legend>
+                      <label class="flex items-center gap-2 text-sm text-white cursor-pointer">
+                        <input type="checkbox" class="accent-[#d4af37] w-4 h-4" x-model="stockPersonal.config[superficie.id].activo">
+                        <span>Mostrar</span>
+                      </label>
+                      <label class="flex flex-wrap items-center gap-2 text-xs text-white">
+                        <span>Máximo de productos</span>
+                        <input type="number" min="1" max="40" step="1" required x-model.number="stockPersonal.config[superficie.id].max" class="w-16 bg-[#0a0a0f] border border-[#26263a] rounded-lg px-2 py-1.5 text-white">
+                      </label>
+                      <details>
+                        <summary class="text-xs text-white cursor-pointer">
+                          Solo estos usuarios
+                          <span class="text-[#a0a0b8]" x-text="stockPersonal.config[superficie.id].usuarios.length || 'Todos'"></span>
+                        </summary>
+                        <div class="max-h-56 overflow-y-auto space-y-1">
+                          <template x-for="usuario in stockPersonalUsuarios(superficie.id)" :key="usuario.id">
+                            <label class="flex items-center gap-2 px-2 py-1.5 text-xs text-white cursor-pointer">
+                              <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :value="usuario.id" x-model="stockPersonal.config[superficie.id].usuarios">
+                              <span x-text="usuario.nombre"></span>
+                            </label>
+                          </template>
+                          <p x-show="!stockPersonalUsuarios(superficie.id).length" class="text-xs text-[#a0a0b8]">No hay usuarios disponibles.</p>
+                        </div>
+                      </details>
+                      <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold disabled:opacity-50">Guardar</button>
+                    </fieldset>
+                  </form>
+                </template>
+              </div>
+
+              <form @submit.prevent="guardarConfigStockPersonal()" class="bg-[#14141f] border border-[#26263a] rounded-xl p-4">
+                <fieldset :disabled="stockPersonal.guardando" class="space-y-3">
+                  <legend class="sec-title text-sm">Productos que se pueden elegir</legend>
+                  <p class="text-xs text-[#a0a0b8]">Vacío = todos los productos con stock</p>
+                  <div class="flex flex-wrap gap-2" x-show="stockPersonal.config.catalogo.length">
+                    <template x-for="clave in stockPersonal.config.catalogo" :key="clave">
+                      <button type="button" @click="stockPersonal.config.catalogo = stockPersonal.config.catalogo.filter(it => it !== clave)"
+                        class="px-2 py-1 rounded-lg border border-[#26263a] text-white text-xs"
+                        :aria-label="'Quitar ' + stockMozosNombreProducto(clave)" x-text="stockMozosNombreProducto(clave) + ' ×'"></button>
+                    </template>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <input type="search" x-model="stockMozos.busquedaProd" aria-label="Buscar producto" placeholder="Buscar producto" class="flex-1 min-w-[12rem] bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-1.5 text-xs text-white">
+                    <select x-model="stockMozos.familia" aria-label="Familia de productos" class="bg-[#0a0a0f] border border-[#26263a] rounded-lg px-2 py-1.5 text-xs text-white">
+                      <option value="todas">Todas las familias</option>
+                      <template x-for="f in stockMozosFamilias" :key="f.id">
+                        <option :value="f.id" x-text="f.nombre"></option>
+                      </template>
+                    </select>
+                  </div>
+                  <div class="max-h-56 overflow-y-auto space-y-1">
+                    <template x-for="it in stockMozosProductos()" :key="it.clave">
+                      <label class="flex items-center gap-2 px-2 py-1.5 text-xs text-white cursor-pointer">
+                        <input type="checkbox" class="accent-[#d4af37] w-4 h-4" :value="it.clave" x-model="stockPersonal.config.catalogo">
+                        <span x-text="it.nombre"></span>
+                      </label>
+                    </template>
+                    <p x-show="!stockMozosProductos().length" class="text-xs text-[#a0a0b8]">No hay productos para esta búsqueda.</p>
+                  </div>
+                  <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold disabled:opacity-50">Guardar catálogo</button>
+                </fieldset>
+              </form>
+            </div>
+          </template>
+        </div>
+
         <div x-show="tabConfig === 'tabla'" class="space-y-4">
           <form @submit.prevent="guardarNombresTablas()" class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
             <div>
@@ -9965,6 +10050,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         <button
           type="button"
           @click="guardarConfiguracion()"
+          x-show="tabConfig !== 'stock-personal'"
           :disabled="guardandoConfig"
           x-text="guardandoConfig ? 'Guardando…' : 'Guardar Cambios'"
           class="px-6 py-2 rounded-lg bg-[#d4af37] text-[#1a1200] font-extrabold text-xs hover:brightness-110 shadow-md cursor-pointer transition"
@@ -12477,6 +12563,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         tabConfig: 'colores',
         stockMozos: { mostrar: false, vinculos: [], busquedaPlato: '', busquedaProd: '', familia: 'todas', platoId: '', clave: '', abreviatura: '', estilo: 'inline', conAbreviatura: false, cero: 'rojo', guardando: false, error: '' },
         stockCocina: { filas: [], busqueda: '', familia: 'todas', familias: [], error: '' },
+        stockPersonal: {
+          superficies: [
+            { id: 'comandas', nombre: 'Ver comandas' },
+            { id: 'monitor', nombre: 'Monitor de cocina' },
+            { id: 'mozos', nombre: 'Mozos' }
+          ],
+          config: null, usuarios: [], cargando: false, guardando: false, estado: '', error: ''
+        },
         stockMozosItems: [],
         stockMozosFamilias: [],
         filtroColoresTexto: '',
@@ -14318,6 +14412,68 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             const nombre = this.stockMozosNombreProducto(v.clave);
             return v.abreviatura ? (v.abreviatura + ' · ' + nombre) : nombre;
           }).join('   ');
+        },
+        stockPersonalUsuarios(superficie) {
+          const usuarios = new Map(this.stockPersonal.usuarios.map((usuario) => [usuario.id, usuario]));
+          this.stockPersonal.config[superficie].usuarios.forEach((id) => {
+            if (!usuarios.has(id)) usuarios.set(id, { id, nombre: id });
+          });
+          return Array.from(usuarios.values());
+        },
+        async cargarConfigStockPersonal() {
+          const panel = this.stockPersonal;
+          if (panel.cargando || panel.guardando) return;
+          panel.config = null;
+          panel.cargando = true;
+          panel.estado = 'Cargando…';
+          panel.error = '';
+          try {
+            const [config, stock, usuarios] = await Promise.all([
+              this.api('/inventario/stock-visible'),
+              this.api('/inventario/stock'),
+              this.api('/mozos')
+            ]);
+            const porId = new Map();
+            (Array.isArray(usuarios) ? usuarios : []).forEach((usuario) => {
+              const id = String(usuario?._id || '').toLowerCase();
+              if (!/^[a-f0-9]{24}$/.test(id)) return;
+              const nombre = [usuario.nombres, usuario.apellidos].filter(Boolean).join(' ').trim();
+              porId.set(id, { id, nombre: nombre || usuario.name || id });
+            });
+            panel.usuarios = Array.from(porId.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+            this.stockMozosItems = stock.items || [];
+            this.stockMozosFamilias = stock.familias || [];
+            panel.config = config;
+          } catch (error) {
+            panel.error = error.message || 'No se pudo leer la configuración';
+          } finally {
+            panel.cargando = false;
+            panel.estado = '';
+          }
+        },
+        async guardarConfigStockPersonal(superficie) {
+          const panel = this.stockPersonal;
+          if (!panel.config || panel.guardando) return;
+          const campo = superficie || 'catalogo';
+          const cuerpo = superficie
+            ? { superficie, ...panel.config[superficie] }
+            : { catalogo: panel.config.catalogo };
+          panel.guardando = true;
+          panel.estado = 'Guardando…';
+          panel.error = '';
+          try {
+            const data = await this.api('/inventario/stock-visible', {
+              method: 'PUT',
+              body: JSON.stringify(cuerpo)
+            });
+            panel.config[campo] = data[campo];
+            panel.estado = 'Guardado';
+          } catch (error) {
+            panel.estado = '';
+            panel.error = error.message || 'No se pudo guardar';
+          } finally {
+            panel.guardando = false;
+          }
         },
         stockCocinaLista() {
           const q = String(this.stockCocina.busqueda || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
