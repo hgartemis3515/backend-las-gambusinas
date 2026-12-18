@@ -1,0 +1,139 @@
+{
+  "stamp": "2026-12-17T23-19-53-509Z",
+  "ruc": "10754881394",
+  "resultados": [
+    {
+      "flujo": "nc-factura-02-origen",
+      "id": "F001-59161253",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-59161253, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161253-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161253.xml"
+    },
+    {
+      "flujo": "nc-factura-02",
+      "id": "FC01-59161254",
+      "codigo": "0",
+      "descripcion": "La Nota de Credito numero FC01-59161254, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161254-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161254.xml"
+    },
+    {
+      "flujo": "nc-factura-04-origen",
+      "id": "F001-59161255",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-59161255, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161255-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161255.xml"
+    },
+    {
+      "flujo": "nc-factura-04",
+      "id": "FC01-59161256",
+      "codigo": "0",
+      "descripcion": "La Nota de Credito numero FC01-59161256, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161256-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161256.xml"
+    },
+    {
+      "flujo": "nc-factura-06-origen",
+      "id": "F001-59161257",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-59161257, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161257-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161257.xml"
+    },
+    {
+      "flujo": "nc-factura-06",
+      "id": "FC01-59161258",
+      "codigo": "0",
+      "descripcion": "La Nota de Credito numero FC01-59161258, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161258-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161258.xml"
+    },
+    {
+      "flujo": "nc-factura-07-origen",
+      "id": "F001-59161259",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-59161259, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161259-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161259.xml"
+    },
+    {
+      "flujo": "nc-factura-07",
+      "id": "FC01-59161260",
+      "codigo": "0",
+      "descripcion": "La Nota de Credito numero FC01-59161260, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161260-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\FC01-59161260.xml"
+    },
+    {
+      "flujo": "cortesia-rc",
+      "id": "RC-20261217-40624",
+      "codigo": "2256",
+      "descripcion": "InstructionID - El dato ingresado no cumple con el estandar - Detalle: xxx.xxx.xxx value='ticket: 1797549623864 error: Error en la linea: 1. : 2256 (nodo: \"sac:BillingPayment/cbc:InstructionID\" valor: \"05\")'",
+      "documentos": [
+        "B001-59161261",
+        "B001-59161262"
+      ],
+      "cdrRuta": null,
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40624.xml"
+    },
+    {
+      "flujo": "canje-boleta-rc",
+      "id": "RC-20261217-40625",
+      "codigo": "0",
+      "descripcion": "El Resumen diario RC-20261217-40625, ha sido aceptado",
+      "observaciones": [],
+      "documentos": [
+        "B001-59161263"
+      ],
+      "ticket": "1797549625932",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40625-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40625.xml"
+    },
+    {
+      "flujo": "canje-nc-rc",
+      "id": "RC-20261217-40626",
+      "codigo": "0",
+      "descripcion": "El Resumen diario RC-20261217-40626, ha sido aceptado",
+      "observaciones": [],
+      "documentos": [
+        "BC01-59161264"
+      ],
+      "ticket": "1797549630051",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40626-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40626.xml"
+    },
+    {
+      "flujo": "canje-factura",
+      "id": "F001-59161265",
+      "codigo": "0",
+      "descripcion": "La Factura numero F001-59161265, ha sido aceptada",
+      "observaciones": [],
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161265-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\F001-59161265.xml"
+    },
+    {
+      "flujo": "talonario",
+      "id": "RC-20261217-40627",
+      "codigo": "0",
+      "descripcion": "El Resumen diario RC-20261217-40627, ha sido aceptado",
+      "observaciones": [],
+      "documentos": [
+        "0001-59161266",
+        "0001-59161267"
+      ],
+      "ticket": "1797549634266",
+      "cdrRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40627-cdr.xml",
+      "xmlRuta": "E:\\PROYECTOGAMBUSINAS\\Backend-LasGambusinas\\uploads\\cpe\\evidencia-beta\\2026-12-17T23-19-53-509Z\\RC-20261217-40627.xml"
+    }
+  ]
+}
