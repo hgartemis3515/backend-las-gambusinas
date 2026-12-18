@@ -82,6 +82,45 @@ test('la pieza de panceta muestra el cocido, que es el cuadro del inventario', (
     expect(items.find((i) => i.clave === 'trozo-panceta').texto).toBe('4');
 });
 
+test('el stock de comandas sigue el orden de la hoja', () => {
+    const { ordenarStockComoHoja } = require('../src/utils/inventarioStockOperativo');
+    const { GRUPOS } = require('../src/utils/inventarioRubros');
+    const items = [
+        { clave: 'arroz-blanco', nombre: 'Arroz blanco', familiaId: 'arroz' },
+        { clave: 'pachamanca-pollo', nombre: 'Pollo pachamanca', familiaId: 'pachamanca' },
+        { clave: 'pierna-lena', nombre: 'Pierna a la leña', familiaId: 'pollo' }
+    ];
+    const familias = [
+        { id: 'arroz', nombre: 'Arroces' },
+        { id: 'pachamanca', nombre: 'Pachamanca' },
+        { id: 'pollo', nombre: 'Pollo' }
+    ];
+    const orden = ['bloque:g-pachamancas', 'pollo_pachamanca', 'bloque:g-arroz', 'arroz_blanco', 'bloque:g-pollo', 'pierna_lena'];
+    const out = ordenarStockComoHoja(items, familias, orden, GRUPOS);
+    expect(out.familias.map((f) => f.id)).toEqual(['pachamanca', 'arroz', 'pollo']);
+    expect(out.items.map((it) => it.clave)).toEqual(['pachamanca-pollo', 'arroz-blanco', 'pierna-lena']);
+});
+
+test('el arroz blanco muestra el cocido, que es el cuadro del inventario', () => {
+    const items = proyectarStock({
+        filas: [
+            { rubro: 'arroz-blanco', nombre: 'Arroz blanco', tipoProducto: 'crudo', queda: 0, sinTope: 0, ajusteEmergencia: 0 },
+            { rubro: 'arroz-blanco', nombre: 'Arroz blanco', tipoProducto: 'cocido', queda: 40, sinTope: 40, ajusteEmergencia: 0 },
+            { rubro: 'arroz-verde', nombre: 'Arroz verde', tipoProducto: 'crudo', queda: 0, sinTope: 0, ajusteEmergencia: 0 },
+            { rubro: 'arroz-verde', nombre: 'Arroz verde', tipoProducto: 'cocido', queda: 7, sinTope: 7, ajusteEmergencia: 0 }
+        ],
+        opciones: [
+            { clave: 'arroz-blanco', tieneCocido: false },
+            { clave: 'arroz-verde', tieneCocido: false }
+        ],
+        productos: [],
+        grupos: [],
+        excluir: new Set()
+    });
+    expect(items.find((i) => i.clave === 'arroz-blanco').texto).toBe('40');
+    expect(items.find((i) => i.clave === 'arroz-verde').texto).toBe('7');
+});
+
 test('un producto suelto pasa a Bebidas con el nombre de la categoría', () => {
     const items = aplicarFamiliasStock([
         { clave: 'gaseosa-inca-kola-1-2-litro', nombre: 'Inca Kola 1/2 litro', familiaId: 'suelto', familia: 'Suelto' }

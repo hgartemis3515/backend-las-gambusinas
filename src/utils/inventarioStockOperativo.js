@@ -1,5 +1,6 @@
 'use strict';
 
+const { perfilRubro } = require('./inventarioCascadaVenta');
 const CLAVE_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
 
 function r3(n) {
@@ -87,8 +88,9 @@ function proyectarStock({ filas, opciones, productos, grupos, excluir }) {
     porClave.forEach((tipos, clave) => {
         const op = porOpcion[clave] || {};
         const propio = porProducto[clave] || {};
-        // El cuadro de Pieza de panceta y las ventas usan el cocido. El crudo de esa fila queda en 0.
-        const muestra = clave === 'trozo-panceta' ? ['cocido'] : tiposVisibles(op);
+        // El inventario guarda el arroz y la pieza de panceta solo en cocido. El crudo de esa fila queda en 0.
+        const perfil = perfilRubro(clave, op);
+        const muestra = perfil.soloCocido ? ['cocido'] : tiposVisibles(op);
         const desglose = muestra.length > 1;
         const partes = muestra.map((tipo) => {
             const celda = textoTipo(tipos[tipo]);
@@ -177,6 +179,123 @@ function aplicarFamiliasStock(items, ajuste, grupos) {
     return items;
 }
 
+const FILA_A_CLAVE = {
+    pollo_fresco: 'pollo-origen',
+    pierna: 'pierna-pollo',
+    pechuga: 'pechuga-pollo',
+    filete: 'filete',
+    octavo_pollo: 'octavo-pollo',
+    arroz_con_pollo: 'arroz-pollo',
+    pollo_olla: 'pollo-olla',
+    caldo_pollo: 'caldo-pollo',
+    filete_pollo: 'filete',
+    filete_junior: 'filete',
+    pollo_pachamanca: 'pachamanca-pollo',
+    pollo_lena: 'pollo-lena',
+    pollo_baby: 'pollo-baby',
+    mix_lena_pecho: 'pollo-lena',
+    sandwich: 'sandwiches',
+    pierna_lena: 'pierna-lena',
+    pollada: 'pollada',
+    menu: 'menu',
+    menu_pecho: 'menu-pecho',
+    menu_pierna: 'menu-pierna',
+    chi_pollo_bbq: 'chi-pollo-bbq',
+    chi_pollo_acevichada: 'chi-pollo-acevichada',
+    chicharron_pollo: 'chicharron-pollo',
+    salt_pollo: 'salt-pollo',
+    chaufa_pollo: 'chaufa-pollo',
+    milanesa: 'milanesa',
+    panceta: 'panceta',
+    trozo_panceta: 'trozo-panceta',
+    tira_panceta: 'tira-panceta',
+    pieza_pescado: 'pieza-pescado',
+    mariscos: 'mariscos',
+    pieza_pota: 'pieza-pota',
+    chicharron_chancho: 'chicharron-chancho',
+    cuy: 'cuy',
+    chancho_lena: 'chancho-lena',
+    chancho_lena_bbq: 'chancho-lena-bbq',
+    carne_bistec: 'bisteck',
+    lomo_fino: 'lomo-fino',
+    carne_pachamanca: 'pachamanca-res',
+    cerdo_pachamanca: 'pachamanca-chancho',
+    carne_guiso: 'carne-guiso',
+    trucha_entera: 'trucha',
+    filete_trucha: 'filete-trucha',
+    carnero: 'carnero',
+    yuca: 'yuca',
+    frugos_15: 'frugos-1-5l',
+    pizza_30: 'pizza-30x30',
+    pizza_20: 'pizza-20x20',
+    carnero_pachamanca: 'pachamanca-cordero',
+    seco_carnero: 'seco-cordero',
+    pecho_pachamanca: 'pachamanca-pollo-pecho',
+    arroz: 'arroz',
+    arroz_blanco: 'arroz-blanco',
+    arroz_verde: 'arroz-verde',
+    arroz_beata: 'arroz-beata',
+    arroz_rio_lindo: 'arroz-rio-lindo',
+    papas: 'papas',
+    tamal_chancho: 'tamal-chancho',
+    tamal_pollo: 'tamal-pollo',
+    humita: 'humita',
+    delicias: 'delicias',
+    helados: 'helados',
+    hotdog: 'hotdog',
+    gaseosas: 'gaseosas',
+    pato_fresco: 'pato',
+    pechuga_pato: 'pechuga-pato',
+    pierna_pato: 'pierna-pato'
+};
+
+function claveDeFilaInventario(id) {
+    const s = String(id || '');
+    if (FILA_A_CLAVE[s]) return FILA_A_CLAVE[s];
+    return s.replace(/_/g, '-');
+}
+
+/** Orden de la hoja de inventario: familias como los bloques, productos como las filas. */
+function ordenarStockComoHoja(items, familias, orden, grupos) {
+    const lista = Array.isArray(items) ? items : [];
+    const fams = Array.isArray(familias) ? familias : [];
+    const marcas = Array.isArray(orden) ? orden : [];
+    const posClave = new Map();
+    const posFam = new Map();
+    marcas.forEach((raw, i) => {
+        const id = String(raw || '');
+        if (id.indexOf('bloque:g-') === 0) {
+            const fam = id.slice('bloque:g-'.length);
+            if (!posFam.has(fam)) posFam.set(fam, i);
+            if (fam === 'pachamancas' && !posFam.has('pachamanca')) posFam.set('pachamanca', i);
+            return;
+        }
+        if (id.indexOf('bloque:') === 0) return;
+        const clave = claveDeFilaInventario(id);
+        if (!posClave.has(clave)) posClave.set(clave, i);
+    });
+    const gruposLista = Array.isArray(grupos) ? grupos : [];
+    const famIndex = new Map(gruposLista.map((g, i) => [g.id, i]));
+    const hijoIndex = new Map();
+    gruposLista.forEach((g) => (g.hijos || []).forEach((c, i) => {
+        if (!hijoIndex.has(c)) hijoIndex.set(c, i);
+    }));
+    const famRank = (id) => {
+        if (posFam.has(id)) return posFam.get(id);
+        return 100000 + (famIndex.has(id) ? famIndex.get(id) : 800);
+    };
+    const claveRank = (clave) => {
+        if (posClave.has(clave)) return posClave.get(clave);
+        return 100000 + (hijoIndex.has(clave) ? hijoIndex.get(clave) : 800);
+    };
+    lista.sort((a, b) => famRank(a && a.familiaId) - famRank(b && b.familiaId)
+        || claveRank(a && a.clave) - claveRank(b && b.clave)
+        || String(a && a.nombre).localeCompare(String(b && b.nombre), 'es'));
+    fams.sort((a, b) => famRank(a && a.id) - famRank(b && b.id)
+        || String(a && a.nombre).localeCompare(String(b && b.nombre), 'es'));
+    return { items: lista, familias: fams };
+}
+
 function familiasAjustadas(items, grupos, ajuste) {
     const lista = familiasDe(items, grupos);
     const map = new Map(lista.map((f) => [f.id, { id: f.id, nombre: f.nombre, propia: false }]));
@@ -218,6 +337,7 @@ module.exports = {
     familiasDe,
     aplicarFamiliasStock,
     familiasAjustadas,
+    ordenarStockComoHoja,
     claveStockValida,
     noDisponible,
     textoTipo,

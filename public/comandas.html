@@ -523,15 +523,6 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <button x-show="activeTab === 'plantilla' && plantillaComandaModificada" @click="guardarPlantillaComanda()" class="px-4 py-2 bg-gold text-bg-primary rounded-lg text-sm font-semibold hover:brightness-110 transition">💾 Guardar Plantilla</button>
  </div>
  </div>
- <div x-show="activeTab === 'tabla'" class="flex items-center gap-2 px-1 pb-2 flex-wrap">
-  <template x-for="item in stockFijados" :key="item.clave">
-   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 border bg-bg-card" :class="esStockBajo(item) ? 'border-yellow-400/70' : 'border-gold/40'" :style="marcoStock(item)">
-    <span class="font-semibold px-1" :style="letraStock(item)" x-text="nombreStock(item)"></span>
-    <span class="font-bold tabular-nums px-1" :class="colorPropio(item) ? '' : (esStockBajo(item) ? 'text-yellow-400' : 'text-teal-300')" :style="letraStock(item)" x-text="textoStock(item)"></span>
-   </span>
-  </template>
-  <button type="button" @click="abrirStockOperativo()" class="ml-auto shrink-0 px-4 py-2 border border-gold/50 rounded-lg text-sm font-semibold text-gold hover:bg-gold/10 transition">Stock</button>
- </div>
  <div x-show="stockModal" x-cloak class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/70" @click.self="stockModal = false">
   <div class="bg-bg-card border border-[rgba(212,175,55,0.25)] rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[88vh]" @click.stop>
    <div class="px-5 py-4 border-b border-[rgba(212,175,55,0.15)] flex items-center gap-3 shrink-0">
@@ -558,9 +549,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
        <button type="button" x-show="stockPersonalizar" @click="alternarStockFijado(item.clave)" class="w-7 h-7 rounded border border-gold/40 text-gold shrink-0" x-text="stockOrden.includes(item.clave) ? '✓' : '+'"></button>
        <button type="button" x-show="stockPersonalizar && stockOrden.includes(item.clave)" @click="moverStockFijado(item.clave, -1)" class="text-txt-muted">↑</button>
        <button type="button" x-show="stockPersonalizar && stockOrden.includes(item.clave)" @click="moverStockFijado(item.clave, 1)" class="text-txt-muted">↓</button>
-       <span class="inline-flex items-center gap-1.5 px-2.5 py-1 border bg-bg-card" :class="esStockBajo(item) ? 'border-yellow-400/70' : 'border-gold/40'" :style="marcoStock(item)">
-        <span class="font-semibold px-1" :style="letraStock(item)" x-text="nombreStock(item)"></span>
-        <span class="font-bold tabular-nums px-1" :class="colorPropio(item) ? '' : (esStockBajo(item) ? 'text-yellow-400' : 'text-teal-300')" :style="letraStock(item)" x-text="textoStock(item)"></span>
+       <span class="inline-flex items-center justify-between gap-2 px-2.5 py-1 min-w-[8rem]" :style="marcoStock(item)">
+        <span class="font-semibold leading-tight" :style="letraStock(item)" x-text="nombreStock(item)"></span>
+        <span class="font-bold tabular-nums shrink-0" :class="colorPropio(item) ? '' : (esStockBajo(item) ? 'text-yellow-400' : 'text-teal-300')" :style="letraStock(item)" x-text="textoStock(item)"></span>
        </span>
        <span class="text-txt-muted text-xs" x-text="item.familia"></span>
        <button type="button" class="ml-auto w-8 h-8 shrink-0 rounded-lg border border-gold/40 text-gold" :aria-label="'Estilo de ' + item.nombre" @click="stockEstiloClave = stockEstiloClave === item.clave ? '' : item.clave">
@@ -581,8 +572,15 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
        <label class="flex items-center gap-2 text-xs text-txt-muted">Letra
         <input type="color" :value="estiloDe(item.clave).color" @change="ponerEstiloStock(item.clave, { color: $event.target.value })">
        </label>
-       <label class="flex items-center gap-2 text-xs text-txt-muted">Fondo de la letra
-        <input type="color" :value="estiloDe(item.clave).fondo" @change="ponerEstiloStock(item.clave, { fondo: $event.target.value })">
+       <label class="flex items-center gap-2 text-xs text-txt-muted">Grosor
+        <input type="range" min="1" max="8" :value="estiloDe(item.clave).grosor" @change="ponerEstiloStock(item.clave, { grosor: Number($event.target.value) })">
+        <span x-text="estiloDe(item.clave).grosor"></span>
+       </label>
+       <label class="flex items-center gap-2 text-xs text-txt-muted">Color del borde
+        <input type="color" :value="estiloDe(item.clave).colorBorde" @change="ponerEstiloStock(item.clave, { colorBorde: $event.target.value })">
+       </label>
+       <label class="flex items-center gap-2 text-xs text-txt-muted">Color de fondo
+        <input type="color" :value="estiloDe(item.clave).fondoCuadro" @change="ponerEstiloStock(item.clave, { fondoCuadro: $event.target.value })">
        </label>
        <span class="flex gap-2">
         <button type="button" @click="ponerEstiloStock(item.clave, { forma: 'circular' })" class="px-2 py-1 rounded-full border text-xs" :class="estiloDe(item.clave).forma !== 'cuadrada' ? 'border-gold text-gold' : 'border-txt-muted/30'">Circular</button>
@@ -642,13 +640,24 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   </div>
  </div>
 
- <!-- TABS -->
- <div class="flex gap-1 mb-5 bg-bg-card rounded-lg p-1 border border-[rgba(212,175,55,0.15)] w-fit">
+ <!-- TABS + stock a la derecha de Plantilla Comandas -->
+ <div class="flex items-start gap-2 mb-5">
+ <div class="flex gap-1 bg-bg-card rounded-lg p-1 border border-[rgba(212,175,55,0.15)] w-fit shrink-0">
  <button @click="cambiarTabComanda('tabla')" class="px-4 py-2 rounded-lg text-sm font-medium transition" :class="activeTab === 'tabla' ? 'bg-gold text-bg-primary' : 'text-txt-secondary hover:text-white hover:bg-bg-sidebar'">📋 Tabla</button>
  <button @click="cambiarTabComanda('plantilla')" class="px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1" :class="activeTab === 'plantilla' ? 'bg-gold text-bg-primary' : 'text-txt-secondary hover:text-white hover:bg-bg-sidebar'">
  🍽️ Plantilla Comandas
  <span x-show="plantillaComandaModificada" class="w-2 h-2 bg-st-preparado rounded-full animate-pulse"></span>
  </button>
+ </div>
+ <div x-show="activeTab === 'tabla'" class="flex flex-1 min-w-0 flex-wrap items-stretch content-start">
+  <template x-for="item in stockFijados" :key="item.clave">
+   <span class="inline-flex w-auto max-w-[14rem] items-center gap-2 px-2 py-1" :style="marcoStock(item)">
+    <span class="font-semibold leading-tight" :style="letraStock(item)" x-text="nombreStock(item)"></span>
+    <span class="font-bold tabular-nums shrink-0" :class="colorPropio(item) ? '' : (esStockBajo(item) ? 'text-yellow-400' : 'text-teal-300')" :style="letraStock(item)" x-text="textoStock(item)"></span>
+   </span>
+  </template>
+  <button type="button" @click="abrirStockOperativo()" class="ml-2 shrink-0 self-center px-4 py-2 border border-gold/50 rounded-lg text-sm font-semibold text-gold hover:bg-gold/10 transition">Stock</button>
+ </div>
  </div>
 
  <!-- ==================== TAB: TABLA ==================== -->
@@ -656,11 +665,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 
  <!-- FILTROS -->
  <div class="flex gap-2 mb-5 flex-wrap items-center">
- <input type="text" x-model="filterMesa" @input="filterComandas()" list="dl-filtro-mesa" class="filtro-campo border-[#3b82f6] rounded-lg px-3 py-2 text-sm w-28" placeholder="Mesa">
+ <input type="text" x-show="filtroVisible('mesa')" x-model="filterMesa" @input="filterComandas()" list="dl-filtro-mesa" class="filtro-campo border-[#3b82f6] rounded-lg px-3 py-2 text-sm w-28" placeholder="Mesa">
  <datalist id="dl-filtro-mesa">
   <template x-for="m in valoresFiltro('mesa')" :key="'fm-'+m"><option :value="m"></option></template>
  </datalist>
- <select x-model="filterEstado" @change="filterComandas()" class="filtro-campo border-[#f59e0b] rounded-lg px-3 py-2 text-sm">
+ <select x-show="filtroVisible('estado')" x-model="filterEstado" @change="filterComandas()" class="filtro-campo border-[#f59e0b] rounded-lg px-3 py-2 text-sm">
  <option value="">Estado: Todos</option>
  <option value="en_espera">En espera</option>
  <option value="recoger">Listo para recoger</option>
@@ -676,12 +685,12 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <div class="w-px h-6 bg-txt-muted/30 mx-1"></div>
 
  <!-- Filtro ID Comanda -->
- <input type="text" x-model="filterIdComanda" @input="filterComandas()" list="dl-filtro-comanda" class="filtro-campo border-[#8b5cf6] rounded-lg px-3 py-2 text-sm w-28" placeholder="# Comanda">
+ <input type="text" x-show="filtroVisible('comanda')" x-model="filterIdComanda" @input="filterComandas()" list="dl-filtro-comanda" class="filtro-campo border-[#8b5cf6] rounded-lg px-3 py-2 text-sm w-28" placeholder="# Comanda">
  <datalist id="dl-filtro-comanda">
   <template x-for="n in valoresFiltro('comanda')" :key="'fc-'+n"><option :value="n"></option></template>
  </datalist>
 
- <label class="filtro-solido flex items-center gap-2 px-3 py-2 rounded-lg text-xs cursor-pointer select-none bg-[#6d28d9]"
+ <label x-show="filtroVisible('idHistorico')" class="filtro-solido flex items-center gap-2 px-3 py-2 rounded-lg text-xs cursor-pointer select-none bg-[#6d28d9]"
   :class="verIdHistorico ? 'filtro-on' : ''"
   title="Muestra la columna Nº histórico en la tabla">
   <input type="checkbox" class="accent-white" x-model="verIdHistorico">
@@ -689,13 +698,13 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </label>
 
  <!-- Ver ticket duplicado / huérfano por número (tabla cocina) -->
- <form @submit.prevent="buscarTicketPorNumero()" class="flex items-center gap-1">
+ <form x-show="filtroVisible('ticket')" @submit.prevent="buscarTicketPorNumero()" class="flex items-center gap-1">
   <input type="text" x-model="buscarTicketNumero" inputmode="numeric" class="filtro-campo border-[#f97316] rounded-lg px-3 py-2 text-sm w-24" placeholder="# Ticket">
   <button type="submit" class="filtro-solido px-3 py-2 rounded-lg text-xs bg-[#c2410c] whitespace-nowrap" title="Busca el ticket aunque no figure en la comanda">🎫 Ver ticket</button>
  </form>
 
  <!-- Filtro Mozo -->
- <select x-model="filterMozo" @change="filterMozoId = ''; filterComandas()" class="filtro-campo border-[#14b8a6] rounded-lg px-3 py-2 text-sm min-w-[140px]">
+ <select x-show="filtroVisible('mozo')" x-model="filterMozo" @change="filterMozoId = ''; filterComandas()" class="filtro-campo border-[#14b8a6] rounded-lg px-3 py-2 text-sm min-w-[140px]">
  <option value="">Mozo: Todos</option>
  <template x-for="mozo in valoresFiltro('mozo')" :key="mozo">
  <option :value="mozo" x-text="mozo"></option>
@@ -703,12 +712,12 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </select>
 
  <!-- Filtro Cliente (NUEVO) -->
- <input type="text" x-model="filterCliente" @input="filterComandas()" list="dl-filtro-cliente" class="filtro-campo border-[#ec4899] rounded-lg px-3 py-2 text-sm w-32" placeholder="Cliente/DNI">
+ <input type="text" x-show="filtroVisible('cliente')" x-model="filterCliente" @input="filterComandas()" list="dl-filtro-cliente" class="filtro-campo border-[#ec4899] rounded-lg px-3 py-2 text-sm w-32" placeholder="Cliente/DNI">
  <datalist id="dl-filtro-cliente">
   <template x-for="n in valoresFiltro('cliente')" :key="'fcl-'+n"><option :value="n"></option></template>
  </datalist>
 
- <button type="button" @click="filterSoloDescuentos = !filterSoloDescuentos; filterComandas()"
+ <button type="button" x-show="filtroVisible('descuentos')" @click="filterSoloDescuentos = !filterSoloDescuentos; filterComandas()"
   :class="filterSoloDescuentos ? 'filtro-on' : ''"
   class="filtro-solido px-3 py-2 rounded-lg text-xs transition flex items-center gap-1 bg-[#dc2626]"
   title="Mostrar solo comandas con descuento">
@@ -716,7 +725,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   <span>Solo descuentos</span>
  </button>
 
- <button type="button" @click="filterSoloCambioG = !filterSoloCambioG; filterComandas()"
+ <button type="button" x-show="filtroVisible('comandasG')" @click="filterSoloCambioG = !filterSoloCambioG; filterComandas()"
   :class="filterSoloCambioG ? 'filtro-on' : ''"
   class="badge-g px-3 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1"
   title="Mostrar solo comandas donde el mozo cambió la guarnición preseleccionada">
@@ -725,7 +734,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </button>
 
  <!-- Período (mismo patrón que mozos → rendimiento) -->
- <div class="flex flex-wrap items-center gap-1">
+ <div x-show="filtroVisible('periodo')" class="flex flex-wrap items-center gap-1">
   <span class="filtro-solido text-[10px] uppercase px-2 py-2 rounded-lg bg-[#334155]">Período</span>
   <button type="button" x-show="showTurnoDiaNoche" x-cloak @click="setFiltroPeriodo('dia')"
     class="filtro-solido px-3 py-2 rounded-lg text-xs transition bg-[#0284c7]"
@@ -748,17 +757,17 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
    </button>
   </template>
  </div>
- <div x-show="filtroPeriodo === 'custom'" x-cloak class="flex flex-wrap items-center gap-2">
+ <div x-show="filtroVisible('periodo') && filtroPeriodo === 'custom'" x-cloak class="flex flex-wrap items-center gap-2">
   <button type="button" @click="abrirFiltroPersonalizado()"
     class="filtro-solido px-3 py-2 rounded-lg text-xs bg-[#6d28d9]">
     Editar filtro
   </button>
   <span class="filtro-solido text-[10px] px-2 py-1 rounded bg-[#4c1d95]" x-text="etiquetaFiltroAvanzado"></span>
  </div>
- <span class="filtro-solido text-[10px] font-mono px-2 py-1 rounded bg-[#1e3a8a]" x-show="filtroPeriodo !== 'todos'" x-text="rangoFiltroEtiqueta"></span>
+ <span class="filtro-solido text-[10px] font-mono px-2 py-1 rounded bg-[#1e3a8a]" x-show="filtroVisible('periodo') && filtroPeriodo !== 'todos'" x-text="rangoFiltroEtiqueta"></span>
 
  <!-- Toggle Agrupación (NUEVO) -->
- <button @click="toggleAgrupacion()" 
+ <button x-show="filtroVisible('agrupado')" @click="toggleAgrupacion()" 
  :class="agruparPorCliente ? 'bg-[#0e7490] filtro-on' : 'bg-[#155e75]'"
  class="filtro-solido px-3 py-2 rounded-lg text-xs transition flex items-center gap-1">
  <span class="text-base leading-none" x-text="agruparPorCliente ? '👥' : '📋'"></span>
@@ -766,7 +775,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </button>
 
  <!-- Botón Crear Comanda (Dashboard) -->
- <button @click="openComandaModal()" x-show="tienePermisoComanda('crear-comandas-dashboard')"
+ <button x-show="filtroVisible('crearComanda') && tienePermisoComanda('crear-comandas-dashboard')" @click="openComandaModal()"
  data-blendy-from="btn-crear-comanda"
  class="filtro-solido px-3 py-2 rounded-lg text-xs transition flex items-center gap-1 bg-[#15803d]">
  <span class="text-base leading-none">🍽️</span>
@@ -774,14 +783,14 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </button>
 
  <!-- Botón Crear Reserva -->
- <button @click="openReservaModal()"
+ <button x-show="filtroVisible('crearReserva')" @click="openReservaModal()"
  data-blendy-from="btn-crear-reserva"
  class="filtro-solido px-3 py-2 rounded-lg text-xs transition flex items-center gap-1 bg-[#7e22ce]">
  <span class="text-base leading-none">📅</span>
  <span>Crear Reserva</span>
  </button>
 
- <button type="button" @click="toggleVerEliminadas()"
+ <button type="button" x-show="filtroVisible('eliminadas')" @click="toggleVerEliminadas()"
    :class="verEliminadas ? 'bg-[#be123c] filtro-on' : 'bg-[#9f1239]'"
    class="filtro-solido px-3 py-2 rounded-lg text-xs transition"
    title="Mostrar comandas borradas (clones / tickets huérfanos)">
@@ -789,7 +798,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </button>
 
  <!-- Botón Ver Reservas -->
- <button @click="openReservasListModal()" 
+ <button x-show="filtroVisible('reservas')" @click="openReservasListModal()" 
  class="filtro-solido px-3 py-2 rounded-lg text-xs transition flex items-center gap-1 bg-[#5b21b6]">
  <span class="text-base leading-none">📋</span>
  <span>Ver Reservas</span>
@@ -1356,7 +1365,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 </div>
 
 <div x-show="modalConfigVistas" x-cloak x-transition.opacity class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70" @click.self="modalConfigVistas=false" @keydown.escape.window="modalConfigVistas && (modalConfigVistas=false)">
- <div class="cmd-config" role="dialog" aria-labelledby="cfg-vistas-title" @click.stop>
+ <div class="cmd-config max-h-[88vh] overflow-y-auto" role="dialog" aria-labelledby="cfg-vistas-title" @click.stop>
   <p class="cmd-kicker">Comandas</p>
   <h2 id="cfg-vistas-title" class="text-xl font-bold tracking-tight text-[#f6f1e4]">Vistas de los modales</h2>
   <p class="text-sm text-[#c9c2b0] mt-1 leading-snug">La vista de siempre no cambia hasta que actives una v2. La guía sale una vez por persona, la primera vez que abre ese modal.</p>
@@ -1373,6 +1382,16 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
     <p class="text-xs text-[#b7ae9c] mt-0.5 leading-snug">Datos fijos a la izquierda. Estado, pago y observaciones a la derecha.</p>
    </div>
    <button type="button" class="toggle-btn shrink-0" :class="{ active: vistaEditarV2 }" role="switch" :aria-checked="vistaEditarV2 ? 'true' : 'false'" aria-label="Vista editar comanda v2" @click="setVistaModalV2('editar', !vistaEditarV2)"></button>
+  </div>
+  <p class="text-sm font-semibold text-[#f6f1e4] mt-5">Filtros de la tabla</p>
+  <p class="text-xs text-[#b7ae9c] mt-0.5">Apaga un marcador para ocultar ese botón. El filtro sigue valiendo si ya estaba puesto.</p>
+  <div class="mt-2 max-h-[42vh] overflow-y-auto pr-1">
+   <template x-for="f in filtrosBarra" :key="f.id">
+    <div class="cmd-switch-row">
+     <p class="text-sm font-semibold" x-text="f.nombre"></p>
+     <button type="button" class="toggle-btn shrink-0" :class="{ active: filtroVisible(f.id) }" role="switch" :aria-checked="filtroVisible(f.id) ? 'true' : 'false'" :aria-label="'Mostrar ' + f.nombre" @click="setFiltroVisible(f.id, !filtroVisible(f.id))"></button>
+    </div>
+   </template>
   </div>
   <div class="flex flex-wrap items-center gap-2 mt-4">
    <button type="button" @click="repetirTutorial('ver')" class="px-3 py-1.5 rounded-lg border border-[rgba(212,175,55,0.4)] text-xs text-[#d4af37]">Guía de ver</button>
@@ -4096,6 +4115,29 @@ function comandasApp() {
   catch (e) { return false; }
  })(),
  modalConfigVistas: false,
+ filtrosOcultos: (function () {
+  try {
+   const raw = JSON.parse(localStorage.getItem('comandas_filtrosOcultos') || '{}');
+   return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) { return {}; }
+ })(),
+ filtrosBarra: [
+  { id: 'mesa', nombre: 'Mesa' },
+  { id: 'estado', nombre: 'Estado' },
+  { id: 'comanda', nombre: '# Comanda' },
+  { id: 'idHistorico', nombre: 'Ver ID histórico' },
+  { id: 'ticket', nombre: 'Ver ticket' },
+  { id: 'mozo', nombre: 'Mozo' },
+  { id: 'cliente', nombre: 'Cliente/DNI' },
+  { id: 'descuentos', nombre: 'Solo descuentos' },
+  { id: 'comandasG', nombre: 'Comandas G' },
+  { id: 'periodo', nombre: 'Período' },
+  { id: 'agrupado', nombre: 'Agrupado' },
+  { id: 'crearComanda', nombre: 'Crear Comanda' },
+  { id: 'crearReserva', nombre: 'Crear Reserva' },
+  { id: 'eliminadas', nombre: 'Ver eliminadas' },
+  { id: 'reservas', nombre: 'Ver Reservas' }
+ ],
  tutorialV2: null,
  tutorialVerVisto: false,
  tutorialEditarVisto: false,
@@ -4439,7 +4481,10 @@ estiloDe(clave) {
    tipo: e && (e.tipo === 'crudo' || e.tipo === 'cocido') ? e.tipo : '',
    tamano: e && e.tamano ? e.tamano : 14,
    color: e && e.color ? e.color : '#5eead4',
+   colorBorde: e && e.colorBorde ? e.colorBorde : '#d4af37',
    fondo: e && e.fondo ? e.fondo : '#14141f',
+   fondoCuadro: e && e.fondoCuadro ? e.fondoCuadro : '#14141f',
+   grosor: e && e.grosor ? e.grosor : 2,
    forma: e && e.forma === 'cuadrada' ? 'cuadrada' : 'circular'
   };
 },
@@ -4478,13 +4523,22 @@ colorPropio(it) {
 },
 marcoStock(it) {
   const e = this.estiloDe(it && it.clave);
-  return { borderRadius: e.forma === 'cuadrada' ? '6px' : '999px' };
+  return {
+   borderRadius: '0',
+   borderWidth: e.grosor + 'px',
+   borderStyle: 'solid',
+   borderColor: e.colorBorde,
+   background: e.fondoCuadro,
+   marginRight: '-' + e.grosor + 'px',
+   marginBottom: '-' + e.grosor + 'px'
+  };
 },
 letraStock(it) {
   const e = this.estiloDe(it && it.clave);
   const propio = this.stockEstilos && it && this.stockEstilos[it.clave];
-  if (!propio) return {};
-  return { color: e.color, background: e.fondo, fontSize: e.tamano + 'px', borderRadius: '4px' };
+  const estilo = { fontSize: e.tamano + 'px' };
+  if (propio && propio.color) estilo.color = e.color;
+  return estilo;
 },
 aplicarStockFijados() {
   const map = {};
@@ -9148,6 +9202,13 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
   if (ver) this.vistaVerV2 = !!on;
   else this.vistaEditarV2 = !!on;
   try { localStorage.setItem(ver ? 'comandas_vistaVerV2' : 'comandas_vistaEditarV2', on ? '1' : '0'); } catch (e) {}
+ },
+ filtroVisible(id) {
+  return this.filtrosOcultos[id] !== true;
+ },
+ setFiltroVisible(id, visible) {
+  this.filtrosOcultos = Object.assign({}, this.filtrosOcultos, { [id]: !visible });
+  try { localStorage.setItem('comandas_filtrosOcultos', JSON.stringify(this.filtrosOcultos)); } catch (e) {}
  },
  claveTutorial(tipo) {
   return 'comandas_tutorial_' + tipo + '_v2_' + (this.usuarioVistaId || 'local');

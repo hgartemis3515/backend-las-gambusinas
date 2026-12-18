@@ -11,6 +11,7 @@ const {
     completarClaves,
     aplicarFamiliasStock,
     familiasAjustadas,
+    ordenarStockComoHoja,
     claveStockValida,
     clavesPedido
 } = require('../utils/inventarioStockOperativo');
@@ -184,6 +185,8 @@ async function calcular() {
         if (clave && esRubroRetirado(clave)) fuera.add(clave);
     });
     const ajuste = await leerAjusteFamilias();
+    const vista = await inventario.leerVistaInventario().catch(() => null);
+    const orden = vista && Array.isArray(vista.orden) ? vista.orden : [];
     const items = aplicarFamiliasStock(proyectarStock({
         filas: libro.filas,
         opciones: libro.cocidoOpciones,
@@ -191,10 +194,12 @@ async function calcular() {
         grupos: GRUPOS,
         excluir: fuera
     }), ajuste, GRUPOS);
+    const familias = familiasAjustadas(items, GRUPOS, ajuste);
+    const ordenado = ordenarStockComoHoja(items, familias, orden, GRUPOS);
     return {
         dia: ymdOperativo(),
-        items,
-        familias: familiasAjustadas(items, GRUPOS, ajuste)
+        items: ordenado.items,
+        familias: ordenado.familias
     };
 }
 
@@ -319,8 +324,11 @@ function sanearEstilo(raw) {
         nombre,
         tipo: src.tipo === 'cocido' ? 'cocido' : (src.tipo === 'crudo' ? 'crudo' : ''),
         tamano,
+        grosor: Number.isFinite(Number(src.grosor)) ? Math.max(1, Math.min(8, Math.round(Number(src.grosor)))) : 2,
         color: colorPanel(src.color, '#5eead4'),
+        colorBorde: colorPanel(src.colorBorde, '#d4af37'),
         fondo: colorPanel(src.fondo, '#14141f'),
+        fondoCuadro: colorPanel(src.fondoCuadro, '#14141f'),
         forma: src.forma === 'cuadrada' ? 'cuadrada' : 'circular'
     };
 }
