@@ -142,6 +142,22 @@ describe('sanitizarConfigPerfilVerCocina', () => {
         expect(out.nested).toBeUndefined();
     });
 
+    test('el estilo de un cuadro de stock viaja al otro monitor', () => {
+        const out = sanitizarConfigPerfilVerCocina({
+            stockCuadros: {
+                'arroz-blanco': { tam: 36, letra: 20, agotadoTam: 30, agotadoColor: '#FF0000' },
+                'no vale': { tam: 10 },
+            },
+        });
+        expect(out.stockCuadros['arroz-blanco']).toEqual({
+            tam: 36,
+            letra: 20,
+            agotadoTam: 30,
+            agotadoColor: '#ff0000',
+        });
+        expect(out.stockCuadros['no vale']).toBeUndefined();
+    });
+
     test('fusionar no pisa claves viejas si el payload nuevo no las trae', () => {
         const merged = fusionarConfigPerfilVerCocina(
             { ocultarBuscadorPlatos: true, colorAcento: '#fff' },

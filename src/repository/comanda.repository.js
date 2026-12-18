@@ -121,6 +121,9 @@ const PROYECCION_COCINA = {
     'platos.eliminado': 1,
     'platos.anulado': 1,
     'platos.complementosSeleccionados': 1,
+    'platos.cambioGuarnicionPreseleccion': 1,
+    'platos.guarnicionesMarcaSnapshot': 1,
+    'platos.guarnicionesCambio': 1,
     'platos.notaEspecial': 1,
     'platos.tipoServicio': 1,  // 🔥 NUEVO: Mesa vs Para llevar
     'platos.tipoPedido': 1,

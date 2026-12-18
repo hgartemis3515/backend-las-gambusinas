@@ -52,6 +52,12 @@ const PERFIL_VER_COCINA_KEYS = new Set([
     'contadorGuarnicionesClaves',
     'stockInventarioActivo',
     'stockInventarioClaves',
+    'stockPosicion',
+    'ocultarTituloVista',
+    'ocultarIconoPantallaCompleta',
+    'ocultarPendientes',
+    'ocultarHora',
+    'horaJuntoStock',
     'mostrarTitulosListasSplit',
     'tituloListaPlatos', 'tituloListaGuarniciones', 'referenciaPadreGuarnicion',
     'grosorSeparadorSplit', 'colorSeparadorSplit',
@@ -143,6 +149,44 @@ function sanitizarClavesContadorPerfil(v) {
 
 const CLAVE_STOCK_RE = /^[a-z0-9]+(?:-[a-z0-9]+){0,12}$/;
 
+function sanitizarCuadroStock(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    const num = (k, min, max) => {
+        if (raw[k] == null || raw[k] === '') return;
+        const n = Number(raw[k]);
+        if (!Number.isFinite(n)) return;
+        out[k] = Math.min(max, Math.max(min, Math.round(n)));
+    };
+    num('tam', 14, 48);
+    num('letra', 12, 40);
+    num('numero', 14, 56);
+    num('grosor', 1, 8);
+    num('alertaMin', 0, 99);
+    num('agotadoTam', 10, 48);
+    ['colorLetra', 'colorFondo', 'colorBorde', 'agotadoColor'].forEach((k) => {
+        if (typeof raw[k] === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw[k])) out[k] = raw[k].toLowerCase();
+    });
+    if (typeof raw.alerta === 'boolean') out.alerta = raw.alerta;
+    return Object.keys(out).length ? out : null;
+}
+
+function sanitizarStockCuadros(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {};
+    let n = 0;
+    for (const [k, raw] of Object.entries(v)) {
+        if (n >= 40) break;
+        const clave = String(k || '').trim().toLowerCase();
+        if (!CLAVE_STOCK_RE.test(clave)) continue;
+        const cuadro = sanitizarCuadroStock(raw);
+        if (!cuadro) continue;
+        out[clave] = cuadro;
+        n += 1;
+    }
+    return out;
+}
+
 function sanitizarClavesStock(v) {
     if (v == null) return [];
     let list = v;
@@ -175,6 +219,12 @@ function sanitizarConfigPerfilVerCocina(config) {
             const claves = sanitizarClavesStock(v);
             if (claves === undefined) continue;
             sanitizado[k] = claves;
+            continue;
+        }
+        if (k === 'stockCuadros') {
+            const cuadros = sanitizarStockCuadros(v);
+            if (cuadros === undefined) continue;
+            sanitizado[k] = cuadros;
             continue;
         }
         const safe = valorPerfilSeguro(v);
