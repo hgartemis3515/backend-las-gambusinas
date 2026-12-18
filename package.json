@@ -69,6 +69,8 @@
 		"test": "jest --verbose",
 		"test:watch": "jest --watch",
 		"setup:cert:demo": "node scripts/setupCertificadoDemo.js",
+		"preflight:cert": "node scripts/preflightCertificadoReal.js",
+		"prueba:duplicado": "node scripts/reenviarFacturaDuplicada.js",
 		"test:sunat:beta": "node scripts/probarEnvioSunatBeta.js",
 		"seed:fiscal": "node scripts/seedConfiguracionFiscal.js",
 		"mongo:caja": "docker compose --profile caja up -d mongodb-caja mongo-init",

@@ -6,12 +6,14 @@
 
 const { create } = require('xmlbuilder2');
 const { MAX_NOMBRE_RESUMEN } = require('./validacionCliente');
+const { aCentimos, aSoles } = require('../utils/dinero');
 
 const SUMMARY = 'urn:sunat:names:specification:ubl:peru:schema:xsd:SummaryDocuments-1';
 const CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
 const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
 const EXT = 'urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2';
 const SAC = 'urn:sunat:names:specification:ubl:peru:schema:xsd:SunatAggregateComponents-1';
+const TASA_IGV_DEFAULT = 10.5;
 
 const n2 = (n) => (Number(n) || 0).toFixed(2);
 
@@ -49,6 +51,8 @@ function validarEmisor(emisor) {
  */
 function lineaDesdeComprobante(comprobante) {
     const t = comprobante.totales || {};
+    const gratuitas = t.gratuitas || 0;
+    const porcentajeIgv = comprobante.porcentajeIgv ?? TASA_IGV_DEFAULT;
     return {
         tipo: comprobante.tipo,
         serie: comprobante.serie || comprobante.serieTalonario,
@@ -57,8 +61,10 @@ function lineaDesdeComprobante(comprobante) {
         gravadas: t.gravadas || 0,
         exoneradas: t.exoneradas || 0,
         inafectas: t.inafectas || 0,
+        gratuitas,
+        igvGratuitas: t.igvGratuitas ?? aSoles(aCentimos((gratuitas * porcentajeIgv) / 100)),
         igv: t.igv || 0,
-        porcentajeIgv: comprobante.porcentajeIgv,
+        porcentajeIgv,
         receptor: comprobante.receptor || comprobante.cliente,
         referencia: comprobante.referencia || null,
     };
@@ -83,10 +89,11 @@ function tributos(linea, item) {
     const igv = Number(item.igv) || 0;
     const gravadas = Number(item.gravadas) || 0;
     tax.ele('cbc:TaxAmount', { currencyID: 'PEN' }).txt(n2(igv));
-    const tasa = item.porcentajeIgv == null ? 10.5 : item.porcentajeIgv;
+    const tasa = item.porcentajeIgv ?? TASA_IGV_DEFAULT;
     subtotal(tax, '1000', 'IGV', 'VAT', gravadas, igv, tasa);
     if (Number(item.exoneradas) > 0) subtotal(tax, '9997', 'EXO', 'VAT', item.exoneradas, 0, 0);
     if (Number(item.inafectas) > 0) subtotal(tax, '9998', 'INA', 'FRE', item.inafectas, 0, 0);
+    if (Number(item.gratuitas) > 0) subtotal(tax, '9996', 'GRA', 'FRE', item.gratuitas, item.igvGratuitas, tasa);
 }
 
 /** @param {import('xmlbuilder2').XMLBuilder} linea @param {Object} item */

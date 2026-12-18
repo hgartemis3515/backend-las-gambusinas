@@ -5,13 +5,18 @@
  * Series del sistema: F001, B001, FC01, BC01. ISC, percepción, otra moneda y nota de débito no aplican.
  * Guarda XML/CDR en uploads/cpe/evidencia-beta/<timestamp>/.
  * Uso: npm run test:sunat:beta
- * Exit 0 solo si cada flujo deja CDR con ResponseCode 0 (o ticket 98 consultado a 0).
+ * Casos adicionales: node scripts/probarEnvioSunatBeta.js --pendientes [--solo=<flujo>]
+ * Exit 0 con CDR 0 u observaciones (códigos a partir de 4000).
  */
 
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const fs = require('fs');
 const path = require('path');
+const { randomInt } = require('crypto');
 const motor = require('../src/facturacion/services/motorTributario');
+const { destinoProduccion } = require('../src/facturacion/services/configuracionFiscal');
+const { cuerpoNota } = require('../src/facturacion/services/notaCreditoService');
+const { lineaTalonario } = require('../src/facturacion/services/contingenciaSunat');
 const { construir, nombreArchivo, partesLima } = require('../src/facturacion/services/ublBuilder');
 const { firmarXml } = require('../src/facturacion/services/firmaService');
 const { xmlResumen, lineaDesdeComprobante, fechaLima } = require('../src/facturacion/services/resumenDiario');
@@ -23,17 +28,19 @@ const RUC = process.env.SUNAT_RUC || '20000000001';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const DIR = path.join(process.cwd(), 'uploads', 'cpe', 'evidencia-beta', stamp);
 
-let nro = Number(String(Date.now()).slice(-8));
-let loteSeq = (Date.now() % 90000) + 1;
+let nro;
+let loteSeq;
+const NRO_ALTO = 10000000;
+const LOTE_ALTO = 10000;
 
 function correlativo(serie) {
-    nro = nro >= 99999999 ? 1 : nro + 1;
+    nro = nro >= 99999999 ? NRO_ALTO : nro + 1;
     const numero = String(nro).padStart(8, '0');
     return { serie, numero, idCompleto: `${serie}-${numero}` };
 }
 
 function idLote(tipo, fecha) {
-    loteSeq = loteSeq >= 99999 ? 1 : loteSeq + 1;
+    loteSeq = loteSeq >= 99999 ? LOTE_ALTO : loteSeq + 1;
     return `${tipo}-${String(fecha).replace(/-/g, '')}-${loteSeq}`;
 }
 
@@ -104,9 +111,10 @@ async function esperarTicket(sunat, ticket, intentos = 8) {
     return sunat.consultarTicket(ticket);
 }
 
-async function enviarBill(sunat, doc) {
+async function enviarBill(sunat, doc, registrar) {
     const firmado = firmarXml(construir(doc));
     const nombre = nombreArchivo(doc);
+    if (registrar) return registrar(doc.idCompleto, firmado.xml, () => sunat.sendBill(nombre, firmado.xml));
     const cdr = await sunat.sendBill(nombre, firmado.xml);
     const ev = guardarEvidencia(doc.idCompleto, firmado.xml, cdr.cdrBase64, {
         flujo: doc.tipo,
@@ -116,21 +124,32 @@ async function enviarBill(sunat, doc) {
     return { doc, cdr, ...ev, hash: firmado.hash };
 }
 
-async function enviarResumenBoleta(sunat, docs) {
+async function enviarResumenBoleta(sunat, docs, registrar) {
     const lista = Array.isArray(docs) ? docs : [docs];
     const doc = lista[0];
-    const referencia = fechaLima(doc.fechaEmision);
+    return enviarResumen(sunat, doc.fechaEmision, doc.emisor, lista.map(lineaDesdeComprobante), lista.map((d) => d.idCompleto), registrar);
+}
+
+async function enviarResumen(sunat, fechaEmision, emisorResumen, lineas, documentos, registrar) {
+    const referencia = fechaLima(fechaEmision);
     const generacion = fechaLima(new Date());
     const id = idLote('RC', referencia);
     const xml = xmlResumen({
         id,
         fechaReferencia: referencia,
         fechaGeneracion: generacion < referencia ? referencia : generacion,
-        emisor: doc.emisor,
-        lineas: lista.map(lineaDesdeComprobante),
+        emisor: emisorResumen,
+        lineas,
     });
     const firmado = firmarXml(xml);
     const nombre = `${RUC}-${id}`;
+    if (registrar) {
+        return registrar(id, firmado.xml, async (meta) => {
+            const { ticket } = await sunat.enviarResumenFirmado(nombre, firmado.xml);
+            meta.ticket = ticket;
+            return esperarTicket(sunat, ticket);
+        }, { documentos });
+    }
     const xmlRuta = guardarXmlLote(RUC, nombre, firmado.xml);
     const { ticket } = await sunat.enviarResumenFirmado(nombre, firmado.xml);
     const cdr = await esperarTicket(sunat, ticket);
@@ -139,10 +158,10 @@ async function enviarResumenBoleta(sunat, docs) {
         ticket,
         codigo: cdr.codigo,
         descripcion: cdr.descripcion,
-        boletas: lista.map((d) => d.idCompleto),
+        boletas: documentos,
         xmlRuta,
     });
-    return { doc, cdr, ticket, loteId: id, ...ev };
+    return { cdr, ticket, loteId: id, ...ev };
 }
 
 async function enviarBaja(sunat, factura) {
@@ -169,7 +188,7 @@ async function enviarBaja(sunat, factura) {
     return { cdr, ticket, loteId: id, ...ev };
 }
 
-function notaDesde(origen, motivoCodigo, serie) {
+function notaDesde(origen, motivoCodigo, serie, motivoTexto = 'Anulación de la operación') {
     const c = correlativo(serie);
     return {
         ...origen,
@@ -186,12 +205,108 @@ function notaDesde(origen, motivoCodigo, serie) {
             numero: origen.numero,
             fechaEmision: origen.fechaEmision,
             motivoCodigo,
-            motivoTexto: motivoCodigo === '02' ? 'Anulación por error en el RUC' : 'Anulación de la operación',
+            motivoTexto,
         },
     };
 }
 
-async function main() {
+async function ejecutarPendientes(sunat, { solo, receptorFactura, receptorBoleta, items }) {
+    const resultados = [];
+    const tabla = path.join(DIR, 'evidencia.json');
+    const registrar = (flujo) => async (id, xml, enviar, extra = {}) => {
+        let cdr;
+        try {
+            cdr = await enviar(extra);
+        } catch (error) {
+            cdr = { codigo: error.codigo || 'ERROR', descripcion: error.message, observaciones: error.errores };
+        }
+        const { codigo, descripcion, observaciones } = cdr;
+        const meta = { flujo, id, codigo, descripcion, observaciones, ...extra };
+        const { cdrRuta, xmlRuta } = guardarEvidencia(id, xml, cdr.cdrBase64, meta);
+        resultados.push({ ...meta, cdrRuta, xmlRuta });
+        fs.writeFileSync(tabla, JSON.stringify({ stamp, ruc: RUC, resultados }, null, 2));
+        console.log(`${flujo} ${id} → ${codigo} ${descripcion || ''}`);
+        if (String(codigo) !== '0' && !(Number(codigo) >= 4000)) {
+            throw new Error(`${flujo} ${id}: ${codigo} ${descripcion || ''}`);
+        }
+    };
+
+    const factura = () => armarDoc({ tipo: '01', serie: 'F001', receptor: receptorFactura, items });
+    const boleta = (lineas = items) => armarDoc({ tipo: '03', serie: 'B001', receptor: receptorBoleta, items: lineas });
+    const notas = [
+        ['02', 'Anulación por error en el RUC', {}],
+        ['04', 'Descuento global', { monto: 5 }],
+        ['06', 'Devolución total', {}],
+        ['07', 'Devolución por ítem', { lineas: [{ orden: 2, cantidad: 1 }] }],
+    ];
+    const flujos = Object.fromEntries(notas.map(([motivo, sustento, solicitud]) => {
+        const flujo = `nc-factura-${motivo}`;
+        return [flujo, async () => {
+            const origen = factura();
+            await enviarBill(sunat, origen, registrar(`${flujo}-origen`));
+            const nota = { ...notaDesde(origen, motivo, 'FC01', sustento), ...cuerpoNota(origen, motivo, solicitud) };
+            await enviarBill(sunat, nota, registrar(flujo));
+        }];
+    }));
+    flujos['cortesia-rc'] = async () => {
+        const cortesia = boleta([{ descripcion: 'Cortesía de la casa', cantidad: 1, precioUnitario: 10, cortesia: true }]);
+        await enviarResumenBoleta(sunat, [cortesia, boleta()], registrar('cortesia-rc'));
+        const nota = { ...notaDesde(cortesia, '01', 'BC01'), ...cuerpoNota(cortesia, '01', {}) };
+        await enviarResumenBoleta(sunat, nota, registrar('cortesia-nc-rc'));
+    };
+    flujos.canje = async () => {
+        const origen = boleta();
+        await enviarResumenBoleta(sunat, origen, registrar('canje-boleta-rc'));
+        // Valores que clonar() aporta al XML de ambos comprobantes del canje.
+        const consumo = {
+            ...origen,
+            descuentoGlobal: origen.descuentoGlobal || null,
+            cargosGlobales: origen.cargosGlobales || [],
+            leyendas: origen.leyendas.filter((l) => l.codigo === '1000'),
+            formaPago: { tipo: 'Contado', montoPendiente: 0, cuotas: [] },
+        };
+        const nota = { ...notaDesde(consumo, '01', 'BC01'), mediosPago: consumo.mediosPago };
+        await enviarResumenBoleta(sunat, nota, registrar('canje-nc-rc'));
+        const nueva = {
+            ...consumo,
+            ...correlativo('F001'),
+            tipo: '01',
+            fechaEmision: nota.fechaEmision,
+            receptor: receptorFactura,
+            observacion: `Sustituye a la boleta ${origen.idCompleto} anulada con ${nota.idCompleto}`,
+        };
+        await enviarBill(sunat, nueva, registrar('canje-factura'));
+    };
+    flujos.talonario = async () => {
+        const tasa = Number(process.env.IGV_PORCENTAJE || 10.5);
+        const docs = [22.10, 44.20].map((total) => {
+            const { serie, numero, idCompleto } = correlativo('0001');
+            return { serieTalonario: serie, numero, idCompleto, total, cliente: receptorBoleta };
+        });
+        await enviarResumen(sunat, new Date(), emisor(), docs.map((doc) => lineaTalonario(doc, tasa)),
+            docs.map((d) => d.idCompleto), registrar('talonario'));
+    };
+
+    if (solo && !Object.hasOwn(flujos, solo)) throw new Error(`Flujo desconocido: ${solo}. Use ${Object.keys(flujos).join(', ')}`);
+    const fallos = [];
+    for (const flujo of solo ? [solo] : Object.keys(flujos)) {
+        try {
+            await flujos[flujo]();
+        } catch (error) {
+            fallos.push(error.message);
+        }
+    }
+    if (fallos.length) throw new Error(fallos.join('\n'));
+    console.log(`Tabla ${tabla}`);
+    console.log('[OK] Suite beta con CDR guardados');
+}
+
+async function main(args = process.argv.slice(2)) {
+    const url = process.env.SUNAT_BILL_SERVICE_URL;
+    if (destinoProduccion(process.env) || process.env.SUNAT_AMBIENTE !== 'beta'
+        || (url && (!URL.canParse(url) || new URL(url).origin !== 'https://e-beta.sunat.gob.pe'))) {
+        throw new Error('Este script solo envía al beta de SUNAT');
+    }
     if (!process.env.CERT_PATH) throw new Error('Falta CERT_PATH. Ejecute npm run setup:cert:demo');
     const sunat = new SunatDirecto({ persistirLote: false });
     const postOriginal = sunat.post.bind(sunat);
@@ -216,6 +331,16 @@ async function main() {
 
     console.log(`Evidencia → ${DIR}`);
     console.log(`RUC ${RUC} · Fecha Lima ${partesLima(new Date()).fecha}`);
+
+    const soloArg = args.find((arg) => arg.startsWith('--solo='));
+    if (soloArg && (!args.includes('--pendientes') || soloArg === '--solo=')) {
+        throw new Error('Use --pendientes --solo=<flujo>');
+    }
+    nro = randomInt(NRO_ALTO, 99999999);
+    loteSeq = randomInt(LOTE_ALTO, 99999);
+    if (args.includes('--pendientes')) {
+        return ejecutarPendientes(sunat, { solo: soloArg?.slice('--solo='.length), receptorFactura, receptorBoleta, items });
+    }
 
     const anotar = (flujo, id, cdr, extra = {}) => {
         resultados.push({ flujo, id, codigo: cdr.codigo, descripcion: cdr.descripcion, ...extra });
@@ -294,8 +419,12 @@ async function main() {
     console.log('[OK] Suite beta con CDR guardados');
 }
 
-main().catch((err) => {
-    console.error(err.stack || err.message);
-    if (err.errores) console.error(JSON.stringify(err.errores));
-    process.exit(1);
-});
+if (require.main === module) {
+    main().catch((err) => {
+        console.error(err.message);
+        if (err.errores) console.error(JSON.stringify(err.errores));
+        process.exit(1);
+    });
+}
+
+module.exports = { main };

@@ -321,10 +321,14 @@ function validarResumen(xml, errores) {
         if (tributo && nombreTributo && nombreTributo !== TRIBUTOS[tributo][0]) errores.push({ codigo: tributo === '9996' ? '3051' : '2276', mensaje: 'El nombre del tributo del resumen no corresponde' });
         const idsTributo = [...linea.matchAll(/<(?:\w+:)?TaxScheme>[\s\S]*?<(?:\w+:)?ID\b[^>]*>([^<]+)/g)].map((m) => m[1]);
         if (new Set(idsTributo).size !== idsTributo.length) errores.push({ codigo: '2355', mensaje: 'La línea del resumen repite un tributo' });
-        for (const sub of linea.split(/<(?:\w+:)?TaxSubtotal\b/).slice(1)) {
+        for (const [, sub] of linea.matchAll(/<(?:\w+:)?TaxSubtotal\b[^>]*>([\s\S]*?)<\/(?:\w+:)?TaxSubtotal>/g)) {
             const base = Number(primero(sub, 'TaxableAmount'));
             const impuesto = Number(primero(sub, 'TaxAmount'));
             const porcentaje = primero(sub, 'Percent');
+            const [, esquema = ''] = sub.match(/<(?:\w+:)?TaxScheme\b[^>]*>([\s\S]*?)<\/(?:\w+:)?TaxScheme>/) || [];
+            if (!porcentaje && primero(esquema, 'ID') === '9996') {
+                errores.push({ codigo: '2992', mensaje: 'Falta el porcentaje de IGV del tributo gratuito del resumen' });
+            }
             if (porcentaje && Math.abs(impuesto - (base * Number(porcentaje)) / 100) > 0.1) {
                 errores.push({ codigo: '2344', mensaje: 'El impuesto del resumen no cuadra con la base y la tasa' });
             }
