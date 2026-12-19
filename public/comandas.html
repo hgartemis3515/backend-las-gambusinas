@@ -212,6 +212,34 @@ tailwind.config = {
     line-height: 1.15;
     box-shadow: 0 1px 2px rgba(0,0,0,.3);
   }
+  .comandas-table .cmd-col-id {
+    width: 17.5rem;
+    min-width: 11rem;
+    max-width: 17.5rem;
+    white-space: normal;
+  }
+  .comandas-table .cmd-grupo-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    width: 100%;
+    max-width: 100%;
+    text-align: left;
+  }
+  .comandas-table .cmd-grupo-cuerpo {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .comandas-table .cmd-grupo-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+  }
   .kpi-valor-oculto {
     filter: blur(6px);
     color: #64748b !important;
@@ -828,7 +856,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <table class="comandas-table w-full">
  <thead>
  <tr class="bg-bg-sidebar border-b-2 border-gold/30">
- <th class="text-left px-3 py-3 text-[10px] uppercase font-semibold text-txt-muted tracking-wider whitespace-nowrap min-w-[11rem]">ID/Grupo</th>
+ <th class="cmd-col-id text-left px-3 py-3 text-[10px] uppercase font-semibold text-txt-muted tracking-wider whitespace-nowrap min-w-[11rem]">ID/Grupo</th>
  <th x-show="verIdHistorico" class="text-left px-3 py-3 text-[10px] uppercase font-semibold text-txt-muted tracking-wider whitespace-nowrap">Nº histórico</th>
  <th class="text-left px-3 py-3 text-[10px] uppercase font-semibold text-txt-muted tracking-wider w-24">Mesa</th>
  <th class="text-center px-3 py-3 text-[10px] uppercase font-semibold text-txt-muted tracking-wider w-24">Contador G</th>
@@ -848,15 +876,15 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  :class="claseColorFilaComanda(row)">
  
  <!-- ID / Grupo -->
- <td class="px-3 py-2.5 align-top whitespace-nowrap">
+ <td class="cmd-col-id px-3 py-2.5 align-top">
  <template x-if="row.tipo === 'grupo'">
- <button @click.stop="toggleExpandGrupo(row.id)" class="flex items-start gap-1.5 text-left">
+ <button @click.stop="toggleExpandGrupo(row.id)" class="cmd-grupo-toggle">
  <span class="etiq-tabla bg-[#b45309] text-sm shrink-0" x-text="expandedGroups.includes(row.id) ? '▼' : '▶'"></span>
- <span class="min-w-0 flex flex-col gap-0.5">
-  <span class="text-white font-bold text-sm leading-snug break-words">
-   <span class="etiq-tabla bg-[#b45309] text-[10px] mr-1">GRUPO</span>
+ <span class="cmd-grupo-cuerpo">
+  <span class="cmd-grupo-etiquetas text-white font-bold text-sm leading-snug">
+   <span class="etiq-tabla bg-[#b45309] text-[10px]">GRUPO</span>
    <template x-for="etq in etiquetasGrupoTabla(row.comandas)" :key="'g' + row.id + '-' + etq">
-    <span class="etiq-tabla bg-[#1d4ed8] text-[11px] mr-1" x-text="etq"></span>
+    <span class="etiq-tabla bg-[#1d4ed8] text-[11px]" x-text="etq"></span>
    </template>
    <span x-show="etiquetasGrupoTabla(row.comandas).length === 0" class="inline-block ml-1" x-text="row.clienteNombre || formatearNombreMesa(row.mesaNum, row.mesaObj)"></span>
    <span x-show="esFilaPrueba(row)" class="ml-1 text-2xl px-3 py-1 rounded-md bg-[#7C3AED] text-white font-extrabold leading-none whitespace-nowrap align-middle" title="Comanda de prueba (monto 0)">PRUEBA</span>
@@ -1054,7 +1082,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  :class="claseColorFilaHija(comanda)"
  @click="openDetailModal(comanda)">
  <!-- ID con indentación -->
- <td class="px-3 py-2 pl-8">
+ <td class="cmd-col-id px-3 py-2 pl-8">
  <div class="flex items-center gap-1.5 whitespace-nowrap">
  <span class="text-txt-muted text-xs">↳</span>
  <span class="text-txt-secondary text-sm" :class="comanda.eliminada ? 'line-through' : ''" x-text="etiquetaNumeroTabla(comanda)"></span>

@@ -44,6 +44,7 @@ test('la vista del inventario guarda el orden, los perfiles y los productos ocul
     expect(guardado.vista.mostrarPolloFresco).toBe(true);
     expect(guardado.vista.filasOcultas).toEqual(['filete']);
     expect(guardado.vista.mostrarSaldoYConteo).toBe(false);
+    expect(guardado.vista.mostrarIngresosPlatosGrupo).toBe(false);
     expect(guardado.perfiles).toEqual([
         expect.objectContaining({ id: 'p1', nombre: 'Cierre noche', orden: ['pierna', 'pechuga'] })
     ]);
@@ -104,4 +105,20 @@ test('Tabla 2 tiene botón Editar, modal de administración y pestaña de config
     expect(html).toContain('estiloTamTabla2()');
     expect(html).toContain('t2-modal-capa');
     expect(html).not.toContain('z-[125]');
+});
+
+test('Configuración Transformar oculta por defecto el Ingreso de los cuadros grupales de platos', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    expect(html).toContain("tabConfig = 'transformar'");
+    expect(html).toContain('data-testid="config-transformar"');
+    expect(html).toContain('data-testid="config-ocultar-ingreso-platos"');
+    expect(html).toContain(':checked="!mostrarIngresosPlatosGrupo"');
+    expect(html).toContain("'ingresos-platos-grupo-ocultos': !mostrarIngresosPlatosGrupo");
+    expect(html).toContain('#panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pechuga .ingreso-chip');
+    expect(html).toContain('#panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pierna .ingreso-chip');
+    expect(html).toContain('#panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-octavo .ingreso-chip');
+    expect(html).not.toContain('ingresos-transformar-ocultos');
+    expect(html).not.toContain('Ocultar ingresos de Transformar');
+    expect(inventario.sanearVistaInventario({ vista: {} }).vista.mostrarIngresosPlatosGrupo).toBe(false);
+    expect(inventario.sanearVistaInventario({ vista: { mostrarIngresosPlatosGrupo: true } }).vista.mostrarIngresosPlatosGrupo).toBe(true);
 });

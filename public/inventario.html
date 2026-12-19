@@ -29,6 +29,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    - Solo hoy: si ayer se vendió sin stock, el saldo anterior dice «Debes N» y ese N se resta en el ingreso total. Los días ya cerrados no cambian sus ventas.
    - Los avisos de la hoja (toastMessage) van fijos abajo a la izquierda y se cierran a los 7 s. No empujan la hoja. La flecha de abajo a la derecha mueve la ventana de la página y no la tabla.
    - Configuración → Tabla: Saldo y Conteo, Diferencia, Estado y Corrección arrancan ocultos. Queda siempre se ve. En el ingreso del grupo de Filete de pollo, los otros productos y platos arrancan ocultos: solo queda el ingreso del filete. En stock marca filas para que no se vean en Inventario Tabla; el saldo no cambia. La impresión igual lista ese producto dentro del stock de su grupo, para que la suma coincida con el total.
+   - Configuración → Transformar: el ícono Ingreso de los cuadros grupales de platos de pecho, pierna y octavo arranca oculto. Pollo fresco, pecho de pollo, pierna de pollo y el cuadro de octavo siguen mostrando Ingreso. Se guarda con la vista.
    - Debajo de los perfiles: tamaño de las letras y de los números de Inventario Tabla, el de la impresión (letras y números juntos) y, aparte, el de las letras y los números de Transformar. Se guarda con la vista.
    - Bloqueo: PUT /api/inventario/bloqueo. Un producto bloqueado no se transforma ni se vende en manual; la reserva resta el tope del pase. Un plato bloqueado no sale en la carta del mozo (filtrarCartaBloqueada).
 -->
@@ -1098,8 +1099,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     .arroz-ingreso-accion svg { width: 12px; height: 12px; }
     .control-ingreso-stock { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; }
     .control-ingreso-stock > .ingreso-panel { width: 100%; box-sizing: border-box; }
-    #panel-transformar.ingresos-transformar-ocultos .ingreso-chip,
-    #panel-transformar.ingresos-transformar-ocultos .ingreso-panel { display: none !important; }
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pechuga .ingreso-chip,
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pechuga .ingreso-panel,
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pierna .ingreso-chip,
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-pierna .ingreso-panel,
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-octavo .ingreso-chip,
+    #panel-transformar.ingresos-platos-grupo-ocultos .cuadro-grupal-octavo .ingreso-panel { display: none !important; }
 
     #panel-transformar input[type="number"]:enabled:not([readonly]) { cursor: pointer; }
     .teclado-transformar {
@@ -4019,7 +4024,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     <!-- =================================================================== -->
     <template x-if="tabMontada.transformar">
     <section id="panel-transformar" x-show="activeTab === 'transformar'" x-cloak class="space-y-6" :style="estiloTamTransformar()"
-      :class="{ 'ingresos-transformar-ocultos': !mostrarIngresosTransformar, 'stock-en-carga': cargandoDatosTabla }"
+      :class="{ 'ingresos-platos-grupo-ocultos': !mostrarIngresosPlatosGrupo, 'stock-en-carga': cargandoDatosTabla }"
       @focusin="prepararNumeroTransformar($event)"
       @focusout="restaurarCeroTransformar($event)" @change.capture="ignorarIngresoVacio($event)">
       <div x-show="cargandoDatosTabla" class="carga-stock" role="status">
@@ -9194,6 +9199,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           </button>
           <button
             type="button"
+            @click="tabConfig = 'transformar'"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            :class="tabConfig === 'transformar' ? 'bg-[#d4af37] text-[#1a1200] shadow' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'"
+          >
+            <span>⇄</span> Transformar
+          </button>
+          <button
+            type="button"
             @click="tabConfig = 'tabla2'"
             class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
             :class="tabConfig === 'tabla2' ? 'bg-[#d4af37] text-[#1a1200] shadow' : 'bg-[#1c1c2b] text-[#a0a0b8] hover:text-white'"
@@ -9960,6 +9973,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </template>
             </div>
           </div>
+        </div>
+
+        <div x-show="tabConfig === 'transformar'" class="space-y-4" data-testid="config-transformar">
           <div class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3 max-w-xl">
             <h3 class="sec-title text-sm">Cuadros de Transformar</h3>
             <p class="text-xs text-[#a0a0b8]">El cuadro de resumen de Transformar queda oculto al entrar. La opción se guarda en el servidor.</p>
@@ -9968,8 +9984,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               <span>Ocultar cuadro de Mapa Semántico Horizontal de Transformación y Grupos</span>
             </label>
             <label class="flex items-start gap-2 text-sm text-white cursor-pointer">
-              <input type="checkbox" class="accent-[#d4af37] w-4 h-4 mt-0.5" :checked="!mostrarIngresosTransformar" @change="setOcultarIngresosTransformar($event.target.checked)">
-              <span>Ocultar ingresos de Transformar</span>
+              <input type="checkbox" class="accent-[#d4af37] w-4 h-4 mt-0.5" :checked="!mostrarIngresosPlatosGrupo" @change="setOcultarIngresosPlatosGrupo($event.target.checked)" data-testid="config-ocultar-ingreso-platos">
+              <span>Ocultar el ícono Ingreso de los cuadros grupales de platos
+                <span class="block text-[11px] text-[#a0a0b8] font-normal">Marcado: en los grupos de pecho, pierna y octavo no se ve Ingreso. Pollo fresco, pecho de pollo, pierna de pollo y el cuadro de octavo lo siguen mostrando.</span>
+              </span>
             </label>
             <label class="flex items-start gap-2 text-sm text-white cursor-pointer">
               <input type="checkbox" class="accent-[#d4af37] w-4 h-4 mt-0.5" :checked="arrozEnKg" @change="setArrozEnKg($event.target.checked)" data-testid="config-arroz-kg">
@@ -12510,6 +12528,8 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         mostrarOtrosFileteIngreso: false,
         mostrarEncabezadoMapa: false,
         mostrarIngresosTransformar: true,
+        // false: el ícono Ingreso de los cuadros grupales de platos de pecho, pierna y octavo queda oculto.
+        mostrarIngresosPlatosGrupo: false,
         // Transformar de arroz blanco y verde: true se llena en kg, false en porciones (como antes).
         arrozEnKg: true,
         // Marcado: transformar 10 pollos o patos deja esos 10 en 0.
@@ -20414,6 +20434,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               mostrarOtrosFileteIngreso: !!this.mostrarOtrosFileteIngreso,
               mostrarEncabezadoMapa: !!this.mostrarEncabezadoMapa,
               mostrarIngresosTransformar: !!this.mostrarIngresosTransformar,
+              mostrarIngresosPlatosGrupo: !!this.mostrarIngresosPlatosGrupo,
               arrozEnKg: !!this.arrozEnKg,
               frescoTransformadoEnCero: !!this.frescoTransformadoEnCero,
               tamLetras: this.tamLetras,
@@ -20442,6 +20463,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.setOcultarOtrosFileteIngreso(!o.mostrarOtrosFileteIngreso);
             this.setOcultarEncabezadoMapa(!o.mostrarEncabezadoMapa);
             this.setOcultarIngresosTransformar(o.mostrarIngresosTransformar === false);
+            this.setOcultarIngresosPlatosGrupo(o.mostrarIngresosPlatosGrupo !== true);
             this.setArrozEnKg(o.arrozEnKg !== false);
             this.setFrescoTransformadoEnCero(o.frescoTransformadoEnCero !== false);
             this.aplicarTamGuardado(o);
@@ -23563,6 +23585,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             this.mostrarOtrosFileteIngreso = ver('inventario-tabla-filete-otros-ingreso');
             this.mostrarEncabezadoMapa = ver('inventario-transformar-encabezado-mapa');
             this.mostrarIngresosTransformar = localStorage.getItem('inventario-transformar-ingresos') !== '0';
+            this.mostrarIngresosPlatosGrupo = localStorage.getItem('inventario-transformar-ingresos-platos') === '1';
             this.arrozEnKg = localStorage.getItem('inventario-transformar-arroz-kg') !== '0';
             this.frescoTransformadoEnCero = localStorage.getItem('inventario-tabla-fresco-en-cero') !== '0';
             this.aplicarTamGuardado({
@@ -23605,6 +23628,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.mostrarIngresosTransformar = !ocultar;
           try {
             localStorage.setItem('inventario-transformar-ingresos', this.mostrarIngresosTransformar ? '1' : '0');
+          } catch (e) {}
+          this.anotarVista();
+        },
+
+        setOcultarIngresosPlatosGrupo(ocultar) {
+          this.mostrarIngresosPlatosGrupo = !ocultar;
+          try {
+            localStorage.setItem('inventario-transformar-ingresos-platos', this.mostrarIngresosPlatosGrupo ? '1' : '0');
           } catch (e) {}
           this.anotarVista();
         },

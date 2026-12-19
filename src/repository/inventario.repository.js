@@ -1026,6 +1026,7 @@ const VISTA_BOOL = {
     mostrarOtrosFileteIngreso: false,
     mostrarEncabezadoMapa: false,
     mostrarIngresosTransformar: true,
+    mostrarIngresosPlatosGrupo: false,
     arrozEnKg: true,
     frescoTransformadoEnCero: true
 };
