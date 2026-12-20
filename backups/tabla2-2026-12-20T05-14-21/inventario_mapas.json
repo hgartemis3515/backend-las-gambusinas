@@ -1,0 +1,1196 @@
+[
+  {
+    "_id": "6b23877f89315fa4436401e8",
+    "clave": "t2-productos",
+    "__v": 0,
+    "bloqueo": null,
+    "mapas": [
+      {
+        "clave": "aceite-cocinero-900-ml",
+        "nombre": "Aceite Cocinero 900 ml",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "900 ml x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-mani-900-ml",
+        "nombre": "Aceite Maní 900 ml",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "900 ml x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-balde-cocinero",
+        "nombre": "Aceite Balde Cocinero",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "x 20 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-balde-cil",
+        "nombre": "Aceite Balde Cil",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "x 20 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-balde-cristal",
+        "nombre": "Aceite Balde Cristal",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "x 20 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-bidon-cocinero",
+        "nombre": "Aceite Bidón Cocinero",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "x 5 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aceite-ajonjoli",
+        "nombre": "Aceite Ajonjolí",
+        "familia": "aceites",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mayonesa-alacena-8-g",
+        "nombre": "Mayonesa Alacena 8 g",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "8 g x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mayonesa-alpesa-8-g",
+        "nombre": "Mayonesa Alpesa 8 g",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "8 g x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mayonesa-alpesa-3-8-kg",
+        "nombre": "Mayonesa Alpesa 3.8 kg",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "3.8 kg x 2 bolsas x 1.90 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "base-mackel",
+        "nombre": "Base Mackel",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "4 kg x 2 bolsas x 2 kg",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "ketchup-alacena-8-g",
+        "nombre": "Ketchup Alacena 8 g",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "8 g x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "ketchup-alpesa-8-g",
+        "nombre": "Ketchup Alpesa 8 g",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "8 g x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "ketchup-alpesa-4-kg",
+        "nombre": "Ketchup Alpesa 4 kg",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "4 kg x 2 bolsas x 2 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mostaza-alpesa-8-g",
+        "nombre": "Mostaza Alpesa 8 g",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "8 g x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mostaza-alpesa-sachet",
+        "nombre": "Mostaza Alpesa sachet",
+        "familia": "salsas",
+        "unidad": "und",
+        "presentacion": "x 1 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "harina-nicolini-trigo-cocina-1-kg",
+        "nombre": "Harina Nicolini Trigo Cocina 1 kg",
+        "familia": "harinas",
+        "unidad": "und",
+        "presentacion": "x 1 kg",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "harina-nicolini-trigo-cocina-50-kg",
+        "nombre": "Harina Nicolini Trigo Cocina 50 kg",
+        "familia": "harinas",
+        "unidad": "und",
+        "presentacion": "x 50 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "harina-blanca-flor",
+        "nombre": "Harina Blanca Flor",
+        "familia": "harinas",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vinagre-alpesa-blanco",
+        "nombre": "Vinagre Alpesa blanco",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "1 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vinagre-firme-blanco",
+        "nombre": "Vinagre Firme blanco",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "1 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vinagre-venturo-blanco",
+        "nombre": "Vinagre Venturo blanco",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "1 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vino-gato-blanco",
+        "nombre": "Vino Gato blanco",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "1 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sillao-kikko-1-2-l",
+        "nombre": "Sillao Kikko 1/2 L",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "1/2 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sillao-kikko-chaufa",
+        "nombre": "Sillao Kikko Chaufa",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sillao-kikko-lomo-saltado",
+        "nombre": "Sillao Kikko Lomo Saltado",
+        "familia": "vinagres",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-spaghetti-don-vittorio-1-kg",
+        "nombre": "Fideo Spaghetti Don Vittorio 1 kg",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "1 kg x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-cabello-de-angel-don-vittorio",
+        "nombre": "Fideo Cabello de Ángel Don Vittorio",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "x 24 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-tornillo-don-vittorio-250-g",
+        "nombre": "Fideo Tornillo Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-caracol-don-vittorio-250-g",
+        "nombre": "Fideo Caracol Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-codo-don-vittorio-250-g",
+        "nombre": "Fideo Codo Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-municion-don-vittorio-250-g",
+        "nombre": "Fideo Munición Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-macarron-don-vittorio-250-g",
+        "nombre": "Fideo Macarrón Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "semola-don-vittorio-250-g",
+        "nombre": "Sémola Don Vittorio 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-caracol-nicolini-250-g",
+        "nombre": "Fideo Caracol Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-tornillo-nicolini-250-g",
+        "nombre": "Fideo Tornillo Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-macarron-nicolini-250-g",
+        "nombre": "Fideo Macarrón Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-rigatoni-nicolini-250-g",
+        "nombre": "Fideo Rigatoni Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-corbata-nicolini-250-g",
+        "nombre": "Fideo Corbata Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "fideo-codo-nicolini-250-g",
+        "nombre": "Fideo Codo Nicolini 250 g",
+        "familia": "fideos",
+        "unidad": "und",
+        "presentacion": "250 g x 20 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "lejia-sapolio-bidon",
+        "nombre": "Lejía Sapolio bidón",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "x 5 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "limpia-vidrio-sapolio",
+        "nombre": "Limpia vidrio Sapolio",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "x 4 L",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "cif-bano",
+        "nombre": "Cif Baño",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "cif-mango",
+        "nombre": "Cif Mango",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "cif-antigrasa",
+        "nombre": "Cif Antigrasa",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "watermatic-sapolio-wc-azul-bano",
+        "nombre": "Watermatic Sapolio WC azul baño",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "antisarro-veraden",
+        "nombre": "Antisarro Veraden",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "x 4 L bidón",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "jabon-liquido-veraden",
+        "nombre": "Jabón líquido Veraden",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "x 3.80 L bidón",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "lavavajilla-zagas",
+        "nombre": "Lavavajilla Zagas",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "1 kg x 12 und",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "detergente-sapolio-saco",
+        "nombre": "Detergente Sapolio saco",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "13.5 kg",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "esponja-metalica",
+        "nombre": "Esponja metálica",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "escoba",
+        "nombre": "Escoba",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "jalador",
+        "nombre": "Jalador",
+        "familia": "limpieza",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-blanca-16x19-con-asa",
+        "nombre": "Bolsa blanca 16x19 con asa",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "16x19 c/asa",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-blanca-19x20-con-asa",
+        "nombre": "Bolsa blanca 19x20 con asa",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "19x20 c/asa",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-negra-20x30-basura",
+        "nombre": "Bolsa negra 20x30 basura",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "20x30 basura",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-negra-pequena-basura",
+        "nombre": "Bolsa negra pequeña basura",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "pequeña basura",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "bolsa-negra-140-l-basura",
+        "nombre": "Bolsa negra 140 L basura",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "140 L basura",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-porta-vaso",
+        "nombre": "Bolsa porta vaso",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-rollo-5x10",
+        "nombre": "Bolsa rollo 5x10",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "rollo 5x10",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-rollo-10x15",
+        "nombre": "Bolsa rollo 10x15",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "rollo 10x15",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-rollo-8x12",
+        "nombre": "Bolsa rollo 8x12",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "rollo 8x12",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "bolsa-rollo-antigrasa",
+        "nombre": "Bolsa rollo antigrasa",
+        "familia": "bolsas",
+        "unidad": "und",
+        "presentacion": "rollo antigrasa",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "servilleta-doblada-cuatro",
+        "nombre": "Servilleta doblada cuatro",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "servilleta-doblada-dos",
+        "nombre": "Servilleta doblada dos",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "servilleta-individual-1-hoja",
+        "nombre": "Servilleta individual 1 hoja",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "(1 hoja)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "papel-higienico-paracas",
+        "nombre": "Papel higiénico Paracas",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "x 1",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "papel-higienico-suave",
+        "nombre": "Papel higiénico Suave",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "rollo x 6 und",
+        "stockMinimo": 0,
+        "revisar": true
+      },
+      {
+        "clave": "papel-toalla",
+        "nombre": "Papel toalla",
+        "familia": "papel",
+        "unidad": "und",
+        "presentacion": "x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-ct1-biodegradable-lima",
+        "nombre": "Táper CT1 biodegradable lima",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "x 25 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-ct1",
+        "nombre": "Táper CT1",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "x 25 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-ct3",
+        "nombre": "Táper CT3",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "x 25 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-ct5",
+        "nombre": "Táper CT5",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "x 25 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-deli-800-ml-ensalada",
+        "nombre": "Táper deli 800 ml ensalada",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "800 ml x 25 und (ensalada)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-deli-500-ml-ensalada",
+        "nombre": "Táper deli 500 ml ensalada",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "500 ml x 25 und (ensalada)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-6-8-onzas-ensalada",
+        "nombre": "Táper 6-8 onzas ensalada",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "6-8 onzas x 25 und (ensalada)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-1-2-l-blanco-sopa-personal",
+        "nombre": "Táper 1/2 L blanco sopa personal",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "1/2 L blanco x 25 und (sopa personal)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "taper-2-onzas-negro-aji",
+        "nombre": "Táper 2 onzas negro ají",
+        "familia": "taperes",
+        "unidad": "und",
+        "presentacion": "2 onzas negro x 100 und (ají)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "tenedor-acrilico-8",
+        "nombre": "Tenedor acrílico #8",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "#8 x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "tenedor-blanco",
+        "nombre": "Tenedor blanco",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "cuchara-blanca",
+        "nombre": "Cuchara blanca",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "cucharita-postre",
+        "nombre": "Cucharita postre",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vaso-3",
+        "nombre": "Vaso #3",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "#3 x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "vaso-7",
+        "nombre": "Vaso #7",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "#7 x 50 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "papel-manteca-rollo",
+        "nombre": "Papel manteca rollo",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "rollo x 0.250 g",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "caja-liga",
+        "nombre": "Caja liga",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "x 240 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sorbete-envuelto",
+        "nombre": "Sorbete envuelto",
+        "familia": "descartables",
+        "unidad": "und",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "arroz-faraon-saco-50-kg",
+        "nombre": "Arroz Faraón saco 50 kg",
+        "familia": "abarrotes",
+        "unidad": "saco",
+        "presentacion": "x 50 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "azucar-blanca",
+        "nombre": "Azúcar blanca",
+        "familia": "abarrotes",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "azucar-rubia",
+        "nombre": "Azúcar rubia",
+        "familia": "abarrotes",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sal-marina",
+        "nombre": "Sal marina",
+        "familia": "abarrotes",
+        "unidad": "kg",
+        "presentacion": "1 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "sal-fina-saco-25-kg",
+        "nombre": "Sal fina saco 25 kg",
+        "familia": "abarrotes",
+        "unidad": "saco",
+        "presentacion": "x 25 kg (x 1 kg)",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "ajinomoto-1-kg",
+        "nombre": "Ajinomoto 1 kg",
+        "familia": "abarrotes",
+        "unidad": "kg",
+        "presentacion": "1 kg",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "galleta-soda-gourmet",
+        "nombre": "Galleta soda Gourmet",
+        "familia": "abarrotes",
+        "unidad": "paq",
+        "presentacion": "x 12 paq x 0.250 g",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "leche-gloria-tarro-azul",
+        "nombre": "Leche Gloria tarro azul",
+        "familia": "abarrotes",
+        "unidad": "und",
+        "presentacion": "x 24 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "leche-gloria-caja-bolsa-azul",
+        "nombre": "Leche Gloria caja bolsa azul",
+        "familia": "abarrotes",
+        "unidad": "und",
+        "presentacion": "x 12 und",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "frejol-canario",
+        "nombre": "Frejol canario",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "lenteja-bebe",
+        "nombre": "Lenteja bebé",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "alverjita-partida",
+        "nombre": "Alverjita partida",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "trigo-amarillo",
+        "nombre": "Trigo amarillo",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "trigo-pelado-sopa",
+        "nombre": "Trigo pelado (sopa)",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "moron-sopa",
+        "nombre": "Morón (sopa)",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "quinua",
+        "nombre": "Quinua",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "carapulcra",
+        "nombre": "Carapulcra",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "garbanzo",
+        "nombre": "Garbanzo",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mote-cusqueno",
+        "nombre": "Mote cusqueño",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "chuno",
+        "nombre": "Chuño",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "mani-entero",
+        "nombre": "Maní entero",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "pasas",
+        "nombre": "Pasas",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "anis",
+        "nombre": "Anís",
+        "familia": "menestras",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "pimienta",
+        "nombre": "Pimienta",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "comino",
+        "nombre": "Comino",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "aji-panca",
+        "nombre": "Ají panca",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "paprika",
+        "nombre": "Paprika",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "oregano-entero",
+        "nombre": "Orégano entero",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      },
+      {
+        "clave": "oregano-molido",
+        "nombre": "Orégano molido",
+        "familia": "especias",
+        "unidad": "kg",
+        "presentacion": "",
+        "stockMinimo": 0,
+        "revisar": false
+      }
+    ],
+    "quitadas": [],
+    "relaciones": [],
+    "vista": null
+  },
+  {
+    "_id": "6b27627d4e601377c8fd1e8b",
+    "clave": "t2-proveedores",
+    "__v": 0,
+    "bloqueo": null,
+    "mapas": [
+      {
+        "id": "6b27627df77f8d0e5368f0d4",
+        "nombre": "Fuerza del Chino Market",
+        "claves": [
+          "aceite-cocinero-900-ml",
+          "aceite-mani-900-ml",
+          "aceite-balde-cocinero",
+          "aceite-balde-cil",
+          "aceite-balde-cristal",
+          "aceite-bidon-cocinero",
+          "aceite-ajonjoli",
+          "mayonesa-alacena-8-g",
+          "mayonesa-alpesa-8-g",
+          "mayonesa-alpesa-3-8-kg",
+          "base-mackel",
+          "ketchup-alacena-8-g",
+          "ketchup-alpesa-8-g",
+          "ketchup-alpesa-4-kg",
+          "mostaza-alpesa-8-g",
+          "mostaza-alpesa-sachet",
+          "harina-nicolini-trigo-cocina-1-kg",
+          "harina-nicolini-trigo-cocina-50-kg",
+          "harina-blanca-flor",
+          "vinagre-alpesa-blanco",
+          "vinagre-firme-blanco",
+          "vinagre-venturo-blanco",
+          "vino-gato-blanco",
+          "sillao-kikko-1-2-l",
+          "sillao-kikko-chaufa",
+          "sillao-kikko-lomo-saltado",
+          "fideo-spaghetti-don-vittorio-1-kg",
+          "fideo-cabello-de-angel-don-vittorio",
+          "fideo-tornillo-don-vittorio-250-g",
+          "fideo-caracol-don-vittorio-250-g",
+          "fideo-codo-don-vittorio-250-g",
+          "fideo-municion-don-vittorio-250-g",
+          "fideo-macarron-don-vittorio-250-g",
+          "semola-don-vittorio-250-g",
+          "fideo-caracol-nicolini-250-g",
+          "fideo-tornillo-nicolini-250-g",
+          "fideo-macarron-nicolini-250-g",
+          "fideo-rigatoni-nicolini-250-g",
+          "fideo-corbata-nicolini-250-g",
+          "fideo-codo-nicolini-250-g",
+          "lejia-sapolio-bidon",
+          "limpia-vidrio-sapolio",
+          "cif-bano",
+          "cif-mango",
+          "cif-antigrasa",
+          "watermatic-sapolio-wc-azul-bano",
+          "antisarro-veraden",
+          "jabon-liquido-veraden",
+          "lavavajilla-zagas",
+          "detergente-sapolio-saco",
+          "esponja-metalica",
+          "escoba",
+          "jalador",
+          "bolsa-blanca-16x19-con-asa",
+          "bolsa-blanca-19x20-con-asa",
+          "bolsa-negra-20x30-basura",
+          "bolsa-negra-pequena-basura",
+          "bolsa-negra-140-l-basura",
+          "bolsa-porta-vaso",
+          "bolsa-rollo-5x10",
+          "bolsa-rollo-10x15",
+          "bolsa-rollo-8x12",
+          "bolsa-rollo-antigrasa",
+          "servilleta-doblada-cuatro",
+          "servilleta-doblada-dos",
+          "servilleta-individual-1-hoja",
+          "papel-higienico-paracas",
+          "papel-higienico-suave",
+          "papel-toalla",
+          "taper-ct1-biodegradable-lima",
+          "taper-ct1",
+          "taper-ct3",
+          "taper-ct5",
+          "taper-deli-800-ml-ensalada",
+          "taper-deli-500-ml-ensalada",
+          "taper-6-8-onzas-ensalada",
+          "taper-1-2-l-blanco-sopa-personal",
+          "taper-2-onzas-negro-aji",
+          "tenedor-acrilico-8",
+          "tenedor-blanco",
+          "cuchara-blanca",
+          "cucharita-postre",
+          "vaso-3",
+          "vaso-7",
+          "papel-manteca-rollo",
+          "caja-liga",
+          "sorbete-envuelto"
+        ]
+      },
+      {
+        "id": "6b27627df77f8d0e5368f0dc",
+        "nombre": "Chino Market Tabi",
+        "claves": [
+          "arroz-faraon-saco-50-kg",
+          "azucar-blanca",
+          "azucar-rubia",
+          "sal-marina",
+          "sal-fina-saco-25-kg",
+          "ajinomoto-1-kg",
+          "galleta-soda-gourmet",
+          "leche-gloria-tarro-azul",
+          "leche-gloria-caja-bolsa-azul",
+          "frejol-canario",
+          "lenteja-bebe",
+          "alverjita-partida",
+          "trigo-amarillo",
+          "trigo-pelado-sopa",
+          "moron-sopa",
+          "quinua",
+          "carapulcra",
+          "garbanzo",
+          "mote-cusqueno",
+          "chuno",
+          "mani-entero",
+          "pasas",
+          "anis",
+          "pimienta",
+          "comino",
+          "aji-panca",
+          "paprika",
+          "oregano-entero",
+          "oregano-molido"
+        ]
+      }
+    ],
+    "quitadas": [],
+    "relaciones": [],
+    "vista": null
+  }
+]
