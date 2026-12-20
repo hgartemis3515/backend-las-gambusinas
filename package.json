@@ -73,6 +73,7 @@
 		"prueba:duplicado": "node scripts/reenviarFacturaDuplicada.js",
 		"test:sunat:beta": "node scripts/probarEnvioSunatBeta.js",
 		"seed:fiscal": "node scripts/seedConfiguracionFiscal.js",
+		"t2:proveedores": "node scripts/proveedores-tabla2.js",
 		"mongo:caja": "docker compose --profile caja up -d mongodb-caja mongo-init",
 		"mongo:rs0": "node scripts/initReplicaSet.js"
 	},

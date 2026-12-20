@@ -5,7 +5,7 @@
  * lista para comprimir e importar en otra PC.
  *
  * Colecciones:
- * - inventario_mapas: t2-productos, t2-recetas, tablas (nombres)
+ * - inventario_mapas: t2-productos, t2-recetas, t2-proveedores, tablas (nombres)
  * - inventario_t2_movimientos: movimientos (ingresos/salidas/conteos/correcciones)
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 
-const CLAVES_MAPA = ['t2-productos', 't2-recetas', 'tablas'];
+const CLAVES_MAPA = ['t2-productos', 't2-recetas', 't2-proveedores', 'tablas'];
 
 async function main() {
     const uri = process.env.DBLOCAL || 'mongodb://localhost:27017/lasgambusinas';
@@ -34,7 +34,7 @@ async function main() {
 
     const meta = {
         tipo: 'inventario-tabla2',
-        version: 1,
+        version: 2,
         exportadoEn: new Date().toISOString(),
         base: db.databaseName,
         conteos: {
@@ -54,7 +54,7 @@ async function main() {
         '',
         'Contenido:',
         '- meta.json',
-        '- inventario_mapas.json   (t2-productos, t2-recetas, tablas/nombres)',
+        '- inventario_mapas.json   (t2-productos, t2-recetas, t2-proveedores, tablas/nombres)',
         '- inventario_t2_movimientos.json',
         '',
         'En la otra PC (backend con Mongo apuntando a su DB):',

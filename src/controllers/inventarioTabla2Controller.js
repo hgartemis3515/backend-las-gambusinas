@@ -16,12 +16,13 @@ const ACCIONES_T2 = {
     correccion: 'INVENTARIO_CORRECCION'
 };
 
-function errorHttp(error, res) {
+function errorHttp(error, res, grupal = false) {
     const status = error.statusCode || 500;
     if (status >= 500) logger.error('Inventario Tabla 2', { error: error.message });
     return res.status(status).json({
-        success: false,
-        error: status >= 500 ? 'Error de inventario' : (error.message || 'Error de inventario')
+        ...(!grupal && error.code !== 'T2_ESCRITURA_OCUPADA' ? { success: false } : {}),
+        error: status >= 500 ? 'Error de inventario' : (error.message || 'Error de inventario'),
+        ...(grupal && status === 409 && error.claves ? { claves: error.claves } : {})
     });
 }
 
@@ -58,6 +59,29 @@ async function auditar(req, movimiento, anulado = false) {
         });
     } catch (error) {
         throw error;
+    }
+}
+
+async function auditarLote(req, lote, anulado = false) {
+    const admin = req.admin || {};
+    const dato = { tabla: 2, ...lote, anulado };
+    const accion = anulado ? 'INVENTARIO_CORRECCION' : ACCIONES_T2[lote.clase];
+    const operacion = anulado ? `reversión de ${lote.clase}` : lote.clase;
+    try {
+        await AuditoriaAcciones.create({
+            accion,
+            entidadId: lote.loteId,
+            entidadTipo: 'inventario',
+            usuario: objectIdUsuarioOrNull(admin.id),
+            usuarioNombre: admin.name || null,
+            motivo: lote.motivo || null,
+            ip: req.ip || null,
+            datosDespues: dato,
+            metadata: { ...dato, resumen: `Tabla 2 · Lote · ${operacion} · ${lote.totalProductos} productos · ${lote.totalUnidades} unidades` }
+        });
+    } catch (error) {
+        logger.error('No se registró auditoría de lote de Tabla 2', { loteId: lote.loteId, error: error.message });
+        throw new Error('Error de inventario', { cause: error });
     }
 }
 
@@ -113,6 +137,24 @@ router.delete('/inventario/t2/productos/:clave', adminAuth, checkPermission('ver
         errorHttp(error, res);
     }
 });
+
+function rutaGrupal(metodo, ruta, handler, status = 200) {
+    router[metodo](`/inventario/t2/${ruta}`, adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+        try {
+            res.status(status).json(await handler(req));
+        } catch (error) {
+            errorHttp(error, res, true);
+        }
+    });
+}
+
+rutaGrupal('get', 'proveedores', () => inventario.leerProveedoresT2());
+rutaGrupal('post', 'proveedores', (req) => inventario.crearProveedorT2(req.body), 201);
+rutaGrupal('put', 'proveedores/:id', (req) => inventario.editarProveedorT2(req.params.id, req.body));
+rutaGrupal('delete', 'proveedores/:id', (req) => inventario.quitarProveedorT2(req.params.id));
+rutaGrupal('get', 'lotes', (req) => inventario.listarLotesT2(req.query.proveedor, req.query.limite));
+rutaGrupal('post', 'lotes', (req) => inventario.crearLoteT2(req.body, req.admin.id, (lote) => auditarLote(req, lote)), 201);
+rutaGrupal('delete', 'lotes/:loteId', (req) => inventario.revertirLoteT2(req.params.loteId, (lote) => auditarLote(req, lote, true)));
 
 router.post('/inventario/t2/semilla', adminAuth, checkPermission('ver-inventario'), async (_req, res) => {
     try {

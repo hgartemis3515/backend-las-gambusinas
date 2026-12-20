@@ -2,7 +2,7 @@
 
 /**
  * Importa un dump de Inventario Tabla 2 creado con exportar-tabla2.js.
- * Reemplaza t2-productos, t2-recetas, tablas y todos los movimientos T2.
+ * Reemplaza t2-productos, t2-recetas, t2-proveedores, tablas y todos los movimientos T2.
  *
  * Uso: node scripts/importar-tabla2.js backups/tabla2-YYYY-MM-DDTHH-MM-SS
  */
@@ -11,7 +11,8 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 
-const CLAVES_MAPA = ['t2-productos', 't2-recetas', 'tablas'];
+const MAPA_PROVEEDORES = 't2-proveedores';
+const CLAVES_MAPA = ['t2-productos', 't2-recetas', MAPA_PROVEEDORES, 'tablas'];
 
 async function main() {
     const dirArg = process.argv[2];
@@ -42,7 +43,10 @@ async function main() {
     await mongoose.connect(uri);
     const db = mongoose.connection.db;
 
-    await db.collection('inventario_mapas').deleteMany({ clave: { $in: CLAVES_MAPA } });
+    // Los respaldos antiguos sin el mapa no contienen información para reemplazarlo.
+    const incluyeProveedores = meta.version >= 2 || mapas.some(({ clave }) => clave === MAPA_PROVEEDORES);
+    const claves = incluyeProveedores ? CLAVES_MAPA : CLAVES_MAPA.filter((clave) => clave !== MAPA_PROVEEDORES);
+    await db.collection('inventario_mapas').deleteMany({ clave: { $in: claves } });
     if (mapas.length) {
         const docs = mapas.map(({ _id, ...rest }) => rest);
         await db.collection('inventario_mapas').insertMany(docs);

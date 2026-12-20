@@ -2286,6 +2286,79 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
     }
 
     /* ===================================================================== */
+    /* MODAL INGRESO / DESCARGUE GRUPAL (Tabla 2): misma base que Bloqueo.    */
+    /* El acento sigue al modo: verde suma (ingreso), rojo resta (descargue). */
+    /* ===================================================================== */
+    @property --ig-acento { syntax: '<color>'; inherits: true; initial-value: #34d399; }
+    .ig-modal { --ig-acento: #34d399; --ig-tinta: #04241a; transition: --ig-acento 220ms ease; animation: igEntra 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+    .ig-modal.salida { --ig-acento: #ff8080; --ig-tinta: #2a0606; }
+    .ig-fondo { animation: igFondo 200ms ease-out both; }
+    .ig-fondo.ig-sale { animation: igFondoSale 150ms ease-out both; }
+    .ig-fondo.ig-sale .ig-modal { animation: igSale 150ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+    @keyframes igEntra { from { opacity: 0; transform: scale(0.96); } }
+    @keyframes igSale { to { opacity: 0; transform: scale(0.97); } }
+    @keyframes igFondo { from { opacity: 0; } }
+    @keyframes igFondoSale { to { opacity: 0; } }
+    .ig-acento { color: var(--ig-acento); }
+    .ig-modo { display: inline-flex; border: 1px solid #26263a; border-radius: 0.5rem; overflow: hidden; }
+    .ig-modo button { padding: 0.35rem 0.8rem; white-space: nowrap; font-size: 12px; font-weight: 800; background: #0a0a0f; color: #a0a0b8; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+    .ig-modo button:hover { color: #fff; }
+    .ig-modo button[aria-checked="true"] { background: var(--ig-acento); color: var(--ig-tinta); }
+    .ig-modal .bloq-chip.activo { background: var(--ig-acento); color: var(--ig-tinta); border-color: var(--ig-acento); box-shadow: none; }
+    .ig-modal :focus-visible { outline: 2px solid var(--ig-acento); outline-offset: 2px; }
+    .ig-fila {
+      display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem 9.5rem; align-items: center; column-gap: 0.75rem;
+      padding: 0.45rem 0.75rem; border: 1px solid #26263a; border-radius: 0.5rem; background: #0a0a0f;
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+    .ig-fila > * { min-width: 0; }
+    .ig-fila.ig-cabecera { padding-top: 0; padding-bottom: 0.25rem; border-color: transparent; background: transparent; }
+    .ig-fila.marcada { border-color: color-mix(in srgb, var(--ig-acento) 55%, transparent); background: color-mix(in srgb, var(--ig-acento) 8%, #0a0a0f); }
+    .ig-fila.excede, .ig-linea.excede { border-color: rgba(255, 0, 0, 0.6); background: rgba(255, 0, 0, 0.1); }
+    .ig-paso { display: inline-flex; align-items: center; justify-content: flex-end; }
+    .ig-paso button { width: 2rem; height: 2rem; border: 1px solid #26263a; background: #14141f; color: #a0a0b8; font-size: 1rem; font-weight: 800; line-height: 1; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, transform 120ms ease; }
+    .ig-paso button:first-child { border-radius: 0.5rem 0 0 0.5rem; }
+    .ig-paso button:last-child { border-radius: 0 0.5rem 0.5rem 0; }
+    .ig-paso button:hover { color: #fff; background: #1c1c2b; }
+    .ig-paso button:active { transform: scale(0.96); }
+    main .ig-paso input.ig-cant {
+      width: 4.25rem !important; height: 2rem; padding: 0 0.3rem !important; border-radius: 0 !important;
+      border-left: 0 !important; border-right: 0 !important; text-align: center;
+      font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 700;
+    }
+    main .ig-paso input.ig-cant:focus { outline: none; box-shadow: 0 0 0 2px var(--ig-acento); }
+    main .ig-modal textarea.bloq-motivo-input:focus { border-color: var(--ig-acento) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ig-acento) 25%, transparent); }
+    main .ig-modal input.ig-campo { width: 100%; }
+    /* El panel fuerza texto blanco también en el placeholder: aquí se atenúa para que «0» no parezca escrito. */
+    main .ig-modal input::placeholder, main .ig-modal textarea::placeholder { -webkit-text-fill-color: #7a7a96; color: #7a7a96; }
+    .ig-entra { animation: igFilaIn 220ms cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: calc(min(var(--i, 0), 14) * 22ms); }
+    @keyframes igFilaIn { from { opacity: 0; transform: translateY(6px); } }
+    .ig-linea { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.35rem 0.35rem 0.7rem; border: 1px solid #26263a; border-radius: 0.5rem; background: #0a0a0f; animation: igLineaIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+    @keyframes igLineaIn { from { opacity: 0; transform: translateX(-8px); } }
+    .ig-num { display: inline-block; font-variant-numeric: tabular-nums; animation: igNum 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+    @keyframes igNum { from { opacity: 0.2; transform: translateY(35%); } }
+    .ig-tiembla { animation: igTiembla 320ms ease-in-out both; }
+    @keyframes igTiembla { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+    .ig-pulso { animation: igPulso 600ms ease-out; }
+    @keyframes igPulso { 30% { box-shadow: inset 0 0 0 2px var(--ig-acento), 0 0 24px -6px var(--ig-acento); } }
+    .ig-guardar { background: var(--ig-acento); color: var(--ig-tinta); transition: filter 150ms ease, transform 120ms ease, opacity 150ms ease; }
+    .ig-guardar:hover:not(:disabled) { filter: brightness(1.08); }
+    .ig-guardar:active:not(:disabled) { transform: scale(0.97); }
+    .ig-guardar:disabled { opacity: 0.45; cursor: not-allowed; }
+    @media (max-width: 639px) {
+      .ig-fila { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.4rem; }
+      .ig-fila .ig-nombre { grid-column: 1 / -1; }
+      .ig-fila.ig-cabecera { display: none; }
+    }
+    /* Movimiento reducido: solo opacidad y color; sin desplazamientos, escalas ni temblores. */
+    @media (prefers-reduced-motion: reduce) {
+      .ig-modal { animation: igFondo 150ms ease-out both; }
+      .ig-fondo.ig-sale .ig-modal { animation: igFondoSale 150ms ease-out both; }
+      .ig-entra, .ig-linea, .ig-num, .ig-tiembla { animation: none; }
+      .ig-paso button:active, .ig-guardar:active:not(:disabled) { transform: none; }
+    }
+
+    /* ===================================================================== */
     /* CUADROS DE GRUPO: lupa de reparto e ingreso de stock                  */
     /* ===================================================================== */
     .grupo-entra { animation: ventaPanelIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 32ms); }
@@ -3565,6 +3638,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             <p class="text-sm text-[#a0a0b8] mt-1">Insumos y suministros. La venta se descuenta sola con las recetas de Relación de platos. El ingreso, la descarga manual y el saldo real se anotan a mano.</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-ingreso-grupal" @click="abrirIngresoGrupal()" aria-haspopup="dialog" class="px-3 py-2 rounded-lg bg-[#1c1c2b] border border-[#26263a] text-white text-xs font-bold hover:bg-[#26263a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] inline-flex items-center gap-1.5">
+              <svg viewBox="0 0 24 24" class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              Ingreso
+            </button>
             <button type="button" @click="abrirAdminTabla2()" class="px-3 py-2 rounded-lg bg-[#d4af37] text-[#1a1200] text-xs font-bold hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Editar</button>
             <button type="button" @click="exportarTabla2CSV()" :disabled="!rangoVigenteTabla2() || !filasTabla2Visibles().length" class="px-3 py-2 rounded-lg bg-[#1c1c2b] border border-[#26263a] text-white text-xs font-bold hover:bg-[#26263a] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Exportar CSV</button>
             <button type="button" @click="cargarTabla2()" class="px-3 py-2 rounded-lg bg-[#1c1c2b] border border-[#26263a] text-white text-xs font-bold hover:bg-[#26263a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Actualizar</button>
@@ -11822,6 +11899,223 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
   </template>
 
   <!-- ===================================================================== -->
+  <!-- MODAL: INGRESO / DESCARGUE GRUPAL (Tabla 2)                            -->
+  <!-- Varios insumos en un solo lote: Ingreso suma, Descargue resta.         -->
+  <!-- ===================================================================== -->
+  <template x-if="ig.abierto">
+    <div class="ig-fondo fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4" :class="ig.cerrando ? 'ig-sale' : ''" @click.self="pedirCerrarIg()" @keydown.escape.window.prevent="pedirCerrarIg()" @keydown.tab.window="atraparFocoIg($event)" role="dialog" aria-modal="true" aria-labelledby="ig-titulo" aria-describedby="ig-ayuda">
+      <div class="ig-modal bloq-modal w-full max-w-6xl h-[92vh] flex flex-col bg-[#14141f] border-2 border-[#d4af37] rounded-xl overflow-hidden" :class="ig.modo === 'salida' ? 'salida' : ''">
+        <div class="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-[#26263a]">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-3">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 ig-acento" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
+              <h3 id="ig-titulo" class="text-lg font-semibold text-[#d4af37]" x-text="ig.modo === 'salida' ? 'Descargue grupal' : 'Ingreso grupal'"></h3>
+              <div class="ig-modo" role="radiogroup" aria-label="Tipo de lote">
+                <button type="button" role="radio" :aria-checked="ig.modo === 'ingreso'" @click="cambiarModoIg('ingreso')">Ingreso · suma</button>
+                <button type="button" role="radio" :aria-checked="ig.modo === 'salida'" @click="cambiarModoIg('salida')">Descargue · resta</button>
+              </div>
+            </div>
+            <p id="ig-ayuda" class="text-xs text-[#a0a0b8] mt-1" x-text="ig.modo === 'salida' ? 'Resta varios insumos de una vez. Si una cantidad pasa el Queda de hoy, no se guarda nada del lote.' : 'Suma varios insumos de una vez, por ejemplo una compra al proveedor. Cada guardado es un lote que puedes revertir.'"></p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" role="switch" class="bloq-chip bloq-chip-sm" :aria-checked="ig.sonido" aria-label="Sonido al guardar" @click="alternarSonidoIg()" x-text="ig.sonido ? 'Sonido: sí' : 'Sonido: no'"></button>
+            <button type="button" class="text-[#a0a0b8] hover:text-white text-xl leading-none px-1" @click="pedirCerrarIg()" aria-label="Cerrar">×</button>
+          </div>
+        </div>
+
+        <!-- Cuerpo: lista a la izquierda, resumen del lote a la derecha -->
+        <div class="bloq-cuerpo flex-1 min-h-0 flex flex-col lg:flex-row">
+        <div class="bloq-lista flex flex-col min-w-0 lg:flex-1 lg:min-h-0">
+        <div class="shrink-0 px-5 py-3 space-y-3 border-b border-[#26263a]">
+          <div class="inline-flex rounded-lg border border-[#26263a] overflow-hidden" role="tablist" aria-label="Secciones del lote">
+            <button type="button" role="tab" :aria-selected="ig.vista === 'cargar'" class="px-3 py-1.5 text-xs font-bold cursor-pointer transition" :class="ig.vista === 'cargar' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#0a0a0f] text-[#a0a0b8] hover:text-white'" @click="ig.vista = 'cargar'">Cargar lote</button>
+            <button type="button" role="tab" :aria-selected="ig.vista === 'lotes'" class="px-3 py-1.5 text-xs font-bold cursor-pointer transition" :class="ig.vista === 'lotes' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#0a0a0f] text-[#a0a0b8] hover:text-white'" @click="ig.vista = 'lotes'" x-text="'Lotes recientes' + (ig.lotes.length ? ' (' + ig.lotes.length + ')' : '')"></button>
+            <button type="button" role="tab" :aria-selected="ig.vista === 'proveedores'" class="px-3 py-1.5 text-xs font-bold cursor-pointer transition" :class="ig.vista === 'proveedores' ? 'bg-[#d4af37] text-[#1a1200]' : 'bg-[#0a0a0f] text-[#a0a0b8] hover:text-white'" @click="ig.vista = 'proveedores'">Proveedores</button>
+          </div>
+          <div x-show="ig.vista === 'cargar'" class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="ig-proveedor" aria-label="Proveedor" class="min-w-[10rem] rounded-lg text-sm" @change="cambiarProveedorIg($event.target)">
+                <option value="" :selected="!ig.proveedorId">Todos los productos</option>
+                <template x-for="p in ig.proveedores" :key="'ig-pv-' + p.id">
+                  <option :value="p.id" :selected="p.id === ig.proveedorId" x-text="p.nombre + ' (' + p.claves.length + ')'"></option>
+                </template>
+              </select>
+              <input type="search" id="ig-buscar" x-model="ig.busqueda" placeholder="Buscar producto" aria-label="Buscar producto" class="flex-1 min-w-[10rem] rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-1.5 text-sm text-white focus:outline-none focus:border-[#d4af37]">
+            </div>
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Familia" x-show="familiasIg().length > 1">
+              <button type="button" role="radio" class="bloq-chip bloq-chip-sm" :aria-checked="ig.familia === 'todas'" :class="ig.familia === 'todas' ? 'activo' : ''" @click="ig.familia = 'todas'">Todas</button>
+              <template x-for="f in familiasIg()" :key="'ig-fam-' + f.id">
+                <button type="button" role="radio" class="bloq-chip bloq-chip-sm" :aria-checked="ig.familia === f.id" :class="ig.familia === f.id ? 'activo' : ''" @click="ig.familia = f.id" x-text="f.nombre"></button>
+              </template>
+            </div>
+            <p x-show="ig.proveedoresCargados && !ig.proveedores.length" class="flex flex-wrap items-center gap-2 rounded-lg border border-[#26263a] bg-[#0e0e16] px-3 py-2 text-[11px] text-[#a0a0b8]">
+              <span>Aún no hay proveedores. Crea uno y marca sus productos para filtrar esta lista.</span>
+              <button type="button" class="bloq-chip bloq-chip-sm" @click="nuevoProveedorIg()">+ Crear proveedor</button>
+            </p>
+          </div>
+        </div>
+
+        <div class="bloq-lista-scroll flex-1 min-h-0 overflow-y-auto px-5 py-3">
+          <!-- Cargar: productos con su Queda de hoy y la cantidad del lote -->
+          <div x-show="ig.vista === 'cargar'" class="space-y-1.5">
+            <div class="ig-fila ig-cabecera text-[10px] uppercase font-bold text-[#5a5a7a]">
+              <span>Producto</span>
+              <span class="text-right">Queda hoy</span>
+              <span class="text-right" x-text="ig.modo === 'salida' ? 'Restar' : 'Sumar'"></span>
+            </div>
+            <template x-for="(p, i) in listaIg()" :key="'ig-' + p.clave">
+              <div class="ig-fila" :style="'--i:' + i" :class="[ig.animarLista ? 'ig-entra' : '', cantidadIg(p.clave) > 0 ? 'marcada' : '', avisoLineaIg(p.clave) ? 'excede' : '', ig.tiembla.includes(p.clave) ? 'ig-tiembla' : '']">
+                <div class="ig-nombre min-w-0">
+                  <span class="block text-xs font-semibold text-white truncate" :title="p.nombre" x-text="p.nombre"></span>
+                  <span class="block text-[10px] text-[#a0a0b8] truncate" x-text="[nombreFamiliaTabla2(p.familia), p.presentacion].filter(Boolean).join(' · ')"></span>
+                </div>
+                <div class="text-right leading-tight">
+                  <span class="text-sm font-mono font-bold" :class="quedaIg(p.clave) !== null && quedaIg(p.clave) <= 0 ? 'text-[#ff6b6b]' : 'text-white'" x-text="quedaIg(p.clave) === null ? '—' : formatNum(quedaIg(p.clave))"></span>
+                  <span class="text-[10px] text-[#a0a0b8]" x-text="' ' + (p.unidad || '')"></span>
+                  <span class="block text-[10px] font-semibold text-red-200" x-show="avisoLineaIg(p.clave)" x-text="avisoLineaIg(p.clave)"></span>
+                </div>
+                <div class="ig-paso">
+                  <button type="button" tabindex="-1" :aria-label="'Quitar uno de ' + p.nombre" @click="pasoIg(p.clave, -1)">−</button>
+                  <input type="text" inputmode="decimal" autocomplete="off" placeholder="0" class="ig-cant" :aria-label="(ig.modo === 'salida' ? 'Restar de ' : 'Sumar a ') + p.nombre" :aria-invalid="avisoLineaIg(p.clave) ? 'true' : 'false'" :value="ig.cantidades[p.clave] ?? ''" @input="fijarCantidadIg(p.clave, $event.target.value)" @keydown.enter.prevent="siguienteCampoIg($event.target)" @keydown.arrow-up.prevent="pasoIg(p.clave, 1)" @keydown.arrow-down.prevent="pasoIg(p.clave, -1)" @focus="$el.select()">
+                  <button type="button" tabindex="-1" :aria-label="'Agregar uno a ' + p.nombre" @click="pasoIg(p.clave, 1)">+</button>
+                </div>
+              </div>
+            </template>
+            <p class="text-xs text-[#a0a0b8] text-center py-6" x-show="!listaIg().length" x-text="proveedorIg() && !proveedorIg().claves.length ? 'Este proveedor no tiene productos marcados. Márcalos en Proveedores.' : 'No hay productos con ese nombre.'"></p>
+          </div>
+
+          <!-- Lotes recientes: cada guardado es un lote; Revertir lo borra entero -->
+          <div x-show="ig.vista === 'lotes'" x-cloak class="space-y-2">
+            <p class="text-[11px] text-[#a0a0b8]" x-text="(proveedorIg() ? 'Lotes de ' + proveedorIg().nombre : 'Lotes de todos los proveedores') + '. Revertir borra el lote entero; no se puede si alguno de sus insumos ya tiene saldo real ese día o después.'"></p>
+            <p class="text-xs text-[#a0a0b8] text-center py-6" x-show="ig.lotesCargando">Cargando lotes…</p>
+            <template x-for="l in ig.lotes" :key="'ig-lote-' + l.loteId">
+              <div class="rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-2.5">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-2 text-xs font-bold text-white">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border" :class="l.clase === 'salida' ? 'bg-[#ff0000]/15 border-[#ff0000]/40 text-red-200' : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'" x-text="l.clase === 'salida' ? 'Descargue' : 'Ingreso'"></span>
+                      <span x-text="l.proveedor || 'Sin proveedor'"></span>
+                    </p>
+                    <p class="text-[10px] text-[#a0a0b8] mt-1" x-text="fechaLoteIg(l.fecha) + ' · ' + (l.motivo || '')"></p>
+                    <p class="text-[11px] text-[#a0a0b8] mt-1" x-text="detalleLoteIg(l)"></p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-sm font-mono font-bold text-white" x-text="l.totalProductos + ' prod. · ' + formatNum(l.totalUnidades) + ' und.'"></p>
+                    <button type="button" class="bloq-chip bloq-chip-sm mt-1" :disabled="!!ig.revirtiendo" @click="revertirLoteIg(l)" x-text="ig.revirtiendo === l.loteId ? 'Revirtiendo…' : 'Revertir'"></button>
+                  </div>
+                </div>
+              </div>
+            </template>
+            <p class="text-xs text-[#a0a0b8] text-center py-6" x-show="!ig.lotesCargando && !ig.lotes.length">Aún no hay lotes guardados.</p>
+          </div>
+
+          <!-- Proveedores: crear uno y marcar los productos que trae -->
+          <div x-show="ig.vista === 'proveedores'" x-cloak class="space-y-3">
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Proveedor a editar">
+              <button type="button" role="radio" class="bloq-chip bloq-chip-sm" :aria-checked="!ig.prov.id" :class="!ig.prov.id ? 'activo' : ''" @click="nuevoProveedorIg()">+ Nuevo proveedor</button>
+              <template x-for="p in ig.proveedores" :key="'ig-pe-' + p.id">
+                <button type="button" role="radio" class="bloq-chip bloq-chip-sm" :aria-checked="ig.prov.id === p.id" :class="ig.prov.id === p.id ? 'activo' : ''" @click="editarProveedorIg(p)" x-text="p.nombre"></button>
+              </template>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+              <label class="flex-1 min-w-[10rem]">
+                <span class="block text-xs font-bold text-white">Nombre del proveedor</span>
+                <input type="text" id="ig-prov-nombre" x-model="ig.prov.nombre" maxlength="80" placeholder="Ej.: Chino Market Tabi" class="ig-campo mt-1 rounded-lg text-sm" @keydown.enter.prevent="guardarProveedorIg()">
+              </label>
+              <button type="button" class="ig-guardar px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer" :disabled="!ig.prov.nombre.trim() || ig.prov.guardando" @click="guardarProveedorIg()" x-text="ig.prov.guardando ? 'Guardando…' : (ig.prov.id ? 'Guardar cambios' : 'Crear proveedor')"></button>
+              <button type="button" class="bloq-chip" x-show="ig.prov.id" @click="usarProveedorIg(ig.prov.id)">Cargar con este proveedor</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white" x-text="'Productos que trae (' + Object.keys(ig.prov.claves).length + ')'"></span>
+              <input type="search" x-model="ig.prov.busqueda" placeholder="Buscar producto" aria-label="Buscar producto del proveedor" class="min-w-[10rem] rounded-lg text-sm">
+            </div>
+            <div class="space-y-1">
+              <template x-for="p in productosProvIg()" :key="'ig-pc-' + p.clave">
+                <label class="flex items-center gap-2 rounded-lg border px-3 py-1.5 cursor-pointer transition" :class="ig.prov.claves[p.clave] ? 'border-[#d4af37]/40 bg-[#d4af37]/10' : 'border-[#26263a] bg-[#0a0a0f]'">
+                  <input type="checkbox" :checked="!!ig.prov.claves[p.clave]" @change="marcarProductoProvIg(p.clave, $event.target.checked)">
+                  <span class="flex-1 min-w-0 text-xs font-semibold text-white truncate" x-text="p.nombre"></span>
+                  <span class="text-[10px] text-[#a0a0b8]" x-text="nombreFamiliaTabla2(p.familia)"></span>
+                </label>
+              </template>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <!-- Barra lateral: resumen del lote, motivo y guardar -->
+        <aside class="bloq-lateral flex flex-col border-t lg:border-t-0 lg:border-l border-[#26263a] bg-[#11111a] lg:w-[380px] xl:w-[400px] lg:shrink-0 lg:min-h-0" :class="ig.pulso ? 'ig-pulso' : ''" aria-label="Resumen del lote">
+        <div class="lg:flex-1 lg:min-h-0 lg:overflow-y-auto px-5 py-4">
+          <div class="flex flex-col gap-5">
+            <section aria-labelledby="ig-resumen-titulo">
+              <div class="flex items-center justify-between gap-2">
+                <h4 id="ig-resumen-titulo" class="text-xs font-bold text-white inline-flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" class="w-4 h-4 ig-acento" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                  Resumen del lote
+                </h4>
+                <span class="text-[10px] text-[#5a5a7a]" x-text="proveedorIg() ? proveedorIg().nombre : 'Sin proveedor'"></span>
+              </div>
+              <ul class="mt-2 space-y-1.5" aria-label="Productos del lote">
+                <template x-for="l in lineasIg()" :key="'ig-l-' + l.clave">
+                  <li class="ig-linea" :class="[l.excede ? 'excede' : '', ig.tiembla.includes(l.clave) ? 'ig-tiembla' : '']">
+                    <span class="flex-1 min-w-0 text-xs font-semibold text-white truncate" :title="l.nombre" x-text="l.nombre"></span>
+                    <span class="text-sm font-mono font-bold" :class="l.excede ? 'text-red-200' : 'ig-acento'" x-text="(ig.modo === 'salida' ? '−' : '+') + formatNum(l.cantidad)"></span>
+                    <span class="text-[10px] text-[#a0a0b8]" x-text="l.unidad"></span>
+                    <button type="button" class="w-6 h-6 rounded-md text-[#a0a0b8] hover:text-white hover:bg-[#26263a] transition" :aria-label="'Quitar ' + l.nombre + ' del lote'" @click="fijarCantidadIg(l.clave, '')">×</button>
+                  </li>
+                </template>
+              </ul>
+              <p x-show="!lineasIg().length" class="mt-2 rounded-lg border border-dashed border-[#26263a] px-3 py-4 text-center text-[11px] text-[#a0a0b8]">Escribe una cantidad en la lista y el producto se suma aquí.</p>
+            </section>
+
+            <section aria-labelledby="ig-motivo-titulo">
+              <div class="flex items-center justify-between gap-2">
+                <label for="ig-motivo" id="ig-motivo-titulo" class="text-xs font-bold text-white inline-flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" class="w-4 h-4 ig-acento" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
+                  Motivo
+                  <span class="px-1.5 py-0.5 rounded bg-[#26263a] text-[9px] font-bold uppercase text-[#a0a0b8]">Obligatorio</span>
+                </label>
+                <span class="text-[10px] font-mono" :class="ig.motivo.length > 180 ? 'text-amber-300' : 'text-[#5a5a7a]'" x-text="ig.motivo.length + '/200'"></span>
+              </div>
+              <textarea id="ig-motivo" x-model="ig.motivo" maxlength="200" rows="2" required aria-required="true" :placeholder="ig.modo === 'salida' ? 'Ej.: merma del día' : 'Ej.: compra del lunes'" class="bloq-motivo-input mt-2"></textarea>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <template x-for="m in motivosIg()" :key="'ig-mot-' + ig.modo + m">
+                  <button type="button" class="bloq-chip bloq-chip-sm" :class="ig.motivo.trim().toLowerCase() === m.toLowerCase() ? 'activo' : ''" @click="ig.motivo = m" x-text="m"></button>
+                </template>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="bloq-acciones shrink-0 px-5 py-4 border-t border-[#26263a] bg-[#0e0e16] space-y-3">
+          <div class="grid grid-cols-2 gap-2" aria-live="polite" aria-atomic="true">
+            <div class="rounded-lg border border-[#26263a] px-3 py-2">
+              <p class="text-[10px] uppercase font-bold text-[#a0a0b8]">Total de productos</p>
+              <p class="text-xl font-mono font-bold ig-acento overflow-hidden"><template x-for="v in [lineasIg().length]" :key="'ig-tp-' + v"><span class="ig-num" x-text="v"></span></template></p>
+            </div>
+            <div class="rounded-lg border border-[#26263a] px-3 py-2">
+              <p class="text-[10px] uppercase font-bold text-[#a0a0b8]">Total de unidades</p>
+              <p class="text-xl font-mono font-bold ig-acento overflow-hidden"><template x-for="v in [totalUnidadesIg()]" :key="'ig-tu-' + v"><span class="ig-num" x-text="formatNum(v)"></span></template></p>
+            </div>
+          </div>
+          <div aria-live="assertive" aria-atomic="true">
+            <p x-show="ig.error" class="rounded-lg border border-[#ff0000]/40 bg-[#ff0000]/10 px-3 py-2 text-xs text-red-200" x-text="ig.error"></p>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <p x-show="!ig.error && ig.ok" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200" x-text="ig.ok"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="flex-1 px-4 py-2.5 rounded-lg border border-[#26263a] text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b] text-sm font-semibold cursor-pointer transition" @click="pedirCerrarIg()">Cerrar</button>
+            <button type="button" class="ig-guardar flex-[2] px-4 py-2.5 rounded-lg text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5" :disabled="!!motivoInactivoIg()" :aria-describedby="motivoInactivoIg() ? 'ig-inactivo' : null" @click="guardarLoteIg()" x-text="ig.guardando ? 'Guardando…' : (ig.modo === 'salida' ? 'Guardar descargue' : 'Guardar ingreso')"></button>
+          </div>
+          <p id="ig-inactivo" class="text-[10px] text-[#a0a0b8]" x-show="motivoInactivoIg() && !ig.guardando" x-text="motivoInactivoIg()"></p>
+        </div>
+        </aside>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- ===================================================================== -->
   <!-- MODAL 1: GRÁFICO SIMÉTRICO EN VERTICAL DE TRANSFORMACIÓN + BOTÓN "IR" -->
   <!-- ===================================================================== -->
   <div
@@ -12475,6 +12769,14 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           solicitudKardex: 0, recetas: [], recetasCargadas: false, recetaCargando: false, recetaGuardando: false,
           recetaError: '', recetaPlato: '', recetaFiltroClave: '', recetaLineas: [], recetaBusqueda: '',
           recetaInsumoNuevo: '', recetaSiguienteLinea: 0
+        },
+        // Ingreso / Descargue grupal de la Tabla 2 (un lote = varias líneas en un solo guardado).
+        ig: {
+          abierto: false, cerrando: false, modo: 'ingreso', vista: 'cargar', proveedorId: '', busqueda: '', familia: 'todas',
+          cantidades: {}, motivo: '', guardando: false, error: '', ok: '', clavesError: [], tiembla: [], pulso: false,
+          animarLista: false, queda: {}, proveedores: [], proveedoresCargados: false, lotes: [], lotesCargando: false,
+          solicitudLotes: 0, revirtiendo: '', sonido: true,
+          prov: { id: '', nombre: '', claves: {}, busqueda: '', guardando: false }
         },
         panelVincularManualInline: false,
         ultimaRelacionModificadaId: null,
@@ -13229,6 +13531,388 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           enlace.download = 'inventario-tabla2-' + desde + (desde === hasta ? '' : '_' + hasta) + '.csv';
           enlace.click();
           setTimeout(() => URL.revokeObjectURL(url), 0);
+        },
+
+        // ===== Ingreso / Descargue grupal (Tabla 2) =====
+        // Igual que api(), pero el error conserva status y claves: el 409 marca las líneas que no pasan.
+        async apiIg(path, opts) {
+          const res = await fetch('/api' + path, {
+            ...opts,
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token() }
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw Object.assign(new Error(data.error || 'No se pudo completar'), {
+              status: res.status, claves: Array.isArray(data.claves) ? data.claves : []
+            });
+          }
+          return data;
+        },
+
+        abrirIngresoGrupal() {
+          let sonido = true;
+          try { sonido = localStorage.getItem('inventario-ig-sonido') !== '0'; } catch (e) { /* sin almacenamiento: queda encendido */ }
+          Object.assign(this.ig, {
+            modo: 'ingreso',
+            abierto: true, cerrando: false, vista: 'cargar', busqueda: '', familia: 'todas', cantidades: {}, motivo: '',
+            error: '', ok: '', clavesError: [], tiembla: [], animarLista: true, sonido
+          });
+          clearTimeout(this._igAnimTimer);
+          this._igAnimTimer = setTimeout(() => { this.ig.animarLista = false; }, 700);
+          this.$nextTick(() => document.getElementById('ig-buscar')?.focus());
+          this.cargarQuedaHoyIg().catch(() => {});
+          this.cargarProveedoresIg();
+          this.cargarLotesIg();
+        },
+
+        hayEscritoIg() {
+          return Object.keys(this.ig.cantidades).length > 0 || !!this.ig.motivo.trim() || (!this.ig.prov.id && !!this.ig.prov.nombre.trim());
+        },
+
+        pedirCerrarIg() {
+          if (!this.ig.abierto || this.ig.cerrando || this.ig.guardando) return;
+          if (this.hayEscritoIg() && !window.confirm('Hay cantidades o motivo escritos. ¿Cerrar sin guardar?')) return;
+          this.ig.cerrando = true;
+          setTimeout(() => {
+            Object.assign(this.ig, { abierto: false, cerrando: false, cantidades: {}, motivo: '', error: '', ok: '', clavesError: [] });
+            this.ig.prov = { id: '', nombre: '', claves: {}, busqueda: '', guardando: false };
+            document.getElementById('btn-ingreso-grupal')?.focus();
+          }, 150);
+        },
+
+        // Foco atrapado: Tab y Shift+Tab dan la vuelta dentro del modal.
+        atraparFocoIg(e) {
+          const caja = document.querySelector('.ig-modal');
+          if (!caja) return;
+          const focos = [...caja.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+            .filter((el) => el.tabIndex !== -1 && el.getClientRects().length);
+          if (!focos.length) return;
+          const i = focos.indexOf(document.activeElement);
+          if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === focos.length - 1)) {
+            e.preventDefault();
+            focos[e.shiftKey ? focos.length - 1 : 0].focus();
+          }
+        },
+
+        cambiarModoIg(modo) {
+          this.ig.modo = modo;
+          this.ig.clavesError = [];
+          this.ig.error = '';
+        },
+
+        alternarSonidoIg() {
+          this.ig.sonido = !this.ig.sonido;
+          try { localStorage.setItem('inventario-ig-sonido', this.ig.sonido ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+        },
+
+        // Tonos cortos con Web Audio: sin archivos. Si el navegador bloquea el audio, no pasa nada.
+        sonarIg(tipo) {
+          if (!this.ig.sonido) return;
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            // Fuera del estado de Alpine: un AudioContext envuelto en Proxy falla al llamarlo.
+            const ctx = window.__igAudioCtx || (window.__igAudioCtx = new Ctx());
+            if (ctx.state === 'suspended') ctx.resume();
+            const notas = { ingreso: [[660, 'sine'], [880, 'sine']], salida: [[392, 'sine'], [294, 'sine']], error: [[165, 'triangle']] }[tipo] || [];
+            const t0 = ctx.currentTime + 0.01;
+            notas.forEach(([frecuencia, forma], i) => {
+              const inicio = t0 + i * 0.09;
+              const fin = inicio + (tipo === 'error' ? 0.26 : 0.18);
+              const osc = ctx.createOscillator();
+              const vol = ctx.createGain();
+              osc.type = forma;
+              osc.frequency.setValueAtTime(frecuencia, inicio);
+              vol.gain.setValueAtTime(0.0001, inicio);
+              vol.gain.exponentialRampToValueAtTime(0.06, inicio + 0.015);
+              vol.gain.exponentialRampToValueAtTime(0.001, fin);
+              osc.connect(vol).connect(ctx.destination);
+              osc.onended = () => { osc.disconnect(); vol.disconnect(); };
+              osc.start(inicio);
+              osc.stop(fin + 0.02);
+            });
+          } catch (e) { /* audio bloqueado: falla en silencio */ }
+        },
+
+        // Queda de hoy: reutiliza el kardex cargado cuando llega a hoy y no se requiere actualizarlo.
+        async cargarQuedaHoyIg(forzar = false) {
+          const hoy = this.fechaHoy();
+          const filas = !forzar && this.t2.rangoCargado?.hasta === hoy ? this.t2.filas
+            : ((await this.apiIg('/inventario/t2/kardex?' + new URLSearchParams({ desde: hoy, hasta: hoy }))).filas || []);
+          this.ig.queda = Object.fromEntries((filas || []).map((f) => [f.clave, Number(f.queda)]));
+        },
+
+        quedaIg(clave) {
+          const q = this.ig.queda[clave];
+          return Number.isFinite(q) ? q : null;
+        },
+
+        cantidadIg(clave) {
+          const n = Number(String(this.ig.cantidades[clave] ?? '').trim().replace(',', '.'));
+          return Number.isFinite(n) && n > 0 && n <= 1000000 ? this.redondear3(n) : 0;
+        },
+
+        fijarCantidadIg(clave, valor) {
+          const texto = String(valor ?? '').trim();
+          if (texto === '') delete this.ig.cantidades[clave];
+          else this.ig.cantidades[clave] = texto;
+          if (this.ig.clavesError.includes(clave)) {
+            this.ig.clavesError = this.ig.clavesError.filter((c) => c !== clave);
+            if (!this.ig.clavesError.length) this.ig.error = '';
+          }
+          this.ig.ok = '';
+        },
+
+        pasoIg(clave, delta) {
+          const n = this.redondear3(Math.max(0, this.cantidadIg(clave) + delta));
+          this.fijarCantidadIg(clave, n ? String(n) : '');
+        },
+
+        siguienteCampoIg(el) {
+          const campos = [...document.querySelectorAll('.ig-modal input.ig-cant')];
+          const siguiente = campos[campos.indexOf(el) + 1];
+          (siguiente || document.getElementById('ig-motivo'))?.focus();
+        },
+
+        excedeIg(clave) {
+          if (this.ig.clavesError.includes(clave)) return true;
+          const q = this.quedaIg(clave);
+          return this.ig.modo === 'salida' && q !== null && this.cantidadIg(clave) > q;
+        },
+
+        avisoLineaIg(clave) {
+          const texto = String(this.ig.cantidades[clave] ?? '').trim();
+          if (texto && !this.cantidadIg(clave)) return 'Cantidad no válida';
+          if (this.ig.clavesError.includes(clave)) return 'Rechazada al guardar';
+          return this.excedeIg(clave) ? 'Pasa el Queda' : '';
+        },
+
+        proveedorIg() {
+          return this.ig.proveedores.find((p) => p.id === this.ig.proveedorId) || null;
+        },
+
+        baseListaIg() {
+          const prov = this.proveedorIg();
+          const claves = prov ? new Set(prov.claves) : null;
+          return (this.t2.productos || []).filter((p) => !claves || claves.has(p.clave));
+        },
+
+        familiasIg() {
+          const ids = [...new Set(this.baseListaIg().map((p) => p.familia || 'otros'))];
+          return ids.map((id) => ({ id, nombre: this.nombreFamiliaTabla2(id) }))
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        },
+
+        listaIg() {
+          const texto = this.norm(this.ig.busqueda.trim());
+          return this.baseListaIg().filter((p) =>
+            (this.ig.familia === 'todas' || (p.familia || 'otros') === this.ig.familia) &&
+            (!texto || this.norm([p.nombre, p.presentacion].join(' ')).includes(texto)));
+        },
+
+        lineasIg() {
+          const porClave = new Map((this.t2.productos || []).map((p) => [p.clave, p]));
+          return Object.keys(this.ig.cantidades).map((clave) => {
+            const p = porClave.get(clave) || { nombre: clave, unidad: '' };
+            return { clave, nombre: p.nombre, unidad: p.unidad || '', cantidad: this.cantidadIg(clave), excede: this.excedeIg(clave) };
+          }).filter((l) => l.cantidad > 0);
+        },
+
+        totalUnidadesIg() {
+          return this.redondear3(this.lineasIg().reduce((suma, l) => suma + l.cantidad, 0));
+        },
+
+        motivosIg() {
+          return this.ig.modo === 'salida' ? ['Venta', 'Merma', 'Consumo interno', 'Ajuste'] : ['Compra a proveedor', 'Devolución', 'Ajuste'];
+        },
+
+        // Texto de por qué Guardar está inactivo; vacío si se puede guardar.
+        motivoInactivoIg() {
+          if (this.ig.guardando) return 'Guardando…';
+          const lineas = this.lineasIg();
+          if (Object.keys(this.ig.cantidades).some((c) => this.avisoLineaIg(c) === 'Cantidad no válida')) return 'Corrige las cantidades no válidas.';
+          if (!lineas.length) return 'Escribe al menos una cantidad.';
+          if (lineas.length > 150) return 'Un lote admite hasta 150 productos.';
+          if (lineas.some((l) => l.excede)) return 'Hay líneas en rojo: baja la cantidad o quítalas.';
+          if (!this.ig.motivo.trim()) return 'Escribe el motivo.';
+          return '';
+        },
+
+        reanimarIg(campo, valor, ms) {
+          this.ig[campo] = Array.isArray(valor) ? [] : false;
+          this.$nextTick(() => {
+            this.ig[campo] = valor;
+            clearTimeout(this['_igTimer_' + campo]);
+            this['_igTimer_' + campo] = setTimeout(() => { this.ig[campo] = Array.isArray(valor) ? [] : false; }, ms);
+          });
+        },
+
+        async guardarLoteIg() {
+          if (this.motivoInactivoIg()) return;
+          const lineas = this.lineasIg();
+          const modo = this.ig.modo;
+          const prov = this.proveedorIg();
+          const cuerpo = { clase: modo, motivo: this.ig.motivo.trim(), lineas: lineas.map((l) => ({ clave: l.clave, cantidad: l.cantidad })) };
+          if (prov) cuerpo.proveedorId = prov.id;
+          const totalUnidades = this.totalUnidadesIg();
+          this.ig.guardando = true;
+          this.ig.error = '';
+          this.ig.ok = '';
+          try {
+            const lote = await this.apiIg('/inventario/t2/lotes', { method: 'POST', body: JSON.stringify(cuerpo) });
+            this.ig.lotes = [{
+              ...lote, clase: lote.clase || modo, proveedorId: prov ? prov.id : null, proveedor: prov ? prov.nombre : '', motivo: cuerpo.motivo,
+              lineas: lineas.map(({ clave, nombre, cantidad }) => ({ clave, nombre, cantidad })),
+              totalProductos: lote.totalProductos ?? lineas.length, totalUnidades: lote.totalUnidades ?? totalUnidades
+            }, ...this.ig.lotes.filter((l) => l.loteId !== lote.loteId)];
+            const productosLote = lote.totalProductos ?? lineas.length;
+            const unidadesLote = lote.totalUnidades ?? totalUnidades;
+            this.ig.ok = (modo === 'salida' ? 'Descargue' : 'Ingreso') + ' guardado: ' + productosLote + (productosLote === 1 ? ' producto, ' : ' productos, ') +
+              this.formatNum(unidadesLote) + (unidadesLote === 1 ? ' unidad.' : ' unidades.');
+            this.toastMessage = this.ig.ok;
+            Object.assign(this.ig, { cantidades: {}, motivo: '', clavesError: [] });
+            this.sonarIg(modo);
+            this.reanimarIg('pulso', true, 650);
+            try {
+              await this.refrescarKardexTabla2();
+              await this.cargarQuedaHoyIg();
+            } catch (e) {
+              this.toastMessage = 'Lote guardado. Actualiza la tabla para ver los cambios.';
+            }
+          } catch (e) {
+            this.ig.error = e.message || 'No se pudo guardar el lote.';
+            if (e.status === 409 && e.claves && e.claves.length) {
+              this.ig.clavesError = e.claves.slice();
+              this.reanimarIg('tiembla', e.claves.slice(), 400);
+              if (e.message === 'La cantidad supera el Queda de hoy') await this.cargarQuedaHoyIg(true).catch(() => {});
+            }
+            this.sonarIg('error');
+          } finally {
+            this.ig.guardando = false;
+          }
+        },
+
+        async cargarProveedoresIg() {
+          try {
+            const data = await this.apiIg('/inventario/t2/proveedores');
+            this.ig.proveedores = (Array.isArray(data) ? data : []).map((p) => ({ ...p, claves: Array.isArray(p.claves) ? p.claves : [] }));
+            if (this.ig.proveedorId && !this.proveedorIg()) this.ig.proveedorId = '';
+          } catch (e) {
+            this.ig.error = e.message || 'No se pudieron cargar los proveedores.';
+          } finally {
+            this.ig.proveedoresCargados = true;
+          }
+        },
+
+        async cargarLotesIg() {
+          const solicitud = ++this.ig.solicitudLotes;
+          this.ig.lotesCargando = true;
+          try {
+            const params = new URLSearchParams({ limite: '20' });
+            if (this.ig.proveedorId) params.set('proveedor', this.ig.proveedorId);
+            const data = await this.apiIg('/inventario/t2/lotes?' + params);
+            if (solicitud === this.ig.solicitudLotes) this.ig.lotes = Array.isArray(data) ? data : [];
+          } catch (e) {
+            if (solicitud === this.ig.solicitudLotes) this.ig.error = e.message || 'No se pudieron cargar los lotes.';
+          } finally {
+            if (solicitud === this.ig.solicitudLotes) this.ig.lotesCargando = false;
+          }
+        },
+
+        // Al cambiar de proveedor las cantidades empiezan en blanco; si había escritas, se pregunta.
+        cambiarProveedorIg(select) {
+          const id = select.value;
+          if (id === this.ig.proveedorId) return;
+          if (this.lineasIg().length && !window.confirm('Cambiar de proveedor vacía las cantidades escritas. ¿Seguir?')) {
+            select.value = this.ig.proveedorId;
+            return;
+          }
+          Object.assign(this.ig, { proveedorId: id, familia: 'todas', cantidades: {}, clavesError: [], error: '', ok: '' });
+          this.cargarLotesIg();
+        },
+
+        usarProveedorIg(id) {
+          Object.assign(this.ig, { proveedorId: id, familia: 'todas', vista: 'cargar', cantidades: {}, clavesError: [], error: '' });
+          this.cargarLotesIg();
+        },
+
+        fechaLoteIg(fecha) {
+          const d = new Date(fecha);
+          return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        },
+
+        detalleLoteIg(lote) {
+          const lineas = Array.isArray(lote.lineas) ? lote.lineas : [];
+          const texto = lineas.slice(0, 4).map((l) => (l.nombre || l.clave) + ' ' + this.formatNum(l.cantidad)).join(' · ');
+          return lineas.length > 4 ? texto + ' · y ' + (lineas.length - 4) + ' más' : texto;
+        },
+
+        async revertirLoteIg(lote) {
+          if (this.ig.revirtiendo) return;
+          const nombre = lote.clase === 'salida' ? 'descargue' : 'ingreso';
+          if (!window.confirm('¿Revertir este ' + nombre + ' de ' + lote.totalProductos + ' productos (' + this.formatNum(lote.totalUnidades) +
+            ' unidades)? Se borra el lote entero.')) return;
+          this.ig.revirtiendo = lote.loteId;
+          this.ig.error = '';
+          this.ig.ok = '';
+          try {
+            await this.apiIg('/inventario/t2/lotes/' + encodeURIComponent(lote.loteId), { method: 'DELETE' });
+            this.ig.lotes = this.ig.lotes.filter((l) => l.loteId !== lote.loteId);
+            this.ig.ok = 'Lote revertido.';
+            this.toastMessage = 'Lote revertido.';
+            try {
+              await this.refrescarKardexTabla2();
+              await this.cargarQuedaHoyIg();
+            } catch (e) {
+              this.toastMessage = 'Lote revertido. Actualiza la tabla para ver los cambios.';
+            }
+          } catch (e) {
+            this.ig.error = e.message || 'No se pudo revertir el lote.';
+            this.sonarIg('error');
+          } finally {
+            this.ig.revirtiendo = '';
+          }
+        },
+
+        nuevoProveedorIg() {
+          this.ig.vista = 'proveedores';
+          this.ig.prov = { id: '', nombre: '', claves: {}, busqueda: '', guardando: false };
+          this.$nextTick(() => document.getElementById('ig-prov-nombre')?.focus());
+        },
+
+        editarProveedorIg(p) {
+          this.ig.prov = { id: p.id, nombre: p.nombre, claves: Object.fromEntries((p.claves || []).map((c) => [c, true])), busqueda: '', guardando: false };
+        },
+
+        productosProvIg() {
+          const texto = this.norm(this.ig.prov.busqueda.trim());
+          return (this.t2.productos || []).filter((p) => !texto || this.norm([p.nombre, p.presentacion].join(' ')).includes(texto));
+        },
+
+        marcarProductoProvIg(clave, marcado) {
+          if (marcado) this.ig.prov.claves[clave] = true;
+          else delete this.ig.prov.claves[clave];
+        },
+
+        async guardarProveedorIg() {
+          const prov = this.ig.prov;
+          const nombre = prov.nombre.trim();
+          if (!nombre || prov.guardando) return;
+          prov.guardando = true;
+          this.ig.error = '';
+          this.ig.ok = '';
+          try {
+            const guardado = await this.apiIg('/inventario/t2/proveedores' + (prov.id ? '/' + encodeURIComponent(prov.id) : ''), {
+              method: prov.id ? 'PUT' : 'POST',
+              body: JSON.stringify({ nombre, claves: Object.keys(prov.claves) })
+            });
+            await this.cargarProveedoresIg();
+            this.editarProveedorIg(this.ig.proveedores.find((p) => p.id === guardado.id) || { ...guardado, claves: guardado.claves || [] });
+            this.ig.ok = 'Proveedor «' + guardado.nombre + '» guardado.';
+          } catch (e) {
+            this.ig.error = e.message || 'No se pudo guardar el proveedor.';
+            prov.guardando = false;
+          }
         },
 
         async refrescarKardexTabla2() {

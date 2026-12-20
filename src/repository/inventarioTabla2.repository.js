@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { setTimeout: esperar } = require('node:timers/promises');
 const MapaSemantico = require('../database/models/inventarioMapa.model');
 const MovimientoT2 = require('../database/models/inventarioTabla2Movimiento.model');
 const Comanda = require('../database/models/comanda.model');
@@ -12,11 +13,67 @@ const { SEMILLA_T2 } = require('../utils/inventarioTabla2Semilla');
 const { TZ, HORA_INICIO_CICLO, boundsDiaOperativo, esSoloFechaYMD, ymdOperativo } = require('../utils/diaOperativoRestaurante');
 const { matchComandasEstadisticas } = require('../utils/estadisticasComandas');
 const { objectIdUsuarioOrNull } = require('../utils/objectIdUsuario');
+const logger = require('../utils/logger');
 
 const NOMBRES_POR_DEFECTO = { '1': 'Tabla 1', '2': 'Tabla 2' };
+const MAPA_PROVEEDORES_T2 = 't2-proveedores';
+const MAPA_ESCRITURA_T2 = 't2-escritura-grupal';
+const DURACION_BLOQUEO_T2 = 15_000;
+const ESPERA_BLOQUEO_T2 = 5_000;
 
-function errorHttp(statusCode, mensaje) {
-    return Object.assign(new Error(mensaje), { statusCode });
+function errorHttp(statusCode, mensaje, claves) {
+    return Object.assign(new Error(mensaje), { statusCode, ...(claves ? { claves } : {}) });
+}
+
+function errorEscrituraOcupadaT2() {
+    return Object.assign(errorHttp(409, 'Otra carga de inventario se está guardando. Intenta de nuevo en unos segundos.'), {
+        code: 'T2_ESCRITURA_OCUPADA'
+    });
+}
+
+// PM2 puede ejecutar varios procesos. Mongo arbitra el bloqueo y permite recuperarlo si uno cae.
+async function serializarEscrituraT2(operacion) {
+    const clave = MAPA_ESCRITURA_T2;
+    const plazo = performance.now() + ESPERA_BLOQUEO_T2;
+    const opcionesEspera = () => {
+        const timeoutMS = Math.ceil(plazo - performance.now());
+        if (timeoutMS <= 0) throw errorEscrituraOcupadaT2();
+        return { timeoutMS };
+    };
+    const token = new mongoose.Types.ObjectId().toString();
+    const filtroPropio = { clave, 'vista.token': token };
+    const nuevaVigencia = () => ({ token, vence: new Date(Date.now() + DURACION_BLOQUEO_T2) });
+    const renovar = async () => {
+        const resultado = await MapaSemantico.updateOne(
+            { ...filtroPropio, 'vista.vence': { $gt: new Date() } },
+            { $set: { vista: nuevaVigencia() } }
+        );
+        if (!resultado.matchedCount) throw errorEscrituraOcupadaT2();
+    };
+
+    try {
+        await asegurarMapaT2(clave, opcionesEspera);
+        for (;;) {
+            const resultado = await MapaSemantico.updateOne(
+                { clave, $or: [{ vista: null }, { 'vista.vence': { $lte: new Date() } }] },
+                { $set: { vista: nuevaVigencia() } },
+                opcionesEspera()
+            );
+            if (resultado.matchedCount) break;
+            await esperar(Math.min(50, opcionesEspera().timeoutMS));
+        }
+    } catch (error) {
+        if (error instanceof mongoose.mongo.MongoOperationTimeoutError) throw errorEscrituraOcupadaT2();
+        throw error;
+    }
+
+    try {
+        return await operacion(renovar);
+    } finally {
+        await MapaSemantico.updateOne(filtroPropio, { $set: { vista: null } }).catch((error) => {
+            logger.error('No se pudo liberar la escritura de Tabla 2', { error: error.message });
+        });
+    }
 }
 
 async function leerMapa(clave, campo) {
@@ -53,16 +110,16 @@ function normalizarProductos(lista) {
     });
 }
 
-async function asegurarMapaT2(clave) {
+async function asegurarMapaT2(clave, opciones) {
     try {
         await MapaSemantico.updateOne(
             { clave },
             { $setOnInsert: { mapas: [] } },
-            { upsert: true, setDefaultsOnInsert: true }
+            { upsert: true, setDefaultsOnInsert: true, ...opciones?.() }
         );
     } catch (error) {
         if (error.code !== 11000) throw error;
-        const doc = await MapaSemantico.findOne({ clave }).lean();
+        const doc = await MapaSemantico.findOne({ clave }, null, opciones?.()).lean();
         if (!doc) throw error;
     }
 }
@@ -126,14 +183,89 @@ async function editarProductoT2(claveRaw, raw) {
 
 async function quitarProductoT2(claveRaw) {
     const clave = claveValidada(claveRaw);
-    const resultado = await MapaSemantico.updateOne(
-        { clave: 't2-productos' },
-        { $pull: { mapas: { clave } } }
-    );
-    if (!resultado || resultado.modifiedCount === 0) {
-        throw errorHttp(404, 'Ese insumo no está en la Tabla 2');
+    return serializarEscrituraT2(async () => {
+        const resultado = await MapaSemantico.updateOne(
+            { clave: 't2-productos' },
+            { $pull: { mapas: { clave } } }
+        );
+        await MapaSemantico.updateOne(
+            { clave: MAPA_PROVEEDORES_T2, 'mapas.claves': clave },
+            { $pull: { 'mapas.$[].claves': clave } }
+        );
+        if (!resultado || resultado.modifiedCount === 0) {
+            throw errorHttp(404, 'Ese insumo no está en la Tabla 2');
+        }
+        return leerProductosT2();
+    });
+}
+
+async function leerProveedoresT2() {
+    return (await leerMapa(MAPA_PROVEEDORES_T2, 'mapas')) || [];
+}
+
+async function buscarProveedorT2(id) {
+    const proveedor = (await leerProveedoresT2()).find((actual) => actual.id === id);
+    if (!proveedor) throw errorHttp(404, 'Ese proveedor no existe');
+    return proveedor;
+}
+
+async function datosProveedorT2(raw, parcial = false) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw errorHttp(400, 'Datos del proveedor inválidos');
     }
-    return leerProductosT2();
+    const datos = {};
+    if (!parcial || Object.hasOwn(raw, 'nombre')) {
+        const nombre = typeof raw.nombre === 'string' ? raw.nombre.trim() : '';
+        if (!nombre || nombre.length > 80) {
+            throw errorHttp(400, 'El nombre del proveedor debe tener entre 1 y 80 caracteres');
+        }
+        datos.nombre = nombre;
+    }
+    if (!parcial || Object.hasOwn(raw, 'claves')) {
+        if (!Array.isArray(raw.claves)) throw errorHttp(400, 'Las claves del proveedor deben ser una lista');
+        const claves = [...new Set(raw.claves.map(claveValidada))];
+        const productos = new Set((await leerProductosT2()).map(({ clave }) => clave));
+        const ausente = claves.find((clave) => !productos.has(clave));
+        if (ausente) throw errorHttp(400, `El insumo ${ausente} no está en la Tabla 2`);
+        datos.claves = claves;
+    }
+    return datos;
+}
+
+function crearProveedorT2(raw) {
+    return serializarEscrituraT2(async () => {
+        const proveedor = { id: new mongoose.Types.ObjectId().toString(), ...await datosProveedorT2(raw) };
+        await asegurarMapaT2(MAPA_PROVEEDORES_T2);
+        await MapaSemantico.updateOne({ clave: MAPA_PROVEEDORES_T2 }, { $push: { mapas: proveedor } });
+        return proveedor;
+    });
+}
+
+function editarProveedorT2(id, raw) {
+    return serializarEscrituraT2(async () => {
+        const actual = await buscarProveedorT2(id);
+        const datos = await datosProveedorT2(raw, true);
+        const campos = Object.entries(datos).map(([campo, valor]) => [`mapas.$.${campo}`, valor]);
+        if (campos.length) {
+            const resultado = await MapaSemantico.updateOne(
+                { clave: MAPA_PROVEEDORES_T2, 'mapas.id': id },
+                { $set: Object.fromEntries(campos) }
+            );
+            if (resultado.matchedCount === 0) throw errorHttp(404, 'Ese proveedor no existe');
+        }
+        return { ...actual, ...datos };
+    });
+}
+
+function quitarProveedorT2(id) {
+    return serializarEscrituraT2(async () => {
+        const resultado = await MapaSemantico.updateOne(
+            { clave: MAPA_PROVEEDORES_T2 },
+            { $pull: { mapas: { id } } }
+        );
+        if (resultado.modifiedCount === 0) throw errorHttp(404, 'Ese proveedor no existe');
+        return { ok: true };
+    });
 }
 
 async function sembrarT2() {
@@ -449,26 +581,39 @@ async function listarMovimientosT2(desdeRaw, hastaRaw, claveRaw) {
     return movimientos;
 }
 
-async function crearMovimientoT2(raw, usuarioId) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw errorHttp(400, 'Datos del movimiento inválidos');
-    const clave = claveValidada(raw.clave);
-    if (!CLASES_T2.includes(raw.clase)) throw errorHttp(400, 'Clase de movimiento inválida');
-    const cantidad = raw.cantidad;
+function validarCantidadMovimientoT2(cantidad, clase) {
     if (typeof cantidad !== 'number' || !Number.isFinite(cantidad)) {
         throw errorHttp(400, 'La cantidad debe ser un número finito');
     }
     if (Math.abs(cantidad) > 1000000) {
         throw errorHttp(400, 'La cantidad es demasiado grande');
     }
-    if ((raw.clase === 'ingreso' || raw.clase === 'salida') && cantidad <= 0) {
+    if ((clase === 'ingreso' || clase === 'salida') && cantidad <= 0) {
         throw errorHttp(400, 'Ingreso y salida requieren una cantidad mayor a cero');
     }
-    if (raw.clase === 'conteo' && cantidad < 0) throw errorHttp(400, 'El conteo no puede ser negativo');
-    if (raw.clase === 'correccion' && cantidad === 0) throw errorHttp(400, 'La corrección no puede ser cero');
-    const motivo = raw.motivo === undefined || raw.motivo === null
+    if (clase === 'conteo' && cantidad < 0) throw errorHttp(400, 'El conteo no puede ser negativo');
+    if (clase === 'correccion' && cantidad === 0) throw errorHttp(400, 'La corrección no puede ser cero');
+}
+
+function validarMotivoMovimientoT2(raw) {
+    const motivo = raw === undefined || raw === null
         ? ''
-        : typeof raw.motivo === 'string' ? raw.motivo.trim() : null;
+        : typeof raw === 'string' ? raw.trim() : null;
     if (motivo === null || motivo.length > 200) throw errorHttp(400, 'El motivo no puede superar 200 caracteres');
+    return motivo;
+}
+
+function crearMovimientoT2(raw, usuarioId) {
+    return serializarEscrituraT2((renovar) => guardarMovimientoT2(raw, usuarioId, renovar));
+}
+
+async function guardarMovimientoT2(raw, usuarioId, renovar) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw errorHttp(400, 'Datos del movimiento inválidos');
+    const clave = claveValidada(raw.clave);
+    if (!CLASES_T2.includes(raw.clase)) throw errorHttp(400, 'Clase de movimiento inválida');
+    const cantidad = raw.cantidad;
+    validarCantidadMovimientoT2(cantidad, raw.clase);
+    const motivo = validarMotivoMovimientoT2(raw.motivo);
 
     let fecha = new Date();
     if (raw.dia !== undefined) {
@@ -482,6 +627,7 @@ async function crearMovimientoT2(raw, usuarioId) {
 
     const producto = (await leerProductosT2()).find((actual) => actual.clave === clave);
     if (!producto) throw errorHttp(400, 'Ese insumo no está en la Tabla 2');
+    await renovar();
     return MovimientoT2.create({
         clave,
         nombre: producto.nombre,
@@ -493,17 +639,23 @@ async function crearMovimientoT2(raw, usuarioId) {
     });
 }
 
-async function anularMovimientoT2(id) {
+function anularMovimientoT2(id) {
+    return serializarEscrituraT2((renovar) => quitarMovimientoT2(id, renovar));
+}
+
+async function quitarMovimientoT2(id, renovar) {
     if (typeof id !== 'string' || !mongoose.Types.ObjectId.isValid(id)) {
         throw errorHttp(400, 'Identificador de movimiento inválido');
     }
     const movimiento = await MovimientoT2.findById(id);
     if (!movimiento) throw errorHttp(404, 'Ese movimiento no existe');
+    if (movimiento.loteId) throw errorHttp(409, 'Este movimiento pertenece a un lote. Revierte el lote completo.');
     const { inicio, fin } = boundsDiaOperativo(new Date());
     const fecha = new Date(movimiento.fecha);
     if (Number.isNaN(fecha.getTime()) || fecha < inicio || fecha > fin) {
         throw errorHttp(409, 'Solo se anula lo del día de hoy');
     }
+    await renovar();
     const resultado = await MovimientoT2.deleteOne({
         _id: movimiento._id,
         fecha: { $gte: inicio, $lte: fin }
@@ -514,6 +666,146 @@ async function anularMovimientoT2(id) {
     return movimiento;
 }
 
+function validarLineasLoteT2(lineas, clase) {
+    if (!Array.isArray(lineas) || !lineas.length) throw errorHttp(400, 'Agrega al menos un insumo al lote');
+    if (lineas.length > 150) throw errorHttp(400, 'El lote no puede superar 150 insumos');
+    const claves = new Set();
+    return lineas.map((linea) => {
+        const clave = claveValidada(linea?.clave);
+        if (claves.has(clave)) throw errorHttp(400, `La clave ${clave} está repetida en el lote`);
+        if (linea.clase !== undefined && linea.clase !== clase) {
+            throw errorHttp(400, 'El lote no puede mezclar ingresos y salidas');
+        }
+        const cantidad = linea.cantidad;
+        validarCantidadMovimientoT2(cantidad, clase);
+        if (redondear3(cantidad) !== cantidad) throw errorHttp(400, 'La cantidad admite hasta 3 decimales');
+        claves.add(clave);
+        return { clave, cantidad };
+    });
+}
+
+async function clavesConConteoT2(claves, fecha) {
+    const conteos = await MovimientoT2.find({ clave: { $in: claves }, clase: 'conteo', fecha }).lean();
+    const contadas = new Set(conteos.map(({ clave }) => clave));
+    return claves.filter((clave) => contadas.has(clave));
+}
+
+function totalesLoteT2(filas) {
+    return {
+        totalProductos: filas.length,
+        totalUnidades: redondear3(filas.reduce((total, { cantidad }) => total + cantidad, 0))
+    };
+}
+
+function crearLoteT2(raw, usuarioId, auditar) {
+    return serializarEscrituraT2((renovar) => guardarLoteT2(raw, usuarioId, renovar, auditar));
+}
+
+async function guardarLoteT2(raw, usuarioId, renovar, auditar) {
+    const clase = raw?.clase;
+    if (clase !== 'ingreso' && clase !== 'salida') throw errorHttp(400, 'Elige ingreso o salida para el lote');
+    const motivo = validarMotivoMovimientoT2(raw.motivo);
+    if (!motivo) throw errorHttp(400, 'El motivo es obligatorio');
+    const lineas = validarLineasLoteT2(raw.lineas, clase);
+    const proveedorId = raw.proveedorId;
+    if (proveedorId != null && typeof proveedorId !== 'string') throw errorHttp(400, 'Proveedor inválido');
+    const [productos, proveedor] = await Promise.all([
+        leerProductosT2(),
+        proveedorId ? buscarProveedorT2(proveedorId) : null
+    ]);
+    const nombres = new Map(productos.map(({ clave, nombre }) => [clave, nombre]));
+    const claves = lineas.map(({ clave }) => clave);
+    const ausente = claves.find((clave) => !nombres.has(clave));
+    if (ausente) throw errorHttp(400, `El insumo ${ausente} no está en la Tabla 2`);
+
+    const fecha = new Date();
+    const hoy = ymdOperativo(fecha);
+    const { inicio, fin } = boundsDiaOperativo(hoy);
+    const contadas = await clavesConConteoT2(claves, { $gte: inicio, $lte: fin });
+    if (contadas.length) throw errorHttp(409, 'Hay insumos con conteo en el día de hoy', contadas);
+    if (clase === 'salida') {
+        const { filas } = await kardexT2(hoy);
+        const saldos = new Map(filas.map(({ clave, queda }) => [clave, queda]));
+        const excedidas = lineas.filter(({ clave, cantidad }) => cantidad > (saldos.get(clave) ?? 0));
+        if (excedidas.length) {
+            throw errorHttp(409, 'La cantidad supera el Queda de hoy', excedidas.map(({ clave }) => clave));
+        }
+    }
+
+    const loteId = new mongoose.Types.ObjectId().toString();
+    const datos = { loteId, clase, fecha, motivo, usuario: objectIdUsuarioOrNull(usuarioId) };
+    if (proveedor) Object.assign(datos, { proveedorId: proveedor.id, proveedor: proveedor.nombre });
+    const filas = lineas.map((linea) => ({ ...linea, ...datos, nombre: nombres.get(linea.clave) }));
+    const lote = { loteId, clase, fecha, ...totalesLoteT2(filas) };
+    await renovar();
+    try {
+        await MovimientoT2.insertMany(filas, { ordered: true });
+        await auditar?.({ ...lote, motivo });
+    } catch (error) {
+        try {
+            await MovimientoT2.deleteMany({ loteId });
+        } catch (compensacion) {
+            throw new AggregateError([error, compensacion], `No se pudo limpiar el lote ${loteId}: ${compensacion.message}`);
+        }
+        throw error;
+    }
+    return lote;
+}
+
+async function listarLotesT2(proveedor, limiteRaw) {
+    if (proveedor !== undefined && typeof proveedor !== 'string') throw errorHttp(400, 'Proveedor inválido');
+    const limite = typeof limiteRaw === 'string' && /^\d+$/.test(limiteRaw)
+        ? Number(limiteRaw) : limiteRaw === undefined ? 20 : limiteRaw;
+    if (!Number.isSafeInteger(limite) || limite < 1) throw errorHttp(400, 'Límite de lotes inválido');
+    const filtro = { loteId: { $type: 'string' }, ...(proveedor ? { proveedorId: proveedor } : {}) };
+    return MovimientoT2.aggregate([
+        { $match: filtro },
+        { $sort: { _id: 1 } },
+        { $group: {
+            _id: '$loteId', clase: { $first: '$clase' }, fecha: { $first: '$fecha' }, motivo: { $first: '$motivo' },
+            proveedorId: { $first: { $ifNull: ['$proveedorId', null] } },
+            proveedor: { $first: { $ifNull: ['$proveedor', null] } },
+            lineas: { $push: { clave: '$clave', nombre: '$nombre', cantidad: '$cantidad' } },
+            totalProductos: { $sum: 1 }, totalUnidades: { $sum: '$cantidad' }
+        } },
+        { $sort: { fecha: -1, _id: -1 } },
+        { $limit: limite },
+        { $project: {
+            _id: 0, loteId: '$_id', clase: 1, fecha: 1, motivo: 1, proveedor: 1, proveedorId: 1, lineas: 1,
+            totalProductos: 1, totalUnidades: { $round: ['$totalUnidades', 3] }
+        } }
+    ], { allowDiskUse: true });
+}
+
+function revertirLoteT2(loteId, auditar) {
+    return serializarEscrituraT2(async (renovar) => {
+        const filtro = { loteId };
+        const filas = await MovimientoT2.find(filtro).lean();
+        if (!filas.length) throw errorHttp(404, 'Ese lote no existe');
+        const { clase, fecha, motivo } = filas[0];
+        const inicio = boundsDiaOperativo(fecha).inicio;
+        const claves = filas.map(({ clave }) => clave);
+        const contadas = await clavesConConteoT2(claves, { $gte: inicio });
+        if (contadas.length) throw errorHttp(409, 'Hay insumos con conteo desde el día operativo del lote', contadas);
+        await renovar();
+        try {
+            const { deletedCount } = await MovimientoT2.deleteMany(filtro);
+            if (deletedCount !== filas.length) throw new Error('El borrado del lote fue incompleto');
+            await auditar?.({ loteId, clase, fecha, motivo, ...totalesLoteT2(filas) });
+            return { ok: true, filas: deletedCount };
+        } catch (error) {
+            try {
+                await MovimientoT2.bulkWrite(filas.map((fila) => ({
+                    updateOne: { filter: { _id: fila._id }, update: { $setOnInsert: fila }, upsert: true }
+                })), { ordered: false });
+            } catch (compensacion) {
+                throw new AggregateError([error, compensacion], `No se pudo restaurar el lote ${loteId}: ${compensacion.message}`);
+            }
+            throw error;
+        }
+    });
+}
+
 module.exports = {
     leerNombresTablas,
     guardarNombresTablas,
@@ -521,6 +813,13 @@ module.exports = {
     agregarProductoT2,
     editarProductoT2,
     quitarProductoT2,
+    leerProveedoresT2,
+    crearProveedorT2,
+    editarProveedorT2,
+    quitarProveedorT2,
+    listarLotesT2,
+    crearLoteT2,
+    revertirLoteT2,
     sembrarT2,
     leerRecetasT2,
     guardarRecetaPlatoT2,

@@ -45,6 +45,9 @@ const modeloMovimientoT2 = {
     findById: jest.fn(),
     create: jest.fn(),
     deleteOne: jest.fn(),
+    deleteMany: jest.fn(),
+    insertMany: jest.fn(),
+    bulkWrite: jest.fn(),
     collection: { collectionName: 'inventario_t2_movimientos' }
 };
 const spyModeloMongoose = jest.spyOn(mongoose, 'model').mockImplementation((nombre, schema) => {
@@ -72,13 +75,19 @@ let movimientos = [];
 let writes = [];
 let nextId = 1;
 
-function queryMovimientos(filtro = {}) {
-    let rows = movimientos.filter((mov) => {
-        if (filtro.clave && mov.clave !== filtro.clave) return false;
+function coincidenMovimientos(filtro = {}) {
+    return movimientos.filter((mov) => {
+        if (filtro.clave && mov.clave !== filtro.clave && !filtro.clave.$in?.includes(mov.clave)) return false;
+        if (filtro.clase && mov.clase !== filtro.clase) return false;
+        if (filtro.loteId && mov.loteId !== filtro.loteId) return false;
         if (filtro.fecha && filtro.fecha.$gte && mov.fecha < filtro.fecha.$gte) return false;
         if (filtro.fecha && filtro.fecha.$lte && mov.fecha > filtro.fecha.$lte) return false;
         return true;
     });
+}
+
+function queryMovimientos(filtro) {
+    let rows = coincidenMovimientos(filtro);
     const query = {
         sort() {
             rows = rows.slice().sort((a, b) => b.fecha - a.fecha || String(b._id).localeCompare(String(a._id)));
@@ -125,6 +134,18 @@ beforeEach(() => {
             return { matchedCount: 1, modifiedCount: 0, upsertedCount: 0 };
         }
 
+        if (filtro.clave === 't2-escritura-grupal') {
+            const bloqueo = actual.vista;
+            const vence = filtro.$or?.[1]['vista.vence'].$lte;
+            if ((vence && bloqueo && bloqueo.vence > vence) ||
+                (filtro['vista.token'] && bloqueo?.token !== filtro['vista.token']) ||
+                (filtro['vista.vence'] && bloqueo.vence <= filtro['vista.vence'].$gt)) {
+                return { matchedCount: 0 };
+            }
+            mapa.set(filtro.clave, { ...actual, vista: update.$set.vista });
+            return { matchedCount: 1, modifiedCount: 1 };
+        }
+
         if (Array.isArray(update) && filtro.clave === 't2-recetas') {
             const [anteriores, nuevas] = update[0].$set.mapas.$concatArrays;
             const [conservadas, cerradas] = anteriores.$concatArrays;
@@ -162,8 +183,9 @@ beforeEach(() => {
         }
 
         if (update.$set && Object.keys(update.$set).some((path) => path.startsWith('mapas.$.'))) {
-            const claveEditada = filtro['mapas.clave'];
-            const indice = mapas.findIndex((item) => item.clave === claveEditada);
+            const indice = mapas.findIndex((item) => filtro.clave === 't2-proveedores'
+                ? item.id === filtro['mapas.id']
+                : item.clave === filtro['mapas.clave']);
             if (indice < 0) return { matchedCount: 0, modifiedCount: 0 };
             Object.entries(update.$set).forEach(([path, value]) => {
                 const campo = path.slice('mapas.$.'.length);
@@ -174,11 +196,19 @@ beforeEach(() => {
         }
 
         if (update.$pull && update.$pull.mapas) {
-            const claveQuitada = update.$pull.mapas.clave;
+            const criterio = update.$pull.mapas;
             const longitud = mapas.length;
-            const restantes = mapas.filter((item) => item.clave !== claveQuitada);
+            const restantes = mapas.filter((item) => !Object.entries(criterio).every(([k, v]) => item[k] === v));
             if (restantes.length === longitud) return { matchedCount: 0, modifiedCount: 0 };
             mapa.set(filtro.clave, { ...actual, mapas: restantes });
+            return { matchedCount: 1, modifiedCount: 1 };
+        }
+
+        if (update.$pull?.['mapas.$[].claves']) {
+            const retirada = update.$pull['mapas.$[].claves'];
+            mapa.set(filtro.clave, { ...actual, mapas: mapas.map((item) => ({
+                ...item, claves: item.claves.filter((clave) => clave !== retirada)
+            })) });
             return { matchedCount: 1, modifiedCount: 1 };
         }
 
@@ -197,6 +227,24 @@ beforeEach(() => {
         if (index < 0) return { deletedCount: 0 };
         movimientos.splice(index, 1);
         return { deletedCount: 1 };
+    });
+    MovimientoT2.insertMany.mockReset().mockImplementation(async (docs) => {
+        const guardados = docs.map((doc) => ({ ...doc, _id: new mongoose.Types.ObjectId() }));
+        movimientos.push(...guardados);
+        return guardados;
+    });
+    MovimientoT2.deleteMany.mockReset().mockImplementation(async ({ loteId }) => {
+        const eliminados = movimientos.filter((mov) => mov.loteId === loteId);
+        movimientos = movimientos.filter((mov) => mov.loteId !== loteId);
+        return { acknowledged: true, deletedCount: eliminados.length };
+    });
+    MovimientoT2.bulkWrite.mockReset().mockImplementation(async (operaciones) => {
+        for (const { updateOne } of operaciones) {
+            if (!movimientos.some((mov) => mov._id === updateOne.filter._id)) {
+                movimientos.push(updateOne.update.$setOnInsert);
+            }
+        }
+        return { acknowledged: true };
     });
 });
 
@@ -593,6 +641,13 @@ test('todas las rutas de Tabla 2 exigen autenticación de administrador', async 
         ['get', '/api/inventario/t2/recetas'],
         ['put', '/api/inventario/t2/recetas'],
         ['get', '/api/inventario/t2/ventas'],
+        ['get', '/api/inventario/t2/proveedores'],
+        ['post', '/api/inventario/t2/proveedores'],
+        ['put', '/api/inventario/t2/proveedores/proveedor'],
+        ['delete', '/api/inventario/t2/proveedores/proveedor'],
+        ['get', '/api/inventario/t2/lotes'],
+        ['post', '/api/inventario/t2/lotes'],
+        ['delete', '/api/inventario/t2/lotes/lote'],
         ['get', '/api/inventario/t2/movimientos'],
         ['post', '/api/inventario/t2/movimientos'],
         ['delete', '/api/inventario/t2/movimientos/507f1f77bcf86cd799439011']
@@ -613,6 +668,7 @@ test('el modelo usa colección propia, campos requeridos e índices de Tabla 2',
     const indices = schemaT2.indexes().map(([campos]) => campos);
     expect(indices).toContainEqual({ clave: 1, fecha: 1 });
     expect(indices).toContainEqual({ fecha: -1 });
+    expect(indices).toContainEqual({ loteId: 1 });
 });
 
 test('dos altas distintas simultáneas conservan ambas', async () => {
@@ -848,4 +904,339 @@ test('auditoría fallida en anulación vuelve a insertar el movimiento', async (
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ success: false, error: 'Error de inventario' });
     expect(movimientos.some((mov) => String(mov._id) === id)).toBe(true);
+});
+
+const productosGrupales = [{ clave: 'aceite', nombre: 'Aceite' }, { clave: 'arroz', nombre: 'Arroz' }];
+const datosLote = {
+    clase: 'ingreso', motivo: 'Compra',
+    lineas: [{ clave: 'aceite', cantidad: 5 }, { clave: 'arroz', cantidad: 2 }]
+};
+
+function apiGrupal() {
+    mapa.set('t2-productos', { mapas: productosGrupales });
+    const app = express();
+    app.use(express.json());
+    app.use('/api', routerT2);
+    const token = require('jsonwebtoken').sign({ id: platoA, rol: 'admin' }, process.env.JWT_SECRET || 'las-gambusinas-admin-secret-key-2024');
+    return (metodo, ruta, datos) => {
+        const req = request(app)[metodo]('/api/inventario/t2/' + ruta).set('Authorization', 'Bearer ' + token);
+        return datos === undefined ? req : req.send(datos);
+    };
+}
+
+test('recupera un bloqueo vencido, obtiene 15 segundos y lo libera al guardar', async () => {
+    const api = apiGrupal();
+    const clave = 't2-escritura-grupal';
+    mapa.set(clave, { vista: { token: 'proceso-caído', vence: new Date(Date.now() - 1) } });
+
+    const respuesta = await api('post', 'lotes', datosLote);
+
+    expect(respuesta.status).toBe(201);
+    const [filtro, actualizacion] = MapaSemantico.updateOne.mock.calls.findLast(([filtro]) => filtro.clave === clave && filtro.$or);
+    const corte = filtro.$or[1]['vista.vence'].$lte;
+    const { token, vence } = actualizacion.$set.vista;
+    expect(token).not.toBe('proceso-caído');
+    expect(vence - corte).toBeGreaterThanOrEqual(15_000);
+    expect(vence - corte).toBeLessThan(16_000);
+    expect(mapa.get(clave).vista).toBeNull();
+    expect(movimientos).toHaveLength(2);
+});
+
+test('el bloqueo vigente devuelve el 409 de escritura ocupada tras cinco segundos', async () => {
+    const api = apiGrupal();
+    const clave = 't2-escritura-grupal';
+    const vista = { token: 'otro-proceso', vence: new Date(Date.now() + 15_000) };
+    mapa.set(clave, { vista });
+
+    const inicio = performance.now();
+    const respuesta = await api('post', 'lotes', datosLote);
+
+    expect(performance.now() - inicio).toBeGreaterThanOrEqual(5_000);
+    expect(performance.now() - inicio).toBeLessThan(7_500);
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body).toEqual({ error: 'Otra carga de inventario se está guardando. Intenta de nuevo en unos segundos.' });
+    expect(mapa.get(clave).vista).toEqual(vista);
+    expect(movimientos).toHaveLength(0);
+}, 10_000);
+
+function kardexConFilasGuardadas() {
+    MovimientoT2.aggregate.mockImplementation(async () => {
+        const resumen = new Map();
+        for (const mov of movimientos) {
+            const dia = ymdOperativo(mov.fecha);
+            const id = mov.clave + ':' + dia;
+            const fila = resumen.get(id) || { clave: mov.clave, dia };
+            if (mov.clase === 'conteo') fila.saldoReal = mov.cantidad;
+            else fila[mov.clase] = (fila[mov.clase] || 0) + mov.cantidad;
+            resumen.set(id, fila);
+        }
+        return [...resumen.values()];
+    });
+}
+
+test('proveedores admiten dos productos, claves compartidas y un catálogo vacío', async () => {
+    const api = apiGrupal();
+    const a = await api('post', 'proveedores', { nombre: ' Proveedor A ', claves: ['aceite', 'arroz'] });
+    const b = await api('post', 'proveedores', { nombre: 'Proveedor B', claves: ['aceite'] });
+    const c = await api('post', 'proveedores', { nombre: 'Proveedor C', claves: [] });
+    expect([a.status, b.status, c.status]).toEqual([201, 201, 201]);
+    expect(a.body).toEqual({ id: expect.any(String), nombre: 'Proveedor A', claves: ['aceite', 'arroz'] });
+    expect(b.body.claves).toEqual(['aceite']);
+    expect(c.body.claves).toEqual([]);
+    const rechazo = await api('put', 'proveedores/' + a.body.id, { nombre: 'Otro', claves: ['ausente'] });
+    expect(rechazo.status).toBe(400);
+    expect(rechazo.body).toEqual({ error: expect.any(String) });
+    const lista = await api('get', 'proveedores');
+    expect(lista.body).toEqual([a.body, b.body, c.body]);
+    const actualizado = await api('put', 'proveedores/' + b.body.id, { nombre: 'Proveedor editado' });
+    expect(actualizado.body).toEqual({ ...b.body, nombre: 'Proveedor editado' });
+    await expect(inventarioTabla2.crearMovimientoT2({ clave: 'aceite', clase: 'ingreso', cantidad: 1 })).resolves.toBeDefined();
+    expect((await api('delete', 'productos/aceite')).status).toBe(200);
+    expect((await api('get', 'proveedores')).body.map(({ claves }) => claves)).toEqual([['arroz'], [], []]);
+    expect(movimientos).toHaveLength(1);
+    const borrado = await api('delete', 'proveedores/' + a.body.id);
+    expect(borrado.body).toEqual({ ok: true });
+    expect((await api('delete', 'proveedores/' + a.body.id)).status).toBe(404);
+    expect((await api('put', 'proveedores/' + a.body.id, { nombre: 'Otro' })).status).toBe(404);
+    expect(movimientos).toHaveLength(1);
+});
+
+test('dos ingresos del proveedor suman en el kardex, una salida resta y revertir devuelve el saldo', async () => {
+    const api = apiGrupal();
+    kardexConFilasGuardadas();
+    const { body: proveedor } = await api('post', 'proveedores', { nombre: 'Mercado', claves: ['aceite'] });
+    const primero = await api('post', 'lotes', { ...datosLote, proveedorId: proveedor.id });
+    expect(primero.status).toBe(201);
+    expect(primero.body).toEqual({
+        loteId: expect.any(String), clase: 'ingreso', fecha: expect.any(String), totalUnidades: 7, totalProductos: 2
+    });
+    expect(AuditoriaAcciones.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        accion: 'INVENTARIO_INGRESO', entidadId: primero.body.loteId, entidadTipo: 'inventario', motivo: 'Compra',
+        datosDespues: expect.objectContaining({ loteId: primero.body.loteId, totalProductos: 2, totalUnidades: 7, anulado: false })
+    }));
+    expect(movimientos).toHaveLength(2);
+    expect(movimientos).toEqual(productosGrupales.map((producto, i) => expect.objectContaining({
+        ...producto, cantidad: [5, 2][i], loteId: primero.body.loteId, fecha: new Date(primero.body.fecha),
+        proveedorId: proveedor.id, proveedor: 'Mercado', motivo: 'Compra'
+    })));
+    const revisarQueda = async (aceite, arroz) => {
+        const { body } = await api('get', 'kardex');
+        expect(body.filas.map(({ queda }) => queda)).toEqual([aceite, arroz]);
+    };
+    await revisarQueda(5, 2);
+    const segundo = await api('post', 'lotes', {
+        ...datosLote, proveedorId: proveedor.id, lineas: [{ clave: 'aceite', cantidad: 4 }]
+    });
+    expect(segundo.status).toBe(201);
+    expect(segundo.body.loteId).not.toBe(primero.body.loteId);
+    await revisarQueda(9, 2);
+    const salida = await api('post', 'lotes', {
+        ...datosLote, clase: 'salida', lineas: [{ clave: 'aceite', cantidad: 3 }, { clave: 'arroz', cantidad: 1 }]
+    });
+    expect(salida.status).toBe(201);
+    expect(AuditoriaAcciones.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        accion: 'INVENTARIO_EGRESO', entidadId: salida.body.loteId
+    }));
+    await revisarQueda(6, 1);
+    const revertido = await api('delete', 'lotes/' + salida.body.loteId);
+    expect(revertido.body).toEqual({ ok: true, filas: 2 });
+    expect(AuditoriaAcciones.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        accion: 'INVENTARIO_CORRECCION', entidadId: salida.body.loteId,
+        datosDespues: expect.objectContaining({ loteId: salida.body.loteId, totalProductos: 2, totalUnidades: 4, anulado: true })
+    }));
+    await revisarQueda(9, 2);
+    expect((await api('delete', 'lotes/' + salida.body.loteId)).status).toBe(404);
+    expect((await api('delete', 'proveedores/' + proveedor.id)).status).toBe(200);
+    expect(movimientos.filter(({ proveedorId }) => proveedorId === proveedor.id)).toHaveLength(3);
+});
+
+test('una auditoría de alta fallida borra solo las filas del lote nuevo', async () => {
+    const api = apiGrupal();
+    await api('post', 'lotes', datosLote);
+    const originales = [...movimientos];
+    AuditoriaAcciones.create.mockRejectedValueOnce(new Error('auditoría caída'));
+
+    const fallo = await api('post', 'lotes', datosLote);
+
+    expect(fallo.status).toBe(500);
+    expect(fallo.body).toEqual({ error: 'Error de inventario' });
+    expect(movimientos).toEqual(originales);
+});
+
+test('una auditoría de reversión fallida restaura las filas originales del lote', async () => {
+    const api = apiGrupal();
+    const { body } = await api('post', 'lotes', datosLote);
+    const originales = [...movimientos];
+    AuditoriaAcciones.create.mockRejectedValueOnce(new Error('auditoría caída'));
+
+    const fallo = await api('delete', 'lotes/' + body.loteId);
+
+    expect(fallo.status).toBe(500);
+    expect(fallo.body).toEqual({ error: 'Error de inventario' });
+    expect(movimientos).toEqual(originales);
+});
+
+test('rechaza todo el descargue si una línea supera el Queda y devuelve solo las claves excedidas', async () => {
+    const api = apiGrupal();
+    kardexConFilasGuardadas();
+    await api('post', 'lotes', { ...datosLote, lineas: [{ clave: 'aceite', cantidad: 12 }, datosLote.lineas[1]] });
+    const rechazo = await api('post', 'lotes', {
+        ...datosLote, clase: 'salida', lineas: [{ clave: 'aceite', cantidad: 30 }, datosLote.lineas[1]]
+    });
+    expect(rechazo.status).toBe(409);
+    expect(rechazo.body).toEqual({ error: expect.any(String), claves: ['aceite'] });
+    expect(movimientos.map(({ clase }) => clase)).toEqual(['ingreso', 'ingreso']);
+});
+
+test('un conteo hoy impide ingresar el lote y un conteo posterior bloquea revertirlo entero', async () => {
+    const api = apiGrupal();
+    const ayer = new Date(boundsDiaOperativo(ymdOperativo()).inicio.getTime() - 60_000);
+    const anterior = await api('post', 'lotes', datosLote);
+    for (const mov of movimientos) mov.fecha = ayer;
+    await inventarioTabla2.crearMovimientoT2({ clave: 'arroz', clase: 'conteo', cantidad: 0 });
+    const ingreso = await api('post', 'lotes', datosLote);
+    expect(ingreso.status).toBe(409);
+    expect(ingreso.body).toEqual({ error: expect.any(String), claves: ['arroz'] });
+    const reversion = await api('delete', 'lotes/' + anterior.body.loteId);
+    expect(reversion.status).toBe(409);
+    expect(reversion.body).toEqual({ error: expect.any(String), claves: ['arroz'] });
+    expect(movimientos).toHaveLength(3);
+    expect(MovimientoT2.deleteMany).not.toHaveBeenCalled();
+});
+
+test('un conteo en el mismo día operativo del lote bloquea su reversión', async () => {
+    const api = apiGrupal();
+    const { body } = await api('post', 'lotes', datosLote);
+    await inventarioTabla2.crearMovimientoT2({ clave: 'arroz', clase: 'conteo', cantidad: 10 });
+    expect((await api('delete', 'lotes/' + body.loteId)).status).toBe(409);
+    expect(movimientos).toHaveLength(3);
+});
+
+test.each([
+    [{ lineas: [] }], [{ motivo: '  ' }], [{ motivo: 'x'.repeat(201) }],
+    [{ lineas: Array(151).fill({ clave: 'aceite', cantidad: 5 }) }],
+    [{ lineas: [{ clave: 'aceite' }] }],
+    [{ lineas: [{ clave: 'aceite', cantidad: 0 }] }],
+    [{ lineas: [{ clave: 'aceite', cantidad: 0.0001 }] }],
+    [{ lineas: [{ clave: 'aceite', cantidad: 1000000.001 }] }],
+    [{ lineas: [datosLote.lineas[0], datosLote.lineas[0]] }],
+    [{ lineas: [datosLote.lineas[0], { clave: 'ausente', cantidad: 1 }] }],
+    [{ lineas: [datosLote.lineas[0], { ...datosLote.lineas[1], clase: 'salida' }] }]
+])('un lote inválido devuelve 400 sin escribir filas %p', async (cambio) => {
+    const api = apiGrupal();
+    const rechazo = await api('post', 'lotes', { ...datosLote, ...cambio });
+    expect(rechazo.status).toBe(400);
+    expect(rechazo.body).toEqual({ error: expect.any(String) });
+    expect(MovimientoT2.insertMany).not.toHaveBeenCalled();
+});
+
+test('un lote con proveedor ausente devuelve 404 y uno sin proveedor admite tres decimales', async () => {
+    const api = apiGrupal();
+    const rechazo = await api('post', 'lotes', { ...datosLote, proveedorId: 'inexistente' });
+    expect(rechazo.status).toBe(404);
+    expect(movimientos).toHaveLength(0);
+    const lineas = [{ clave: 'aceite', cantidad: 0.1 }, { clave: 'arroz', cantidad: 0.201 }];
+    const valido = await api('post', 'lotes', { ...datosLote, lineas });
+    expect(valido.status).toBe(201);
+    expect(valido.body.totalUnidades).toBe(0.301);
+});
+
+test('anulación individual solo borra la fila suelta del día operativo actual', async () => {
+    const api = apiGrupal();
+    await api('post', 'lotes', datosLote);
+    const hoy = new Date();
+    const ayer = new Date(boundsDiaOperativo(ymdOperativo(hoy)).inicio.getTime() - 60_000);
+    const sueltoHoy = '507f1f77bcf86cd799439014';
+    const sueltoAyer = '507f1f77bcf86cd799439015';
+    for (const [_id, fecha] of [[sueltoHoy, hoy], [sueltoAyer, ayer]]) {
+        movimientos.push({ _id, fecha, clave: 'aceite', nombre: 'Aceite', clase: 'ingreso', cantidad: 1 });
+    }
+    expect((await api('delete', 'movimientos/' + movimientos[0]._id)).status).toBe(409);
+    expect((await api('delete', 'movimientos/' + sueltoAyer)).status).toBe(409);
+    expect((await api('delete', 'movimientos/' + sueltoHoy)).status).toBe(200);
+    expect(movimientos).toHaveLength(3);
+});
+
+test('si falla el insert después de una fila, la compensación elimina todas las filas de ese lote', async () => {
+    const api = apiGrupal();
+    const previo = await api('post', 'lotes', datosLote);
+    MovimientoT2.insertMany.mockImplementationOnce(async ([fila]) => {
+        movimientos.push(fila);
+        throw new Error('Mongo interrumpió el insert');
+    });
+    const fallo = await api('post', 'lotes', datosLote);
+    expect(fallo.status).toBe(500);
+    expect(fallo.body).toEqual({ error: 'Error de inventario' });
+    const [filtro] = MovimientoT2.deleteMany.mock.calls[0];
+    expect(filtro.loteId).not.toBe(previo.body.loteId);
+    expect(await MovimientoT2.find(filtro).lean()).toEqual([]);
+    expect(movimientos).toHaveLength(2);
+});
+
+test('una reversión interrumpida restaura solo las filas que llegó a borrar', async () => {
+    const api = apiGrupal();
+    const { body } = await api('post', 'lotes', datosLote);
+    const originales = [...movimientos];
+    MovimientoT2.deleteMany.mockImplementationOnce(async () => {
+        movimientos.shift();
+        throw new Error('Mongo interrumpió el borrado');
+    });
+    const fallo = await api('delete', 'lotes/' + body.loteId);
+    expect(fallo.status).toBe(500);
+    expect(movimientos).toHaveLength(2);
+    expect(movimientos).toEqual(expect.arrayContaining(originales));
+});
+
+test('dos salidas concurrentes no consumen el mismo Queda', async () => {
+    const api = apiGrupal();
+    kardexConFilasGuardadas();
+    await api('post', 'lotes', datosLote);
+    const salida = { ...datosLote, clase: 'salida', lineas: [{ clave: 'aceite', cantidad: 3 }] };
+    const respuestas = await Promise.all([api('post', 'lotes', salida), api('post', 'lotes', salida)]);
+    expect(respuestas.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(movimientos.filter(({ clase }) => clase === 'salida')).toHaveLength(1);
+});
+
+test('la lista conserva lotes de fechas distintas, el filtro de proveedor y el límite', async () => {
+    const api = apiGrupal();
+    const proveedor = { id: 'proveedor', nombre: 'Mercado' };
+    const fechas = [new Date('2026-12-19T10:00:00Z'), new Date('2026-12-18T10:00:00Z')];
+    const lotes = fechas.map((fecha, i) => ({
+        loteId: `lote-${i}`, clase: 'ingreso', fecha: fecha.toISOString(), motivo: 'Compra',
+        proveedorId: proveedor.id, proveedor: proveedor.nombre, lineas: [{ ...productosGrupales[0], cantidad: 5 }],
+        totalProductos: 1, totalUnidades: 5
+    }));
+    MovimientoT2.aggregate.mockResolvedValueOnce(lotes);
+    const listado = await api('get', 'lotes?proveedor=proveedor&limite=2');
+    expect(listado.body).toEqual(lotes);
+    const [pipeline] = MovimientoT2.aggregate.mock.calls[0];
+    expect(pipeline[0]).toEqual({ $match: { loteId: { $type: 'string' }, proveedorId: proveedor.id } });
+    expect(pipeline).toEqual(expect.arrayContaining([
+        { $group: expect.objectContaining({ _id: '$loteId' }) }, { $sort: { fecha: -1, _id: -1 } }, { $limit: 2 }
+    ]));
+    expect((await api('get', 'lotes?limite=0')).status).toBe(400);
+});
+
+test('el script agrega solo los productos faltantes, completa proveedores y en la segunda corrida no escribe', async () => {
+    const { sembrarProveedoresT2 } = require('../scripts/proveedores-tabla2');
+    const [{ mapas: respaldo }] = require('../backups/tabla2-2026-12-17T15-43-17/inventario_mapas.json');
+    const existentes = respaldo.slice(1).concat({
+        clave: 'azucar-blanca', nombre: 'Azúcar editada', familia: 'otros', unidad: 'bolsa', stockMinimo: 12
+    });
+    mapa.set('t2-productos', { mapas: existentes });
+    mapa.set('t2-proveedores', { mapas: [{ id: 'fuerza', nombre: 'Fuerza del Chino Market', claves: ['azucar-blanca'] }] });
+    const primera = await sembrarProveedoresT2();
+    expect(primera).toEqual({ agregados: 28, existentes: 1, proveedores: [
+        { nombre: 'Fuerza del Chino Market', claves: 87 }, { nombre: 'Chino Market Tabi', claves: 29 }
+    ] });
+    expect(mapa.get('t2-productos').mapas.slice(0, existentes.length)).toEqual(existentes);
+    const [fuerza, tabi] = mapa.get('t2-proveedores').mapas;
+    expect(fuerza.id).toBe('fuerza');
+    expect(fuerza.claves).not.toContain(respaldo[0].clave);
+    expect(new Set(tabi.claves).size).toBe(29);
+    const estado = structuredClone([...mapa]);
+    writes = [];
+    expect(await sembrarProveedoresT2()).toEqual({ ...primera, agregados: 0, existentes: 29 });
+    expect(writes).toEqual([]);
+    expect([...mapa]).toEqual(estado);
 });
