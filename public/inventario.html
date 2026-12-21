@@ -10784,31 +10784,41 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           <button type="button" @click="irReporteDia('hoy')" class="rep-btn px-4 py-2 text-base font-bold rounded-lg cursor-pointer" :class="marcaReporteDia() === 'Hoy' ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#c8c8dc] border border-[#26263a]'">Hoy</button>
           <button type="button" @click="irReporteDia('manana')" class="rep-btn px-4 py-2 text-base font-bold rounded-lg cursor-pointer" :class="marcaReporteDia() === 'Mañana' ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#c8c8dc] border border-[#26263a]'">Mañana</button>
           <span class="text-base font-mono text-[#a0a0b8]" x-text="reporteDiaFecha"></span>
+          <div class="ml-auto inline-flex items-center gap-1 rounded-xl border border-[#26263a] bg-[#0a0a0f] p-1" role="group" aria-label="Tabla del reporte">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold cursor-pointer transition" :class="reporteDiaTabla === 1 ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" :aria-pressed="reporteDiaTabla === 1" :aria-label="'Reporte de ' + nombresTablas['1']" :title="'Reporte de ' + nombresTablas['1']" @click="cambiarTablaReporteDia(1)">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+              <span x-text="nombresTablas['1']"></span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-bold cursor-pointer transition" :class="reporteDiaTabla === 2 ? 'bg-[#d4af37] text-[#1a1200]' : 'text-[#a0a0b8] hover:text-white hover:bg-[#1c1c2b]'" :aria-pressed="reporteDiaTabla === 2" :aria-label="'Reporte de ' + nombresTablas['2']" :title="'Reporte de ' + nombresTablas['2']" @click="cambiarTablaReporteDia(2)">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
+              <span x-text="nombresTablas['2']"></span>
+            </button>
+          </div>
         </div>
         <p x-show="reporteDiaCargando" role="status" class="text-lg text-[#c8c8dc]">Cargando…</p>
         <p x-show="reporteDiaError" role="alert" class="text-base text-rose-200 py-2" x-text="reporteDiaError"></p>
         <div x-show="!reporteDiaCargando && !reporteDiaError" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="rep-kpi-ing bg-[#0a0a0f] border rounded-2xl px-5 py-4">
-              <p class="rep-kicker uppercase font-bold text-emerald-300">Ingresos por producto final</p>
+              <p class="rep-kicker uppercase font-bold text-emerald-300" x-text="reporteDiaTabla === 2 ? 'Ingresos de insumos' : 'Ingresos por producto final'"></p>
               <p class="rep-cifra font-mono font-extrabold text-emerald-300 mt-1" x-text="formatNum(totalReporteIngreso())"></p>
             </div>
             <div class="rep-kpi-ven bg-[#0a0a0f] border rounded-2xl px-5 py-4">
-              <p class="rep-kicker uppercase font-bold text-rose-200">Unidades de inventario vendidas</p>
+              <p class="rep-kicker uppercase font-bold text-rose-200" x-text="reporteDiaTabla === 2 ? 'Ventas y descargas' : 'Unidades de inventario vendidas'"></p>
               <p class="rep-cifra font-mono font-extrabold text-rose-200 mt-1" x-text="formatNum(totalReporteVenta())"></p>
             </div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section class="rep-panel-ing rounded-2xl border bg-[#0e0e16] p-4 sm:p-5">
               <h4 class="text-xl font-extrabold text-emerald-300 mb-3">Qué ingresó</h4>
-              <p x-show="filasReporteIngreso().length === 0" class="text-base text-[#a0a0b8] py-4">Este día no tiene ingresos en la hoja.</p>
+              <p x-show="filasReporteIngreso().length === 0" class="text-base text-[#a0a0b8] py-4" x-text="reporteDiaTabla === 2 ? 'Este día no tiene ingresos en ' + nombresTablas['2'] + '.' : 'Este día no tiene ingresos en la hoja.'"></p>
               <template x-for="f in filasReporteIngreso()" :key="f.clave">
                 <article class="rep-fila">
                   <div class="flex items-center justify-between gap-3">
                     <h5 class="rep-nombre font-bold leading-snug" :class="filaTransformadaReporte(f) ? 'rep-transformacion' : 'text-white'" x-text="f.nombre"></h5>
                     <div class="flex items-center gap-2 shrink-0">
-                      <span x-show="!reporteDetalles.ingreso || f.lineas.length > 1" class="rep-num font-mono font-extrabold" :class="filaTransformadaReporte(f) ? 'rep-transformacion' : 'text-emerald-300'" x-text="formatNum(f.ingreso)"></span>
-                      <button type="button" class="btn-lupa-ingreso lupa-cuadro w-8 h-8 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="filaTransformadaReporte(f)" @click="abrirTransformacionReporte(f)" :aria-label="'Ver la transformación de ' + f.nombre" title="Ver la transformación">
+                      <span x-show="reporteDiaTabla === 2 || !reporteDetalles.ingreso || f.lineas.length > 1" class="rep-num font-mono font-extrabold" :class="filaTransformadaReporte(f) ? 'rep-transformacion' : 'text-emerald-300'" x-text="formatNum(f.ingreso)"></span>
+                      <button type="button" class="btn-lupa-ingreso lupa-cuadro w-8 h-8 rounded-md inline-flex items-center justify-center cursor-pointer shrink-0" x-show="reporteDiaTabla === 1 && filaTransformadaReporte(f)" @click="abrirTransformacionReporte(f)" :aria-label="'Ver la transformación de ' + f.nombre" title="Ver la transformación">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><use href="#icono-acceso-buscar"/></svg>
                       </button>
                     </div>
@@ -10831,9 +10841,9 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     </template>
                   </ul>
                   <template x-for="l in f.lineas" :key="'mot-ing-' + l.id">
-                    <p x-show="!reporteDetalles.ingreso && l.nota && !l.transformacion" class="text-sm text-[#f4d87a] mt-1" x-text="'Motivo: ' + l.nota"></p>
+                    <p x-show="reporteDiaTabla === 1 && !reporteDetalles.ingreso && l.nota && !l.transformacion" class="text-sm text-[#f4d87a] mt-1" x-text="'Motivo: ' + l.nota"></p>
                   </template>
-                  <template x-if="reporteDetalles.ingreso">
+                  <template x-if="reporteDiaTabla === 2 || reporteDetalles.ingreso">
                     <ul class="mt-1">
                       <template x-for="l in f.lineas" :key="l.id">
                         <li class="rep-detalle flex items-start justify-between gap-3" x-show="!l.transformacion">
@@ -10841,6 +10851,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                             <p x-show="l.clave !== f.clave" class="font-semibold text-white" x-text="l.nombre"></p>
                             <p class="text-sm text-[#c8c8dc]" x-text="[l.tipo, l.corte, l.detalle].filter(Boolean).join(' · ')"></p>
                             <p x-show="l.nota" class="text-sm text-[#f4d87a]" x-text="'Motivo: ' + l.nota"></p>
+                            <p x-show="reporteDiaTabla === 2 && !l.nota" class="text-sm text-[#a0a0b8]">Sin motivo anotado.</p>
                           </div>
                           <span class="font-mono font-bold text-emerald-200" x-text="'+' + formatNum(l.cantidad)"></span>
                         </li>
@@ -10852,26 +10863,29 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             </section>
             <section class="rep-panel-ven rounded-2xl border bg-[#0e0e16] p-4 sm:p-5">
               <h4 class="text-xl font-extrabold text-rose-200 mb-3">Qué se vendió</h4>
-              <p x-show="filasReporteVenta().length === 0" class="text-base text-[#a0a0b8] py-4">Este día no tiene ventas ni descargas registradas como venta.</p>
+              <p x-show="filasReporteVenta().length === 0" class="text-base text-[#a0a0b8] py-4" x-text="reporteDiaTabla === 2 ? 'Este día no tiene ventas ni descargas en ' + nombresTablas['2'] + '.' : 'Este día no tiene ventas ni descargas registradas como venta.'"></p>
               <template x-for="f in filasReporteVenta()" :key="f.clave">
                 <article class="rep-fila">
                   <div class="flex items-center justify-between gap-3">
                     <h5 class="rep-nombre font-bold text-white leading-snug" x-text="f.nombre"></h5>
                     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                      <button type="button" class="rep-num font-mono font-extrabold text-rose-200 underline decoration-dotted underline-offset-2 cursor-pointer" @click="abrirVenta(f, reporteDiaVista, true)" :aria-label="'Ver el detalle de ventas de ' + f.nombre" x-text="formatNum(f.venta)"></button>
+                      <button type="button" class="rep-num font-mono font-extrabold text-rose-200 underline decoration-dotted underline-offset-2 cursor-pointer" x-show="reporteDiaTabla === 1" @click="abrirVenta(f, reporteDiaVista, true)" :aria-label="'Ver el detalle de ventas de ' + f.nombre" x-text="formatNum(f.venta)"></button>
+                      <span class="rep-num font-mono font-extrabold text-rose-200" x-show="reporteDiaTabla === 2" x-text="formatNum(f.venta)"></span>
                       <span class="rep-saldo-caja" :title="'Saldo actual de ' + f.nombre">
                         <span class="rep-saldo-etiq">Saldo</span>
                         <span class="rep-saldo-num" x-text="formatNum(f.saldo == null ? 0 : f.saldo)"></span>
                       </span>
                     </div>
                   </div>
-                  <template x-if="reporteDetalles.venta">
+                  <template x-if="reporteDiaTabla === 2 || reporteDetalles.venta">
                     <ul class="mt-1">
                       <template x-for="l in f.lineas" :key="l.id">
                         <li class="rep-detalle flex items-start justify-between gap-3">
                           <div>
                             <p class="font-semibold text-white" x-text="l.plato || l.nombre"></p>
                             <p class="text-sm text-[#c8c8dc]" x-text="[l.tipo, l.corte, l.detalle].filter(Boolean).join(' · ')"></p>
+                            <p x-show="l.nota" class="text-sm text-[#f4d87a]" x-text="'Motivo: ' + l.nota"></p>
+                            <p x-show="reporteDiaTabla === 2 && l.plato === 'Descarga manual' && !l.nota" class="text-sm text-[#a0a0b8]">Sin motivo anotado.</p>
                           </div>
                           <span class="font-mono font-bold text-rose-200" x-text="formatNum(l.cantidad)"></span>
                         </li>
@@ -10897,7 +10911,23 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
               </template>
             </div>
           </section>
-          <section class="rounded-2xl border border-[#d4af37]/40 bg-[#0e0e16] p-4 sm:p-5">
+          <section x-show="reporteDiaTabla === 2 && filasReporteCorreccion().length" x-cloak class="rounded-2xl border border-amber-400/40 bg-[#0e0e16] p-4 sm:p-5">
+            <h4 class="text-xl font-extrabold text-amber-200 mb-3">Correcciones</h4>
+            <div class="space-y-2">
+              <template x-for="(fila, i) in filasReporteCorreccion()" :key="'rep-cor-' + i">
+                <article class="rep-fila">
+                  <div class="flex items-center justify-between gap-3">
+                    <h5 class="rep-nombre font-bold text-white leading-snug" x-text="fila.nombre"></h5>
+                    <span class="rep-num font-mono font-extrabold shrink-0" :class="fila.cantidad < 0 ? 'text-rose-200' : 'text-amber-200'" x-text="(fila.cantidad < 0 ? '−' : '+') + formatNum(Math.abs(fila.cantidad))"></span>
+                  </div>
+                  <p class="text-sm text-[#c8c8dc] mt-1" x-text="fila.tipo"></p>
+                  <p x-show="fila.nota" class="text-sm text-[#f4d87a] mt-1" x-text="'Motivo: ' + fila.nota"></p>
+                  <p x-show="!fila.nota" class="text-sm text-[#a0a0b8] mt-1">Sin motivo anotado.</p>
+                </article>
+              </template>
+            </div>
+          </section>
+          <section x-show="reporteDiaTabla === 1" class="rounded-2xl border border-[#d4af37]/40 bg-[#0e0e16] p-4 sm:p-5">
             <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
               <div>
                 <h4 class="text-xl font-extrabold text-[#d4af37]">Sectores</h4>
@@ -15525,6 +15555,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         customHasta: '',
         reporteDiaAbierto: false,
         reporteDiaFecha: '',
+        reporteDiaTabla: 1,
         reporteDiaCargando: false,
         reporteDiaError: '',
         reporteDiaSolicitud: 0,
@@ -16692,11 +16723,18 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         tituloReporteDia() {
-          return 'Reporte del día';
+          return 'Reporte del día · ' + (this.nombresTablas[String(this.reporteDiaTabla)] || ('Tabla ' + this.reporteDiaTabla));
         },
 
         textoReporteDia() {
+          if (this.reporteDiaTabla === 2) {
+            return 'Ingresos, ventas de comandas y descargas de ' + this.nombresTablas['2'] + ' del día operativo, de 04:00 a 04:00, con sus motivos.';
+          }
           return 'Ingresos, transformaciones y ventas del día operativo, de 04:00 a 04:00.';
+        },
+
+        tablaReporteDiaActual() {
+          return this.tablaActiva === 2 || this.activeTab === 'platos' ? 2 : 1;
         },
 
         marcaReporteDia() {
@@ -17027,8 +17065,19 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         async abrirReporteDia(fecha) {
           this.reporteDiaFecha = fecha || this.ymdOperativo();
+          this.reporteDiaTabla = this.tablaReporteDiaActual();
           this.reporteDiaSector = 'todos';
           this.reporteDiaAbierto = true;
+          this.cargarOcultosReporteDia();
+          await this.cargarReporteDia();
+        },
+
+        async cambiarTablaReporteDia(tabla) {
+          const siguiente = Number(tabla) === 2 ? 2 : 1;
+          if (this.reporteDiaTabla === siguiente) return;
+          this.reporteDiaTabla = siguiente;
+          this.reporteDiaEditando = false;
+          this.cargarOcultosReporteDia();
           await this.cargarReporteDia();
         },
 
@@ -17040,6 +17089,75 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           await this.cargarReporteDia();
         },
 
+        horaReporteTabla2(fecha) {
+          if (!fecha) return '';
+          const valor = new Date(fecha);
+          return Number.isNaN(valor.getTime()) ? '' : valor.toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' });
+        },
+
+        vistaReporteTabla2(reporte) {
+          const filasKardex = (reporte && reporte.filas) || [];
+          const movimientos = (reporte && reporte.movimientos) || [];
+          const ventas = (reporte && reporte.ventas) || [];
+          const ventaPorClave = new Map(ventas.map((pack) => [pack.clave, pack]));
+          const productos = [];
+          const filas = [];
+          const saldosPorClave = {};
+          filasKardex.forEach((fila) => {
+            const ingresos = movimientos.filter((mov) => mov.clave === fila.clave && mov.clase === 'ingreso').map((mov) => ({
+              id: String(mov._id),
+              clave: fila.clave,
+              nombre: fila.nombre,
+              cantidad: Number(mov.cantidad) || 0,
+              tipo: this.horaReporteTabla2(mov.fecha),
+              detalle: mov.proveedor || '',
+              nota: mov.motivo || ''
+            }));
+            const pack = ventaPorClave.get(fila.clave) || { detalle: [], manuales: [] };
+            const lineasVenta = [
+              ...(pack.detalle || []).map((linea, i) => ({
+                id: (linea.comandaId || 'venta') + '-' + fila.clave + '-' + i,
+                clave: fila.clave,
+                nombre: fila.nombre,
+                plato: linea.plato || 'Venta de comanda',
+                cantidad: Number(linea.cantidad) || 0,
+                tipo: linea.comanda || '',
+                detalle: [linea.llevar ? 'Para llevar' : 'Salón', linea.platos ? (linea.platos + ' plato' + (linea.platos === 1 ? '' : 's')) : '', this.horaReporteTabla2(linea.hora)].filter(Boolean).join(' · '),
+                nota: ''
+              })),
+              ...(pack.manuales || []).map((mov) => ({
+                id: String(mov._id),
+                clave: fila.clave,
+                nombre: fila.nombre,
+                plato: 'Descarga manual',
+                cantidad: Number(mov.cantidad) || 0,
+                tipo: this.horaReporteTabla2(mov.fecha),
+                detalle: '',
+                nota: mov.motivo || ''
+              }))
+            ];
+            const ingreso = this.redondear3(Number(fila.ingreso) || ingresos.reduce((a, l) => a + l.cantidad, 0));
+            const venta = this.redondear3((Number(fila.venta) || 0) + (Number(fila.salida) || 0));
+            saldosPorClave[fila.clave] = fila.queda;
+            productos.push({ clave: fila.clave, nombre: fila.nombre, ingreso, venta });
+            filas.push({ clave: fila.clave, nombre: fila.nombre, ingreso: ingresos, venta: lineasVenta, saldo: fila.queda });
+          });
+          const saldosReales = movimientos.filter((mov) => mov.clase === 'conteo').map((mov) => ({
+            nombre: mov.nombre,
+            tipo: this.horaReporteTabla2(mov.fecha),
+            nota: mov.motivo || '',
+            desde: null,
+            hasta: Number(mov.cantidad) || 0
+          }));
+          const correcciones = movimientos.filter((mov) => mov.clase === 'correccion').map((mov) => ({
+            nombre: mov.nombre,
+            tipo: this.horaReporteTabla2(mov.fecha),
+            nota: mov.motivo || '',
+            cantidad: Number(mov.cantidad) || 0
+          }));
+          return { filas, productos, ventas, movimientos, saldosReales, correcciones, saldosPorClave };
+        },
+
         async cargarReporteDia(opts) {
           const silencioso = !!(opts && opts.silencioso);
           const solicitud = ++this.reporteDiaSolicitud;
@@ -17047,12 +17165,17 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           this.reporteDiaError = '';
           try {
             const f = this.reporteDiaFecha;
-            const dia = 'desde=' + encodeURIComponent(f) + '&hasta=' + encodeURIComponent(f) + '&ciclo=04';
-            const [k, m] = await Promise.all([
-              this.api('/inventario/kardex?carta=1&' + dia),
-              this.api('/inventario/movimientos?' + dia)
-            ]);
-            if (solicitud === this.reporteDiaSolicitud) this.reporteDiaVista = this.vistaReporteHoja(k, (m && m.movimientos) || []);
+            if (this.reporteDiaTabla === 2) {
+              const data = await this.api('/inventario/t2/reporte?desde=' + encodeURIComponent(f) + '&hasta=' + encodeURIComponent(f));
+              if (solicitud === this.reporteDiaSolicitud) this.reporteDiaVista = this.vistaReporteTabla2(data);
+            } else {
+              const dia = 'desde=' + encodeURIComponent(f) + '&hasta=' + encodeURIComponent(f) + '&ciclo=04';
+              const [k, m] = await Promise.all([
+                this.api('/inventario/kardex?carta=1&' + dia),
+                this.api('/inventario/movimientos?' + dia)
+              ]);
+              if (solicitud === this.reporteDiaSolicitud) this.reporteDiaVista = this.vistaReporteHoja(k, (m && m.movimientos) || []);
+            }
           } catch (e) {
             if (solicitud === this.reporteDiaSolicitud) this.reporteDiaError = e.message || 'No se pudo cargar el reporte';
           } finally {
@@ -17071,6 +17194,19 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           try { localStorage.setItem('inventario-reporte-detalles', JSON.stringify(this.reporteDetalles)); } catch (e) {}
         },
 
+        claveOcultosReporteDia() {
+          return this.reporteDiaTabla === 2 ? 'inventario-reporte-ocultos-t2' : 'inventario-reporte-ocultos';
+        },
+
+        cargarOcultosReporteDia() {
+          try {
+            const v = JSON.parse(localStorage.getItem(this.claveOcultosReporteDia()) || '[]');
+            this.reporteOcultos = Array.isArray(v) ? v : [];
+          } catch (e) {
+            this.reporteOcultos = [];
+          }
+        },
+
         reporteFilaOculta(f) {
           return this.reporteOcultos.includes(f.clave);
         },
@@ -17078,12 +17214,12 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         alternarReporteOculta(f) {
           if (this.reporteFilaOculta(f)) this.reporteOcultos = this.reporteOcultos.filter((x) => x !== f.clave);
           else this.reporteOcultos = this.reporteOcultos.concat([f.clave]);
-          try { localStorage.setItem('inventario-reporte-ocultos', JSON.stringify(this.reporteOcultos)); } catch (e) {}
+          try { localStorage.setItem(this.claveOcultosReporteDia(), JSON.stringify(this.reporteOcultos)); } catch (e) {}
         },
 
         mostrarTodoReporte() {
           this.reporteOcultos = [];
-          try { localStorage.setItem('inventario-reporte-ocultos', '[]'); } catch (e) {}
+          try { localStorage.setItem(this.claveOcultosReporteDia(), '[]'); } catch (e) {}
         },
 
         filasReporteEditar() {
@@ -17158,6 +17294,10 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         filasReporteSaldoReal() {
           return (this.reporteDiaVista && this.reporteDiaVista.saldosReales) || [];
+        },
+
+        filasReporteCorreccion() {
+          return (this.reporteDiaVista && this.reporteDiaVista.correcciones) || [];
         },
 
         filasReporteVenta() {

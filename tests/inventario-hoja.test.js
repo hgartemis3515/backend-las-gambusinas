@@ -2353,3 +2353,32 @@ test('guardar Saldo real cero resuelve la emergencia hasta que vuelve a faltar s
     pintar(app, movimientos);
     expect(app.filasDescuadre().find((f) => f.id === arroz.id)).toMatchObject({ clase: 'emergencia', falta: 2 });
 });
+
+test('el reporte de Tabla 2 arma ingresos y ventas con motivos', () => {
+    const app = crearApp();
+    app.reporteDiaTabla = 2;
+    const vista = app.vistaReporteTabla2({
+        filas: [{ clave: 'aceite', nombre: 'Aceite', ingreso: 5, venta: 0.3, salida: 1, queda: 3.7 }],
+        movimientos: [
+            { _id: 'ing1', clave: 'aceite', nombre: 'Aceite', clase: 'ingreso', cantidad: 5, motivo: 'Compra Tabi', proveedor: 'Chino Market Tabi', fecha: '2026-12-21T15:00:00-05:00' },
+            { _id: 'sal1', clave: 'aceite', nombre: 'Aceite', clase: 'salida', cantidad: 1, motivo: 'Merma cocina', fecha: '2026-12-21T18:00:00-05:00' }
+        ],
+        ventas: [{
+            clave: 'aceite',
+            detalle: [{ comandaId: 'c1', comanda: 'Comanda 12', hora: '2026-12-21T13:00:00-05:00', plato: 'Pollo a la brasa', platos: 3, cantidad: 0.3, llevar: false }],
+            manuales: [{ _id: 'sal1', cantidad: 1, motivo: 'Merma cocina', fecha: '2026-12-21T18:00:00-05:00' }]
+        }]
+    });
+    app.reporteDiaVista = vista;
+    expect(vista.productos[0]).toMatchObject({ clave: 'aceite', ingreso: 5, venta: 1.3 });
+    expect(app.filasReporteIngreso()[0].lineas[0]).toMatchObject({ nota: 'Compra Tabi', detalle: 'Chino Market Tabi' });
+    expect(app.filasReporteVenta()[0].lineas).toEqual(expect.arrayContaining([
+        expect.objectContaining({ plato: 'Pollo a la brasa', cantidad: 0.3 }),
+        expect.objectContaining({ plato: 'Descarga manual', nota: 'Merma cocina', cantidad: 1 })
+    ]));
+    app.tablaActiva = 2;
+    expect(app.tablaReporteDiaActual()).toBe(2);
+    app.tablaActiva = 1;
+    app.activeTab = 'tabla';
+    expect(app.tablaReporteDiaActual()).toBe(1);
+});

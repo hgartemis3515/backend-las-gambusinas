@@ -95,6 +95,15 @@ test('Tabla 2 muestra por defecto los siete encabezados y los colores de la hoja
     });
 });
 
+test('el reporte del día cambia entre Tabla 1 y Tabla 2 con iconos junto al período', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    expect(html).toContain('cambiarTablaReporteDia(1)');
+    expect(html).toContain('cambiarTablaReporteDia(2)');
+    expect(html).toContain('/inventario/t2/reporte?desde=');
+    expect(html).toContain('aria-label="Tabla del reporte"');
+    expect(html).toContain('vistaReporteTabla2');
+});
+
 test('Tabla 2 tiene botón Editar, modal de administración y pestaña de configuración', () => {
     const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
     expect(html).toContain('@click="abrirAdminTabla2()"');

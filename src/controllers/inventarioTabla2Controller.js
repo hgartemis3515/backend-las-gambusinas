@@ -197,6 +197,14 @@ router.get('/inventario/t2/ventas', adminAuth, checkPermission('ver-inventario')
     }
 });
 
+router.get('/inventario/t2/reporte', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        res.json({ success: true, ...await inventario.reporteDiaT2(req.query.desde, req.query.hasta) });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.get('/inventario/t2/movimientos', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const movimientos = await inventario.listarMovimientosT2(req.query.desde, req.query.hasta, req.query.clave);

@@ -512,7 +512,7 @@ async function kardexT2(desdeRaw, hastaRaw) {
 
 const MAX_DETALLE_VENTAS = 500;
 
-async function detalleVentasT2(inicio, fin, recetas, platoIds) {
+async function detalleVentasT2(inicio, fin, recetas, platoIds, limite = MAX_DETALLE_VENTAS) {
     const aplica = recetas.map(({ platoId, desde, hasta, servicio }) => ({
         plato: new mongoose.Types.ObjectId(platoId), dia: { $gte: desde, ...(hasta ? { $lte: hasta } : {}) },
         ...(servicio === 'llevar' ? { llevar: true } : {})
@@ -521,11 +521,12 @@ async function detalleVentasT2(inicio, fin, recetas, platoIds) {
         ...lineasVendidas(inicio, fin, platoIds, { comandaNumber: 1 }),
         { $match: { $or: aplica } },
         { $sort: { createdAt: -1, _id: -1, i: 1 } },
-        { $limit: MAX_DETALLE_VENTAS + 1 }
+        { $limit: limite + 1 }
     ]);
     return vendidas.flatMap((fila) => recetas
         .filter((linea) => linea.platoId === String(fila.plato) && recetaAplica(linea, fila.dia, fila.llevar))
         .map((linea) => ({
+            clave: linea.clave,
             comandaId: String(fila._id),
             comanda: `Comanda ${fila.comandaNumber ?? fila._id}`,
             hora: fila.createdAt,
@@ -567,9 +568,69 @@ async function ventasT2(desdeRaw, hastaRaw, claveRaw) {
     for (const cantidad of ventasInsumoPorDia(diarias, activas).get(clave)?.values() || []) total += cantidad;
     return {
         total: redondear3(total),
-        detalle: detalle.slice(0, MAX_DETALLE_VENTAS),
+        detalle: detalle.slice(0, MAX_DETALLE_VENTAS).map(({ clave, ...linea }) => linea),
         manuales: manuales.slice(0, MAX_DETALLE_VENTAS),
         ...(detalle.length > MAX_DETALLE_VENTAS || manuales.length > MAX_DETALLE_VENTAS ? { truncado: true } : {})
+    };
+}
+
+const MAX_DETALLE_REPORTE_T2 = 4000;
+
+async function ventasDelDiaT2(rango, productos, recetas) {
+    const claves = new Set(productos.map(({ clave }) => clave));
+    const activas = recetas.filter((linea) => claves.has(linea.clave) && linea.desde <= rango.hastaYmd &&
+        (!linea.hasta || linea.hasta >= rango.desdeYmd));
+    const platoIds = idsPlatos(activas);
+    const [diarias, detalle, salidas] = await Promise.all([
+        activas.length ? platosVendidosPorDia(rango.desde, rango.hasta, platoIds) : [],
+        activas.length ? detalleVentasT2(rango.desde, rango.hasta, activas, platoIds, MAX_DETALLE_REPORTE_T2) : [],
+        MovimientoT2.find({ clase: 'salida', fecha: { $gte: rango.desde, $lte: rango.hasta } })
+            .sort({ fecha: -1, _id: -1 }).limit(MAX_DETALLE_REPORTE_T2 + 1).lean()
+    ]);
+    const ventasPorInsumo = ventasInsumoPorDia(diarias, activas);
+    const porClave = new Map(productos.map((producto) => [producto.clave, {
+        clave: producto.clave, nombre: producto.nombre, total: 0, detalle: [], manuales: []
+    }]));
+    for (const linea of detalle) {
+        const pack = porClave.get(linea.clave);
+        if (pack) pack.detalle.push(linea);
+    }
+    for (const salida of salidas) {
+        const pack = porClave.get(salida.clave);
+        if (!pack) continue;
+        pack.manuales.push({
+            _id: salida._id, cantidad: salida.cantidad, motivo: salida.motivo || '', fecha: salida.fecha
+        });
+        pack.total += salida.cantidad;
+    }
+    for (const pack of porClave.values()) {
+        for (const cantidad of ventasPorInsumo.get(pack.clave)?.values() || []) pack.total += cantidad;
+        pack.total = redondear3(pack.total);
+        pack.detalle = pack.detalle.slice(0, MAX_DETALLE_REPORTE_T2);
+        pack.manuales = pack.manuales.slice(0, MAX_DETALLE_REPORTE_T2);
+    }
+    return {
+        ventas: [...porClave.values()].filter((pack) => pack.total > 0 || pack.detalle.length || pack.manuales.length),
+        truncado: detalle.length > MAX_DETALLE_REPORTE_T2 || salidas.length > MAX_DETALLE_REPORTE_T2
+    };
+}
+
+async function reporteDiaT2(desdeRaw, hastaRaw) {
+    const rango = rangoOperativo(desdeRaw, hastaRaw);
+    const [kardex, movimientos, productos, recetas] = await Promise.all([
+        kardexT2(rango.desdeYmd, rango.hastaYmd),
+        listarMovimientosT2(rango.desdeYmd, rango.hastaYmd),
+        leerProductosT2(),
+        leerRecetasT2({ incluirHistoricas: true })
+    ]);
+    const ventas = await ventasDelDiaT2(rango, productos, recetas);
+    return {
+        desde: kardex.desde,
+        hasta: kardex.hasta,
+        filas: kardex.filas,
+        movimientos,
+        ventas: ventas.ventas,
+        ...(ventas.truncado || movimientos.length >= 2000 ? { truncado: true } : {})
     };
 }
 
@@ -826,6 +887,7 @@ module.exports = {
     platosVendidosPorDia,
     kardexT2,
     ventasT2,
+    reporteDiaT2,
     listarMovimientosT2,
     crearMovimientoT2,
     anularMovimientoT2

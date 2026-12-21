@@ -641,6 +641,7 @@ test('todas las rutas de Tabla 2 exigen autenticación de administrador', async 
         ['get', '/api/inventario/t2/recetas'],
         ['put', '/api/inventario/t2/recetas'],
         ['get', '/api/inventario/t2/ventas'],
+        ['get', '/api/inventario/t2/reporte'],
         ['get', '/api/inventario/t2/proveedores'],
         ['post', '/api/inventario/t2/proveedores'],
         ['put', '/api/inventario/t2/proveedores/proveedor'],
@@ -1239,4 +1240,30 @@ test('el script agrega solo los productos faltantes, completa proveedores y en l
     expect(await sembrarProveedoresT2()).toEqual({ ...primera, agregados: 0, existentes: 29 });
     expect(writes).toEqual([]);
     expect([...mapa]).toEqual(estado);
+});
+
+test('el reporte del día de Tabla 2 junta ingresos, descargas y motivos', async () => {
+    mapa.set('t2-productos', { mapas: [insumoAceite] });
+    const fecha = new Date(boundsDiaOperativo(dia2).inicio.getTime() + 6 * 60 * 60 * 1000);
+    movimientos.push(
+        { _id: 'ing1', clave: 'aceite', nombre: 'Aceite', clase: 'ingreso', cantidad: 5, motivo: 'Compra Tabi', proveedor: 'Chino Market Tabi', fecha },
+        { _id: 'sal1', clave: 'aceite', nombre: 'Aceite', clase: 'salida', cantidad: 1, motivo: 'Merma cocina', fecha }
+    );
+    MovimientoT2.aggregate.mockResolvedValueOnce([
+        { clave: 'aceite', dia: dia2, ingreso: 5, salida: 1, saldoReal: null }
+    ]);
+    const reporte = await inventarioTabla2.reporteDiaT2(dia2, dia2);
+    expect(reporte.filas[0]).toMatchObject({ clave: 'aceite', ingreso: 5, salida: 1 });
+    expect(reporte.movimientos).toEqual(expect.arrayContaining([
+        expect.objectContaining({ clase: 'ingreso', motivo: 'Compra Tabi', proveedor: 'Chino Market Tabi' }),
+        expect.objectContaining({ clase: 'salida', motivo: 'Merma cocina' })
+    ]));
+    expect(reporte.ventas).toEqual([
+        expect.objectContaining({
+            clave: 'aceite',
+            total: 1,
+            detalle: [],
+            manuales: [expect.objectContaining({ motivo: 'Merma cocina', cantidad: 1 })]
+        })
+    ]);
 });
