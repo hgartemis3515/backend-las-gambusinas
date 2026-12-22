@@ -3727,7 +3727,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 <th class="sticky top-[32px] z-30 th-cifra-oro text-center px-2.5 py-2">Ingreso</th>
                 <th x-show="mostrarCorreccion" class="sticky top-[32px] z-30 bg-[#332818] text-amber-200 text-center px-2.5 py-2" title="Solo si hay que ajustar. Si queda en 0, no se registra.">Corrección <span class="block text-[9px] font-bold tracking-wide text-amber-400/80">OPCIONAL</span></th>
                 <th class="sticky top-[32px] z-30 th-cifra-blanca text-center px-2.5 py-2">Ingreso total</th>
-                <th class="sticky top-[32px] z-30 th-cifra-oro text-right px-2.5 py-2">Venta comandas</th>
+                <th class="sticky top-[32px] z-30 th-cifra-oro text-right px-2.5 py-2">Descargas</th>
                 <th class="sticky top-[32px] z-30 th-cifra-blanca text-right px-2.5 py-2 font-extrabold">Saldo</th>
                 <th class="sticky top-[32px] th-saldo-real px-2.5 py-2" title="Lo que anotas aquí es el saldo anterior del día siguiente.">Saldo real</th>
                 <th x-show="mostrarDiferencia" class="sticky top-[32px] z-30 bg-[#2b1f33] text-pink-200 text-center px-2.5 py-2">Diferencia</th>
@@ -3746,7 +3746,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     <td class="sticky left-0 bg-[#1e2436] px-3 py-2.5 py-fila">
                       <div class="nombre-producto-fila">
                         <span class="text-white font-bold whitespace-nowrap letra-hoja" x-text="item.insumo.nombre"></span>
-                        <button type="button" @click="abrirMovTabla2(item.insumo)" :disabled="!rangoVigenteTabla2()" class="w-6 h-6 rounded-md bg-[#1a1a2e] hover:bg-[#2b2b45] text-amber-400 border border-amber-500/50 inline-flex items-center justify-center cursor-pointer transition ml-1.5" :title="'Auditar movimientos de ' + item.insumo.nombre" :aria-label="'Auditar movimientos de ' + item.insumo.nombre">
+                        <button type="button" @click="abrirMovTabla2(item.insumo)" :disabled="!rangoVigenteTabla2()" class="w-6 h-6 rounded-md bg-[#1a1a2e] hover:bg-[#2b2b45] text-amber-400 border border-amber-500/50 inline-flex items-center justify-center cursor-pointer transition ml-1.5" :title="'Kárdex de ' + item.insumo.nombre" :aria-label="'Kárdex de ' + item.insumo.nombre">
                           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>
                         </button>
                         <button type="button" class="btn-lapiz-stock ml-1" @click="editarInsumoTabla2(item.insumo)" :aria-label="'Editar ' + item.insumo.nombre" title="Editar insumo"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
@@ -3812,36 +3812,41 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                     </td>
                   </tr>
                 </template>
-                <template x-if="item.tipo === 'edicion'">
-                  <tr class="bg-[#0a0a0f]">
-                    <td :colspan="columnasTabla2()" class="p-3">
-                      <form @submit.prevent="guardarMovTabla2()" class="flex flex-wrap items-end gap-2">
-                        <label class="text-[10px] text-[#a0a0b8]">
-                          <span x-text="nombreMovimientoTabla2(item.edicion.clase) + ' · ' + item.edicion.unidad"></span>
-                          <span x-show="item.edicion.dia" x-text="item.edicion.dia"></span>
-                          <input :data-t2-cantidad="item.clave" type="number" step="any" :min="item.edicion.clase === 'correccion' ? null : 0" x-model="item.edicion.cantidad" :disabled="t2.guardando" required class="block w-32 bg-[#14141f] border border-[#26263a] rounded px-2 py-1.5 text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
-                        </label>
-                        <label class="flex-1 min-w-[200px] text-[10px] text-[#a0a0b8]">Motivo (opcional)
-                            <input type="text" maxlength="200" x-model="item.edicion.motivo" :disabled="t2.guardando" class="block w-full bg-[#14141f] border border-[#26263a] rounded px-2 py-1.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
-                        </label>
-                        <button type="submit" :disabled="t2.guardando" class="px-3 py-1.5 rounded bg-[#d4af37] text-[#1a1200] font-bold disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Guardar</button>
-                        <button type="button" @click="t2.edicion = null" :disabled="t2.guardando" class="px-3 py-1.5 rounded bg-[#1c1c2b] text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cancelar</button>
-                      </form>
-                    </td>
-                  </tr>
-                </template>
               </tbody>
             </template>
           </table>
         </div>
 
         <template x-if="t2.detalle">
-          <aside class="bg-[#14141f] border border-[#26263a] rounded-xl p-4 space-y-3" aria-labelledby="t2-detalle-titulo">
-            <div class="flex items-center justify-between gap-2">
-              <h3 id="t2-detalle-titulo" tabindex="-1" class="sec-title text-sm" x-text="(t2.detalle?.titulo || '') + ' · ' + (t2.detalle?.fila.nombre || '')"></h3>
-              <button type="button" @click="cerrarDetalleTabla2()" aria-label="Cerrar detalle" class="text-[#a0a0b8] hover:text-white px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">Cerrar</button>
+          <div class="t2-modal-capa" data-testid="modal-t2-detalle" role="dialog" aria-modal="true" aria-labelledby="t2-detalle-titulo" @click.self="cerrarDetalleTabla2()" @keydown.escape.window="if (t2.detalle && !t2.edicion && !t2.recetaModal && !t2.productoEditando) cerrarDetalleTabla2()">
+            <div class="t2-modal-panel" @click.stop>
+            <div class="flex items-start justify-between gap-3 px-4 py-3 border-b border-[#26263a]">
+              <div>
+                <h3 id="t2-detalle-titulo" tabindex="-1" class="sec-title text-base" x-text="(t2.detalle?.titulo || '') + ' · ' + (t2.detalle?.fila.nombre || '')"></h3>
+                <p class="text-[11px] text-[#a0a0b8] mt-0.5" x-text="t2.detalle?.rango && t2.detalle.rango.desde === t2.detalle.rango.hasta ? t2.detalle.rango.desde : ((t2.detalle?.rango?.desde || '') + ' a ' + (t2.detalle?.rango?.hasta || ''))"></p>
+              </div>
+              <button type="button" @click="cerrarDetalleTabla2()" aria-label="Cerrar" class="w-8 h-8 rounded-lg bg-[#1c1c2b] text-[#a0a0b8] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">✕</button>
             </div>
-            <div aria-live="polite" class="space-y-2 text-xs">
+            <div aria-live="polite" class="t2-modal-scroll p-4 space-y-3 text-xs">
+              <div x-show="t2.detalle?.tipo === 'movimientos'" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-2">
+                  <span class="block text-[10px] font-bold uppercase tracking-wide text-[#a0a0b8]">Saldo ant.</span>
+                  <span class="text-lg font-extrabold text-purple-200 num-mono" x-text="formatNum(t2.detalle?.fila.saldoAnterior)"></span>
+                </div>
+                <div class="rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-2">
+                  <span class="block text-[10px] font-bold uppercase tracking-wide text-[#a0a0b8]">Ingreso</span>
+                  <span class="text-lg font-extrabold text-emerald-300 num-mono" x-text="formatNum(t2.detalle?.fila.ingreso)"></span>
+                </div>
+                <div class="rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-2">
+                  <span class="block text-[10px] font-bold uppercase tracking-wide text-[#a0a0b8]">Salió</span>
+                  <span class="text-lg font-extrabold text-rose-300 num-mono" x-text="formatNum(ventaTotalTabla2(t2.detalle.fila))"></span>
+                  <span class="block text-[10px] text-[#a0a0b8]" x-text="'Venta ' + formatNum(t2.detalle?.fila.venta) + ' · DM ' + formatNum(t2.detalle?.fila.salida)"></span>
+                </div>
+                <div class="rounded-lg border border-[#26263a] bg-[#0a0a0f] px-3 py-2">
+                  <span class="block text-[10px] font-bold uppercase tracking-wide text-[#a0a0b8]">Queda</span>
+                  <span class="text-lg font-extrabold num-mono" :class="t2.detalle?.fila.queda <= 0 ? 'text-rose-300' : 'text-[#d4af37]'" x-text="formatNum(t2.detalle?.fila.queda)"></span>
+                </div>
+              </div>
               <p x-show="t2.detalle?.cargando" role="status" class="text-[#a0a0b8]">Cargando detalle…</p>
               <p x-show="t2.detalle?.error" role="alert" class="text-rose-300" x-text="t2.detalle?.error"></p>
               <template x-if="t2.detalle?.tipo === 'ingresoTotal' || t2.detalle?.tipo === 'saldo'">
@@ -3883,7 +3888,78 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
                 </div>
               </template>
             </div>
-          </aside>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="t2.edicion">
+          <div class="t2-modal-capa t2-modal-capa-alta" data-testid="modal-t2-movimiento" role="dialog" aria-modal="true" :aria-label="nombreMovimientoTabla2(t2.edicion.clase)" @click.self="if (!t2.guardando) t2.edicion = null" @keydown.escape.window="if (t2.edicion && !t2.guardando && !t2.productoEditando) t2.edicion = null">
+            <form @submit.prevent="guardarMovTabla2()" @click.stop class="w-full max-w-lg rounded-xl p-5 space-y-4 shadow-2xl border-2 bg-[#14141f]" :class="t2.edicion.clase === 'salida' ? 'border-[#ff0000]' : (t2.edicion.clase === 'conteo' ? 'border-teal-400' : 'border-amber-400')">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-semibold" :class="t2.edicion.clase === 'salida' ? 'text-[#ff0000]' : (t2.edicion.clase === 'conteo' ? 'text-teal-300' : 'text-amber-200')" x-text="nombreMovimientoTabla2(t2.edicion.clase)"></h3>
+                  <p class="text-sm font-bold text-white mt-1" x-text="t2.edicion.nombre"></p>
+                  <p class="text-xs text-[#a0a0b8] mt-0.5" x-show="t2.edicion.clase === 'salida'">Resta esta cantidad del insumo. No es una comanda.</p>
+                  <p class="text-xs text-[#a0a0b8] mt-0.5" x-show="t2.edicion.clase === 'conteo'">Este número cierra el último día del período. El día siguiente abre con este saldo.</p>
+                  <p class="text-xs text-[#a0a0b8] mt-0.5" x-show="t2.edicion.clase === 'correccion'">Un número positivo suma y uno negativo resta.</p>
+                  <p class="text-xs font-mono text-[#d4af37] mt-1" x-show="filaEdicionTabla2()" x-text="filaEdicionTabla2() ? ('Queda: ' + formatNum(filaEdicionTabla2().queda) + ' ' + (t2.edicion.unidad || '')) : ''"></p>
+                  <p class="text-[11px] text-[#a0a0b8]" x-show="t2.edicion.dia" x-text="'Día ' + t2.edicion.dia"></p>
+                </div>
+                <button type="button" class="text-[#a0a0b8] hover:text-white text-xl leading-none px-1" @click="if (!t2.guardando) t2.edicion = null" aria-label="Cerrar">×</button>
+              </div>
+              <label class="block text-xs text-[#a0a0b8]">
+                <span x-text="nombreMovimientoTabla2(t2.edicion.clase) + ' · ' + (t2.edicion.unidad || 'und')"></span>
+                <input :data-t2-cantidad="t2.edicion.clave" type="number" step="any" :min="t2.edicion.clase === 'correccion' ? null : 0" x-model="t2.edicion.cantidad" :disabled="t2.guardando" required class="mt-1 block w-32 bg-[#0a0a0f] border rounded-lg px-2 py-2 text-center text-white num-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]" :class="t2.edicion.clase === 'salida' ? 'border-[#ff0000]' : 'border-[#26263a]'">
+              </label>
+              <div x-show="t2.edicion.clase === 'salida'" class="flex flex-wrap gap-2">
+                <template x-for="sug in sectoresDescarga()" :key="'t2-dm-' + sug.id">
+                  <button type="button" @click="t2.edicion.motivo = t2.edicion.motivo === sug.nombre ? '' : sug.nombre" :aria-pressed="t2.edicion.motivo === sug.nombre" class="px-3 py-2 rounded-lg border text-xs font-bold" :class="t2.edicion.motivo === sug.nombre ? 'bg-[#ff0000] text-white border-[#ff0000]' : 'bg-[#0a0a0f] text-[#a0a0b8] border-[#26263a] hover:text-white'" x-text="sug.nombre"></button>
+                </template>
+              </div>
+              <label class="block text-xs text-[#a0a0b8]">Motivo <span class="text-[#5a5a7a]">(opcional)</span>
+                <input type="text" maxlength="200" x-model="t2.edicion.motivo" :disabled="t2.guardando" class="mt-1 block w-full bg-[#0a0a0f] border border-[#26263a] rounded-lg px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]">
+              </label>
+              <div class="flex items-center justify-end gap-2">
+                <button type="button" @click="t2.edicion = null" :disabled="t2.guardando" class="px-4 py-2 rounded-lg bg-[#1c1c2b] text-white text-sm font-semibold disabled:opacity-50">Cancelar</button>
+                <button type="submit" :disabled="t2.guardando" class="px-4 py-2 rounded-lg text-sm font-extrabold disabled:opacity-50" :class="t2.edicion.clase === 'salida' ? 'bg-[#ff0000] text-white' : 'bg-[#d4af37] text-[#1a1200]'" x-text="t2.guardando ? 'Guardando…' : (t2.edicion.clase === 'salida' ? 'Restar' : 'Guardar')"></button>
+              </div>
+            </form>
+          </div>
+        </template>
+
+        <template x-if="t2.recetaModal">
+          <div class="t2-modal-capa t2-modal-capa-alta" data-testid="modal-t2-recetas" role="dialog" aria-modal="true" aria-labelledby="t2-receta-modal-titulo" @click.self="t2.recetaModal = null" @keydown.escape.window="if (t2.recetaModal && !t2.edicion && !t2.productoEditando) t2.recetaModal = null">
+            <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#14141f] border-2 border-[#d4af37] rounded-xl p-5 space-y-3 shadow-2xl" @click.stop>
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="t2-receta-modal-titulo" tabindex="-1" class="sec-title text-base">Platos relacionados</h3>
+                  <p class="text-sm font-bold text-white mt-1" x-text="t2.recetaModal.nombre"></p>
+                  <p class="text-xs text-[#a0a0b8] mt-0.5">Cuánto descuenta cada plato cuando se vende.</p>
+                </div>
+                <button type="button" @click="t2.recetaModal = null" aria-label="Cerrar" class="text-[#a0a0b8] hover:text-white text-xl leading-none px-1">×</button>
+              </div>
+              <p x-show="t2.recetaCargando" role="status" class="text-xs text-[#a0a0b8]">Cargando recetas…</p>
+              <div x-show="t2.recetaError" class="flex flex-wrap items-center gap-2">
+                <p role="alert" class="text-xs text-rose-300" x-text="t2.recetaError"></p>
+                <button type="button" x-show="!t2.recetaCargando" @click="cargarRecetasTabla2(true)" class="px-2 py-1 rounded bg-[#1c1c2b] text-xs text-white">Reintentar</button>
+              </div>
+              <div x-show="t2.recetasCargadas && !t2.recetaCargando" class="space-y-2 text-xs">
+                <p x-show="!lineasRecetaDeInsumoTabla2(t2.recetaModal.clave).length" class="text-[#a0a0b8]">Ningún plato usa este insumo.</p>
+                <template x-for="linea in lineasRecetaDeInsumoTabla2(t2.recetaModal.clave)" :key="(linea.platoId || linea.plato) + '|' + (linea.servicio || '')">
+                  <div class="flex items-center justify-between gap-3 border-t border-[#26263a] py-2">
+                    <div>
+                      <span class="font-bold text-white" x-text="linea.plato"></span>
+                      <span x-show="linea.servicio === 'llevar'" class="text-sky-300"> · Para llevar</span>
+                    </div>
+                    <span class="num-mono text-[#d4af37]" x-text="formatNum(linea.cantidad) + ' ' + (t2.recetaModal.unidad || linea.unidad || '')"></span>
+                  </div>
+                </template>
+              </div>
+              <div class="flex justify-end pt-1">
+                <button type="button" @click="t2.recetaFiltroClave = t2.recetaModal.clave; seleccionarRecetaPlatoTabla2(''); t2.recetaModal = null; irA('platos')" class="px-3 py-2 rounded-lg bg-[#1c1c2b] text-xs font-bold text-white hover:bg-[#26263a]">Editar en Relación de platos</button>
+              </div>
+            </div>
+          </div>
         </template>
 
         <template x-if="t2.productoEditando">
@@ -12797,7 +12873,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           productoEditando: null, sembrando: false, recargar: false, nuevaFamilia: 'otros',
           nuevaPresentacion: '', nuevaUnidad: 'und', nuevoMinimo: 0,
           solicitudKardex: 0, recetas: [], recetasCargadas: false, recetaCargando: false, recetaGuardando: false,
-          recetaError: '', recetaPlato: '', recetaFiltroClave: '', recetaLineas: [], recetaBusqueda: '',
+          recetaError: '', recetaPlato: '', recetaFiltroClave: '', recetaModal: null, recetaLineas: [], recetaBusqueda: '',
           recetaInsumoNuevo: '', recetaSiguienteLinea: 0
         },
         // Ingreso / Descargue grupal de la Tabla 2 (un lote = varias líneas en un solo guardado).
@@ -13539,7 +13615,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
           if (this.mostrarCorreccion) columnas.push(['Corrección', (fila) => fila.correccion]);
           columnas.push(
             ['Ingreso total', (fila) => fila.ingresoTotal],
-            ['Venta comandas', (fila) => this.ventaTotalTabla2(fila)],
+            ['Descargas', (fila) => this.ventaTotalTabla2(fila)],
             ['Saldo', (fila) => fila.queda],
             ['Saldo real', (fila) => fila.saldoReal]
           );
@@ -14089,9 +14165,6 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             });
             for (const insumo of familia.filas) {
               filas.push({ tipo: 'insumo', key: 't2-insumo-' + insumo.clave, clave: insumo.clave, insumo });
-              if (this.t2.edicion && this.t2.edicion.clave === insumo.clave) {
-                filas.push({ tipo: 'edicion', key: 't2-edicion-' + insumo.clave, clave: insumo.clave, edicion: this.t2.edicion });
-              }
             }
           }
           return filas;
@@ -14419,7 +14492,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
 
         async abrirDetalleTabla2(fila, tipo, origen = document.activeElement, enfocar = true) {
           if (!this.rangoVigenteTabla2()) return;
-          const titulo = { movimientos: 'Movimientos', ingreso: 'Ingresos', ingresoTotal: 'Ingreso total', ventas: 'Venta comandas', saldo: 'Procedimiento de saldo' }[tipo];
+          const titulo = { movimientos: 'Kárdex', ingreso: 'Ingresos', ingresoTotal: 'Ingreso total', ventas: 'Descargas', saldo: 'Procedimiento de saldo' }[tipo];
           const rango = this.rangoTabla2();
           const remoto = tipo === 'ventas' || tipo === 'movimientos' || tipo === 'ingreso';
           this.t2.detalle = { fila, tipo, titulo, rango, origen, cargando: remoto, error: '', ventas: [], movimientos: [], total: 0, truncado: false };
@@ -14543,6 +14616,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
             if (this.t2.detalle?.fila.clave === fila.clave) this.t2.detalle = null;
             if (this.t2.edicion?.clave === fila.clave) this.t2.edicion = null;
             if (this.t2.productoEditando?.clave === fila.clave) this.t2.productoEditando = null;
+            if (this.t2.recetaModal?.clave === fila.clave) this.t2.recetaModal = null;
             await this.refrescarKardexTabla2();
             this.toastMessage = 'Insumo quitado de ' + this.nombresTablas['2'] + '.';
           } catch (e) {
@@ -14673,11 +14747,23 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
         },
 
         abrirRecetasDeInsumoTabla2(fila) {
-          if (this.t2.recetaGuardando) return;
-          this.t2.recetaFiltroClave = fila.clave;
-          this.seleccionarRecetaPlatoTabla2('');
-          this.irA('platos');
-          this.$nextTick(() => document.getElementById('t2-recetas-titulo')?.focus());
+          if (this.t2.recetaGuardando || !fila) return;
+          this.t2.recetaModal = { clave: fila.clave, nombre: fila.nombre, unidad: fila.unidad || '' };
+          this.t2.recetaError = '';
+          this.cargarRecetasTabla2();
+          this.$nextTick(() => document.getElementById('t2-receta-modal-titulo')?.focus());
+        },
+
+        lineasRecetaDeInsumoTabla2(clave) {
+          return this.t2.recetas
+            .filter((linea) => linea.clave === clave)
+            .sort((a, b) => String(a.plato || '').localeCompare(String(b.plato || ''), 'es')
+              || String(a.servicio || '').localeCompare(String(b.servicio || '')));
+        },
+
+        filaEdicionTabla2() {
+          const clave = this.t2.edicion && this.t2.edicion.clave;
+          return this.t2.filas.find((fila) => fila.clave === clave) || null;
         },
 
         async guardarRecetaPlatoTabla2() {

@@ -87,7 +87,7 @@ test('Tabla 2 muestra por defecto los siete encabezados y los colores de la hoja
     const visibles = [...columnas[1].matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/g)]
         .filter(([, atributos]) => !atributos.includes('x-show='));
     expect(visibles.map(([, , texto]) => texto)).toEqual([
-        'Insumo', 'Saldo ant.', 'Ingreso', 'Ingreso total', 'Venta comandas', 'Saldo', 'Saldo real'
+        'Insumo', 'Saldo ant.', 'Ingreso', 'Ingreso total', 'Descargas', 'Saldo', 'Saldo real'
     ]);
     const clases = ['sticky', 'th-cifra-blanca', 'th-cifra-oro', 'th-cifra-blanca', 'th-cifra-oro', 'th-cifra-blanca', 'th-saldo-real'];
     visibles.forEach(([, atributos], i) => {
@@ -102,6 +102,25 @@ test('el reporte del día cambia entre Tabla 1 y Tabla 2 con iconos junto al per
     expect(html).toContain('/inventario/t2/reporte?desde=');
     expect(html).toContain('aria-label="Tabla del reporte"');
     expect(html).toContain('vistaReporteTabla2');
+});
+
+test('Tabla 2 abre kárdex, lupas, platos y descarga manual en un modal', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    const tabla2 = html.split('<template x-if="activeTab === \'tabla\' && tablaActiva === 2">')[1];
+    expect(tabla2).toContain('data-testid="modal-t2-detalle"');
+    expect(tabla2).toContain('data-testid="modal-t2-movimiento"');
+    expect(tabla2).toContain('data-testid="modal-t2-recetas"');
+    expect(tabla2).toContain("abrirMovTabla2(item.insumo)");
+    expect(tabla2).toContain("abrirDetalleTabla2(item.insumo, 'ingresoTotal')");
+    expect(tabla2).toContain("abrirDetalleTabla2(item.insumo, 'ventas')");
+    expect(tabla2).toContain("abrirDetalleTabla2(item.insumo, 'saldo')");
+    expect(tabla2).toContain("iniciarEdicionMovimientoTabla2(item.insumo, 'salida')");
+    expect(tabla2).toContain("iniciarEdicionMovimientoTabla2(item.insumo, 'conteo')");
+    expect(tabla2).toContain('abrirRecetasDeInsumoTabla2(item.insumo)');
+    expect(tabla2).not.toContain('aria-labelledby="t2-detalle-titulo">');
+    expect(html).toContain("movimientos: 'Kárdex'");
+    expect(html).toContain("ventas: 'Descargas'");
+    expect(html).toContain('lineasRecetaDeInsumoTabla2');
 });
 
 test('Tabla 2 tiene botón Editar, modal de administración y pestaña de configuración', () => {
