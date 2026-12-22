@@ -8644,8 +8644,9 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
  if (!data) throw new Error('No se recibieron datos');
  if (data.error) throw new Error(data.error);
  let normalizada = this.normalizarComanda(data);
- const reservaId = normalizada.origenReserva && String(normalizada.origenReserva);
- if (reservaId && !normalizada.reserva?.fechaReserva) {
+ const reservaIdRaw = normalizada.origenReserva;
+ const reservaId = reservaIdRaw && typeof reservaIdRaw === 'object' ? String(reservaIdRaw._id || '') : String(reservaIdRaw || '');
+ if (reservaId && reservaId !== '[object Object]' && (!normalizada.reserva?.fechaReserva || !normalizada.reserva?.clienteTelefono)) {
    try {
      const reserva = await apiGet('/reservas/' + reservaId);
      if (reserva && !reserva.error) {

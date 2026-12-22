@@ -412,7 +412,9 @@ router.get('/aprobacion/comandas-imprimibles', adminAuth, async (req, res) => {
     const rango = resolverRangoFechas(req.query.desde, req.query.hasta || req.query.desde);
     if (!rango) return res.status(400).json({ success: false, message: 'Fecha inválida' });
     const idsSinCobro = await require('../repository/reserva.repository').idsReservasPendientesCobro();
-    const filtroComandas = { createdAt: { $gte: rango.desde, $lte: rango.hasta } };
+    const inicioDia = moment.tz(rango.desde, ZONA_FECHA).startOf('day').toDate();
+    const finDia = moment.tz(rango.hasta, ZONA_FECHA).endOf('day').toDate();
+    const filtroComandas = { createdAt: { $gte: inicioDia, $lte: finDia } };
     if (idsSinCobro.length) {
       filtroComandas.$or = [
         { origenReserva: { $nin: idsSinCobro } },
@@ -945,7 +947,6 @@ router.get('/aprobacion/:id/ticket-imprimible', async (req, res) => {
 
     const ticketPPA = await mongoose.model('TicketPagoAdelantado').findOne({
       _id: id,
-      isActive: true,
     })
       .populate('comandas', 'comandaNumber numeroComandaDia revisionTicket descuento montoDescuento motivoDescuento totalSinDescuento totalCalculado')
       .populate('boucher', 'moneda montoRecibido vuelto metodoPago voucherId montoDescuento descuentos totalSinDescuento')
@@ -986,6 +987,10 @@ router.get('/aprobacion/:id/ticket-imprimible', async (req, res) => {
           subtotal: descPPA.subtotal,
           igv: ticketPPA.igv,
           total: descPPA.total,
+          montoCobrado: ticketPPA.montoCobrado != null ? Number(ticketPPA.montoCobrado) : null,
+          adelanto: ticketPPA.montoCobrado != null ? Number(ticketPPA.montoCobrado) : null,
+          origen: ticketPPA.origen || null,
+          reserva: ticketPPA.origen === 'reserva' || !!ticketPPA.reserva,
           montoDescuento: descPPA.montoDescuento,
           totalSinDescuento: descPPA.totalSinDescuento,
           descuentos: descPPA.descuentos,
@@ -1052,10 +1057,8 @@ router.get('/comanda/:id/ticket-imprimible', async (req, res) => {
     // 2. Buscar TicketPagoAdelantado. soloComanda imprime solo esa comanda.
     const ticketPPA = soloComanda ? null : await mongoose.model('TicketPagoAdelantado').findOne({
       comandas: id,
-      isActive: true,
-    })
-      .populate('comandas', 'comandaNumber numeroComandaDia revisionTicket descuento montoDescuento motivoDescuento totalSinDescuento totalCalculado')
-      .sort({ createdAt: -1 })
+    }).sort({ isActive: -1, createdAt: -1 })
+      .populate('comandas', 'comandaNumber numeroComandaDia revisionTicket descuento montoDescuento motivoDescuento totalSinDescuento totalCalculado origenReserva origenCreacion')
       .lean();
 
     if (ticketPPA) {
@@ -1092,10 +1095,13 @@ router.get('/comanda/:id/ticket-imprimible', async (req, res) => {
           subtotal: descPPA.subtotal,
           igv: ticketPPA.igv,
           total: descPPA.total,
+          montoCobrado: ticketPPA.montoCobrado != null ? Number(ticketPPA.montoCobrado) : null,
+          adelanto: ticketPPA.montoCobrado != null ? Number(ticketPPA.montoCobrado) : null,
+          origen: ticketPPA.origen || null,
           montoDescuento: descPPA.montoDescuento,
           totalSinDescuento: descPPA.totalSinDescuento,
           descuentos: descPPA.descuentos,
-          cliente: { nombre: NOMBRE_CLIENTE_FALLBACK, dni: '' },
+          cliente: { nombre: ticketPPA.clienteNombre || NOMBRE_CLIENTE_FALLBACK, dni: '' },
           voucherId: ticketPPA.voucherId || null,
           reserva: ticketPPA.origen === 'reserva' || !!ticketPPA.reserva,
         }),
@@ -1108,6 +1114,7 @@ router.get('/comanda/:id/ticket-imprimible', async (req, res) => {
       .populate('mozos', 'name _id')
       .populate({ path: 'mesas', populate: { path: 'area' } })
       .populate('cliente')
+      .populate('origenReserva', 'clienteNombre clienteTelefono pagoAdelantado')
       .lean();
 
     if (!comanda) {
@@ -1202,6 +1209,9 @@ router.get('/comanda/:id/ticket-imprimible', async (req, res) => {
       reserva: comanda.origenCreacion === 'reserva'
         || !!comanda.origenReserva
         || comanda.programadaPorReserva === true,
+      montoCobrado: Number(comanda.origenReserva?.pagoAdelantado?.montoPagado) || null,
+      adelanto: Number(comanda.origenReserva?.pagoAdelantado?.montoPagado) || null,
+      origen: comanda.origenCreacion === 'reserva' ? 'reserva' : null,
     };
 
     res.json({ success: true, datos: imprimible });

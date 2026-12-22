@@ -4235,7 +4235,8 @@ const validarPlatosSeleccionadosParaPago = async (mesaId, platosSeleccionados, e
     // pagoAdelantado (pendiente_aprobacion o aprobado). Estos platos ya fueron
     // cobrados en partes vía PPA y deben mostrarse con check, no volver a pagarse.
     const estadoTicketPPA = platoItem.pagoAdelantado?.estadoTicket;
-    if (estadoTicketPPA === 'pendiente_aprobacion' || estadoTicketPPA === 'aprobado') {
+    const esReservaComanda = !!(comanda.origenReserva || comanda.origenCreacion === 'reserva');
+    if ((estadoTicketPPA === 'pendiente_aprobacion' || estadoTicketPPA === 'aprobado') && !esReservaComanda) {
       const err = new Error(
         `El plato "${platoItem.plato?.nombre || 'N/A'}" ya fue cobrado vía pago adelantado (estado: ${estadoTicketPPA}). No se puede cobrar de nuevo.`
       );
@@ -4717,6 +4718,20 @@ function platoCobradoPpaOForzado(plato) {
   return String(plato.pagoAdelantado.estadoTicket || '').toLowerCase() === 'aprobado';
 }
 
+async function reservaTieneSaldoPendiente(comanda) {
+  const rid = comanda?.origenReserva?._id || comanda?.origenReserva;
+  if (!rid) return false;
+  const Reserva = require('../database/models/reserva.model');
+  const reserva = await Reserva.findById(rid).select('pagoAdelantado').lean();
+  const pa = reserva?.pagoAdelantado;
+  if (!pa?.activo) return false;
+  const pendiente = Number(pa.montoPendiente);
+  if (Number.isFinite(pendiente) && pendiente > 0.009) return true;
+  const total = Number(pa.totalPlatos) || 0;
+  const pagado = Number(pa.montoPagado) || 0;
+  return total - pagado > 0.009;
+}
+
 async function mesaTieneOtrasComandasActivas(mesaId, comandaIdExcluir) {
   if (!mesaId) return false;
   const n = await comandaModel.countDocuments({
@@ -4883,6 +4898,7 @@ const actualizarComandaSiTodosEntregados = async (comandaId, options = {}) => {
         && statusActual !== 'pagado'
         && comanda.programadaPorReserva !== true
         && platosActivos.every(platoCobradoPpaOForzado)
+        && !(await reservaTieneSaldoPendiente(comanda))
       ) {
         logger.info(`${logPrefix} cobro PPA/forzado + KDS entregó todos (salio) → cerrando comanda y mesa pagado`);
         return cerrarComandaPpaTrasEntrega(comanda, platosActivos, statusActual);
@@ -5032,7 +5048,7 @@ const actualizarComandaSiTodosEntregados = async (comandaId, options = {}) => {
 
     if (statusActual !== 'pagado' && comanda.programadaPorReserva !== true) {
       const todosCobradosPpa = platosActivos.every(platoCobradoPpaOForzado);
-      if (todosCobradosPpa) {
+      if (todosCobradosPpa && !(await reservaTieneSaldoPendiente(comanda))) {
         logger.info(`${logPrefix} cobro PPA/forzado + todos entregados → cerrando comanda y mesa pagado`);
         return cerrarComandaPpaTrasEntrega(comanda, platosActivos, statusActual);
       }

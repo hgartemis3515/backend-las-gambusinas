@@ -1110,4 +1110,95 @@ router.put('/pago-adelantado/confirmar-entrega', async (req, res) => {
   }
 });
 
+/**
+ * PUT /pago-adelantado/:id/cobrar-saldo
+ * Cobra el pendiente de una reserva cuyo adelanto ya fue aprobado.
+ */
+router.put('/pago-adelantado/:id/cobrar-saldo', ...rolesTablaTickets, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const ticket = await ticketPagoAdelantadoModel.findById(id);
+    if (!ticket || ticket.isActive === false) {
+      return res.status(404).json({ success: false, error: 'Ticket no encontrado' });
+    }
+    if (String(ticket.origen || '') !== 'reserva' || !ticket.reserva) {
+      return res.status(400).json({ success: false, error: 'Este ticket no es de reserva' });
+    }
+    if (ticket.estado !== 'aprobado') {
+      return res.status(400).json({ success: false, error: 'Primero hay que cobrar el adelanto' });
+    }
+    if (ticket.saldoReservaCobrado === true) {
+      return res.status(400).json({ success: false, error: 'El saldo de esta reserva ya fue cobrado' });
+    }
+
+    const reserva = await Reserva.findById(ticket.reserva).lean();
+    const adelanto = Number(ticket.montoCobrado != null ? ticket.montoCobrado : reserva?.pagoAdelantado?.montoPagado) || 0;
+    const totalCuenta = Number(ticket.total) || Number(reserva?.pagoAdelantado?.totalPlatos) || 0;
+    const saldo = Math.max(0, Math.round((totalCuenta - adelanto) * 100) / 100);
+    if (saldo <= 0.009) {
+      ticket.saldoReservaCobrado = true;
+      await ticket.save();
+      return res.json({ success: true, ticket, saldo: 0 });
+    }
+
+    const comandaId = ticket.comandas?.[0];
+    const comanda = comandaId ? await comandaModel.findById(comandaId) : null;
+    if (!comanda) {
+      return res.status(400).json({ success: false, error: 'Comanda de la reserva no encontrada' });
+    }
+
+    const metodoPago = req.body?.metodoPago || ticket.metodoPago || 'efectivo';
+    const montoRecibido = req.body?.montoRecibido != null ? Number(req.body.montoRecibido) : saldo;
+    const platosSeleccionados = (comanda.platos || [])
+      .map((p, index) => ({ p, index }))
+      .filter(({ p }) => p && !p.eliminado && !p.anulado)
+      .map(({ p, index }) => ({
+        comandaId: String(comanda._id),
+        platoIndex: index,
+        platoSubdocId: p._id ? String(p._id) : undefined,
+        cantidad: comanda.cantidades?.[index] || p.cantidad || 1,
+      }));
+    const resultado = await procesarPagoBoucher({
+      mesaId: ticket.mesa,
+      mozoId: ticket.mozo,
+      comandasIds: [comanda._id],
+      platosSeleccionados,
+      metodoPago,
+      montoRecibido,
+      vuelto: req.body?.vuelto,
+      esPagoAdelantado: true,
+      abonoReserva: adelanto,
+      reservaOrigenId: ticket.reserva,
+      montoCobro: saldo,
+      cobroDirectoCaja: true,
+      observaciones: `Saldo de reserva. Adelanto S/. ${adelanto.toFixed(2)}`,
+    });
+
+    ticket.saldoReservaCobrado = true;
+    ticket.boucherSaldo = resultado?.boucher?._id || resultado?.boucherId || null;
+    ticket.montoCobrado = totalCuenta;
+    await ticket.save();
+
+    if (reserva?._id) {
+      await Reserva.updateOne(
+        { _id: reserva._id },
+        { $set: { 'pagoAdelantado.montoPendiente': 0 } }
+      );
+    }
+
+    res.json({
+      success: true,
+      ticket,
+      boucher: resultado?.boucher || resultado,
+      saldo,
+    });
+  } catch (error) {
+    logger.error('Error en PUT /pago-adelantado/:id/cobrar-saldo', {
+      error: error.message,
+      stack: error.stack,
+    });
+    res.status(error.statusCode || 500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

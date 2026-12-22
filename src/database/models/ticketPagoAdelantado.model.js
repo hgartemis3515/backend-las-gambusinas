@@ -141,6 +141,15 @@ const ticketPagoAdelantadoSchema = new mongoose.Schema({
     type: Number,
     default: null,
   },
+  saldoReservaCobrado: {
+    type: Boolean,
+    default: false,
+  },
+  boucherSaldo: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Boucher',
+    default: null,
+  },
   totalSinDescuento: { type: Number, default: null },
   montoDescuento: { type: Number, default: 0 },
   descuentos: [{

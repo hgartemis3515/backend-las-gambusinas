@@ -65,7 +65,8 @@ function pendienteDeComanda(c, { adelanto = 0, cobradoBouchers = 0 } = {}) {
   if (esComandaCerradaParaPendiente(c)) return 0;
   const platos = (c.platos || []).filter((p) => p && p.eliminado !== true && p.anulado !== true);
   if (!platos.length) return 0;
-  if (platos.every(platoCobradoEnCaja)) return 0;
+  const esReserva = !!(c.origenReserva || c.origenCreacion === 'reserva');
+  if (!esReserva && platos.every(platoCobradoEnCaja)) return 0;
 
   const neto = netoComanda(c);
   const collected = round2(Math.max(0, Number(adelanto) || 0) + Math.max(0, Number(cobradoBouchers) || 0));
