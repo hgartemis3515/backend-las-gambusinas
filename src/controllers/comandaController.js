@@ -60,6 +60,7 @@ const { destinosCambioEstadoPlato, pasosCadenaEntregaAbsoluta } = require('../ut
 const { bumpRevisionTicketOnDoc } = require('../utils/revisionTicket');
 const { planBajaLinea, mapaCantidadesAEliminar, platoSigueEnComanda, seleccionVaciaLaComanda, historialCuentaComoEliminacion, unidadesEliminadasHistorial } = require('../utils/bajaCantidadPlato');
 const { ticketAnulacionPayload } = require('../utils/comandasNumbers');
+const { rechazarSiMozoTocaReserva } = require('../utils/reservaSoloAdmin');
 const { datosTicketVivos, registrarParejaBaja, registrarLetraRestantes, bajaPlatoLetrasActiva, esComandaParaLlevar, firmaTicketEdicion } = require('../utils/historialLetrasTicket');
 const { obtenerMinutosEntregaAutomaticaMozos, marcarEntregaAutomaticaPorTimer } = require('../utils/entregaAutomaticaMozos');
 const { resolverTomadoEnAlFinalizar } = require('../utils/tiemposPrepPlato');
@@ -1151,6 +1152,8 @@ router.delete('/comanda/:id', async (req, res) => {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
 
+        if (rechazarSiMozoTocaReserva(req, res, snapshotAntes, resolverForzarAdmin)) return;
+
         const validacionTomada = await validarEdicionMozoPermitida(snapshotAntes, {
             forzarAdmin: resolverForzarAdmin(req),
             verificarComandaCompleta: true
@@ -1272,6 +1275,8 @@ router.put('/comanda/:id/eliminar', async (req, res) => {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
 
+        if (rechazarSiMozoTocaReserva(req, res, snapshotAntes, resolverForzarAdmin)) return;
+
         const sourceEliminar = String(req.body?.sourceApp || req.headers['x-source-app'] || '').toLowerCase();
         if ((sourceEliminar === 'dashboard' || req.body?.forzarAdmin === true)
             && !(await puedeEliminarComandaDashboard(req))) {
@@ -1377,6 +1382,8 @@ router.delete('/comanda/:id/ultima', async (req, res) => {
         if (!snapshotAntes) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, snapshotAntes, resolverForzarAdmin)) return;
         
         // Si no hay usuarioId en el request, obtenerlo de la comanda (mozo que creó la comanda)
         if (!usuarioId && snapshotAntes.mozos) {
@@ -1451,6 +1458,11 @@ router.delete('/comanda/:id/ultima', async (req, res) => {
         res.json({ 
             message: 'Última comanda eliminada con auditoría completa',
             comanda: comanda,
+            ticketAnulacion: ticketAnulacionPayload(comanda, {
+              usuario: actor.usuarioNombre,
+              motivo: motivo.trim(),
+              hora: comanda.fechaEliminacion,
+            }),
             totalEliminado: totalEliminado,
             platosEliminados: platosEliminados.length
         });
@@ -1489,6 +1501,8 @@ router.delete('/comanda/:id/individual', async (req, res) => {
         if (!snapshotAntes) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, snapshotAntes, resolverForzarAdmin)) return;
         
         // Si no hay usuarioId en el request, obtenerlo de la comanda (mozo que creó la comanda)
         if (!usuarioId && snapshotAntes.mozos) {
@@ -1564,6 +1578,11 @@ router.delete('/comanda/:id/individual', async (req, res) => {
         res.json({ 
             message: 'Comanda eliminada con auditoría completa',
             comanda: comanda,
+            ticketAnulacion: ticketAnulacionPayload(comanda, {
+              usuario: actor.usuarioNombre,
+              motivo: motivo.trim(),
+              hora: comanda.fechaEliminacion,
+            }),
             totalEliminado: totalEliminado,
             platosEliminados: platosEliminados.length
         });
@@ -1606,6 +1625,8 @@ router.delete('/comanda/mesa/:mesaId/todas', async (req, res) => {
         if (!comandas || comandas.length === 0) {
             return res.status(404).json({ message: 'No hay comandas activas para eliminar en esta mesa' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, comandas, resolverForzarAdmin)) return;
         
         // Si no hay usuarioId en el request, obtenerlo de la primera comanda (mozo que creó la comanda)
         if (!usuarioId && comandas.length > 0 && comandas[0].mozos) {
@@ -1776,6 +1797,8 @@ router.put('/comanda/:id/eliminar-plato/:platoIndex', async (req, res) => {
         if (!comanda) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, comanda, resolverForzarAdmin)) return;
 
         const validacionTomada = await validarEdicionMozoPermitida(comanda, {
             forzarAdmin: resolverForzarAdmin(req),
@@ -2088,6 +2111,8 @@ router.put('/comanda/:id/editar-platos', async (req, res) => {
         if (!snapshotAntesRaw) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, snapshotAntesRaw, resolverForzarAdmin)) return;
 
         const forzarAdmin = resolverForzarAdmin(req);
         const validacionComanda = await validarEdicionMozoPermitida(snapshotAntesRaw, { forzarAdmin });
@@ -3496,6 +3521,8 @@ router.put('/comanda/:id/eliminar-platos', async (req, res) => {
         if (!comandaCheck) {
             return res.status(404).json({ message: 'Comanda no encontrada' });
         }
+
+        if (rechazarSiMozoTocaReserva(req, res, comandaCheck, resolverForzarAdmin)) return;
 
         if (!resolverForzarAdmin(req)
             && await mozosBloqueanEliminarParaLlevarSinPago()

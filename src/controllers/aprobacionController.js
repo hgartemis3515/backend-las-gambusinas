@@ -30,7 +30,9 @@ const {
   resolverComandasNumbers,
   formatComandasNumbersLabel,
   formatLetreroDesdeNumeros,
+  formatLetreroTicket,
   numerosDiaDeComandas,
+  ticketAnulacionPayload,
 } = require('../utils/comandasNumbers');
 const { resolverTotalesPedidoPPA } = require('../utils/totalesTicketPPA');
 const { totalesConDescuentoImpresion } = require('../utils/descuentoTicketSnapshot');
@@ -72,6 +74,76 @@ function tipoServicioImpresion(p) {
   if (p.tipoServicio === 'para_llevar' || p.paraLlevar === true) return 'para_llevar';
   const raw = String(p.tipoServicio || '').toLowerCase().trim().replace(/\s+/g, '_');
   return (raw === 'para_llevar' || raw === 'llevar') ? 'para_llevar' : 'mesa';
+}
+
+function comandaEstaAnulada(comanda) {
+  if (!comanda) return false;
+  return comanda.eliminada === true || String(comanda.status || '').toLowerCase() === 'cancelado';
+}
+
+async function datosTicketComandaAnulada(id) {
+  if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
+  const comanda = await comandaModel.findById(id)
+    .populate('platos.plato')
+    .populate('mozos', 'name _id')
+    .populate({ path: 'mesas', populate: { path: 'area' } })
+    .populate('cliente')
+    .populate('origenReserva', 'clienteNombre clienteTelefono pagoAdelantado fechaReserva')
+    .lean();
+  if (!comandaEstaAnulada(comanda)) return null;
+
+  const productos = (comanda.platos || [])
+    .filter((p) => p)
+    .map((p, i) => mapLineaProductoImprimible(p, comanda, i));
+  const dias = numerosDiaDeComandas([comanda]);
+  const comandasNumbers = dias.length
+    ? dias
+    : [comanda.numeroComandaDia ?? comanda.comandaNumber].filter((n) => n != null);
+  const comandaNumeroDisplay = formatLetreroDesdeNumeros(comandasNumbers, [comanda])
+    || formatLetreroTicket([comanda])
+    || (comanda.comandaNumber != null ? `#${comanda.comandaNumber}` : '');
+  const reserva = comanda.origenCreacion === 'reserva'
+    || !!comanda.origenReserva
+    || comanda.programadaPorReserva === true;
+  const adelanto = Number(comanda.origenReserva?.pagoAdelantado?.montoPagado) || null;
+  const total = Number(comanda.precioTotalOriginal) > 0
+    ? Number(comanda.precioTotalOriginal)
+    : (Number(comanda.precioTotal) || productos.reduce((s, p) => s + (Number(p.subtotal) || 0), 0));
+
+  return conIgvImpresion({
+    ticketId: null,
+    ticketNumber: comanda.comandaNumber,
+    tipo: 'COMANDA',
+    comandaNumero: comandasNumbers[0] ?? comanda.comandaNumber,
+    comandasNumbers,
+    comandaNumeroDisplay,
+    cantidadComandas: comandasNumbers.length || 1,
+    fechaPedido: comanda.createdAt,
+    mesa: comanda.mesas?.nummesa ?? comanda.mesaNumero ?? null,
+    mozo: comanda.mozos?.name || comanda.mozoNombre || 'N/A',
+    area: comanda.mesas?.area?.nombre ?? comanda.areaNombre ?? null,
+    moneda: 'PEN',
+    tipoPago: 'Anulado',
+    observaciones: comanda.observaciones || '',
+    productos,
+    subtotal: total,
+    total,
+    montoDescuento: 0,
+    cliente: {
+      nombre: comanda.clienteNombre || comanda.origenReserva?.clienteNombre || comanda.cliente?.nombre || NOMBRE_CLIENTE_FALLBACK,
+      dni: '',
+    },
+    reserva,
+    montoCobrado: adelanto,
+    adelanto,
+    origen: reserva ? 'reserva' : null,
+    fechaAtencion: comanda.fechaAtencion || comanda.origenReserva?.fechaReserva || '',
+    anulacion: ticketAnulacionPayload(comanda, {
+      usuario: comanda.eliminadaPorNombre,
+      motivo: comanda.motivoEliminacion,
+      hora: comanda.fechaEliminacion,
+    }),
+  });
 }
 
 function mapLineaProductoImprimible(p, comanda, index) {
@@ -953,6 +1025,17 @@ router.get('/aprobacion/:id/ticket-imprimible', async (req, res) => {
       .lean();
 
     if (ticketPPA) {
+      const idsComandaPpa = (ticketPPA.comandas || []).map((c) => c?._id || c).filter(Boolean);
+      if (idsComandaPpa.length) {
+        const anuladas = await comandaModel.find({
+          _id: { $in: idsComandaPpa },
+          $or: [{ eliminada: true }, { status: 'cancelado' }],
+        }).select('_id').lean();
+        if (anuladas.length === idsComandaPpa.length) {
+          const datosAnulados = await datosTicketComandaAnulada(idsComandaPpa[0]);
+          if (datosAnulados) return res.json({ success: true, datos: datosAnulados });
+        }
+      }
       const boucherPPA = ticketPPA.boucher || null;
       const totalesPPA = resolverTotalesPedidoPPA(ticketPPA);
       const descPPA = totalesConDescuentoImpresion(ticketPPA, totalesPPA);
@@ -1023,6 +1106,11 @@ router.get('/comanda/:id/ticket-imprimible', async (req, res) => {
     const { id } = req.params;
     const { ticketId } = req.query;
     const soloComanda = req.query.soloComanda === '1' || req.query.soloComanda === 'true';
+
+    const datosAnulados = await datosTicketComandaAnulada(id);
+    if (datosAnulados) {
+      return res.json({ success: true, datos: datosAnulados });
+    }
 
     // Una comanda del grupo: no devolver el ticket ni el pago que agrupa a las demás.
     if (!soloComanda && ticketId && mongoose.Types.ObjectId.isValid(ticketId)) {

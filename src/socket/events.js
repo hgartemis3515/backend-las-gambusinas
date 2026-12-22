@@ -1281,10 +1281,18 @@ module.exports = (io, cocinaNamespace, mozosNamespace, adminNamespace) => {
       const roomName = `fecha-${fecha}`;
       const timestamp = moment().tz('America/Lima').toISOString();
 
+      const { ticketAnulacionPayload } = require('../utils/comandasNumbers');
+      const ticketAnulacion = ticketAnulacionPayload(comanda, {
+        usuario: comanda.eliminadaPorNombre || comanda.eliminadaPor?.name,
+        motivo: comanda.motivoEliminacion,
+        hora: comanda.fechaEliminacion,
+      });
+
       // Emitir a cocina (room por fecha) - IMPORTANTE: La comanda eliminada debe desaparecer
       cocinaNamespace.to(roomName).emit('comanda-eliminada', {
         comandaId: comandaId,
         comanda: comanda,
+        ticketAnulacion,
         socketId: 'server',
         timestamp: timestamp
       });
@@ -1295,6 +1303,7 @@ module.exports = (io, cocinaNamespace, mozosNamespace, adminNamespace) => {
         mozosNamespace.to(`mesa-${mesaId}`).emit('comanda-eliminada', {
           comandaId: comandaId,
           comanda: comanda,
+          ticketAnulacion,
           socketId: 'server',
           timestamp: timestamp
         });
@@ -1305,6 +1314,7 @@ module.exports = (io, cocinaNamespace, mozosNamespace, adminNamespace) => {
         const eventData = {
           comandaId: comandaId,
           comanda: comanda,
+          ticketAnulacion,
           comandaNumber: comanda.comandaNumber,
           numMesa: comanda.mesas?.nummesa || comanda.mesaNumero || null,
           socketId: 'server',
