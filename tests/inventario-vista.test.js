@@ -97,11 +97,12 @@ test('Tabla 2 muestra por defecto los siete encabezados y los colores de la hoja
 
 test('el reporte del día cambia entre Tabla 1 y Tabla 2 con iconos junto al período', () => {
     const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
+    const appJs = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
     expect(html).toContain('cambiarTablaReporteDia(1)');
     expect(html).toContain('cambiarTablaReporteDia(2)');
-    expect(html).toContain('/inventario/t2/reporte?desde=');
+    expect(appJs).toContain('/inventario/t2/reporte?desde=');
     expect(html).toContain('aria-label="Tabla del reporte"');
-    expect(html).toContain('vistaReporteTabla2');
+    expect(html + appJs).toContain('vistaReporteTabla2');
 });
 
 test('Tabla 2 abre kárdex, lupas, platos y descarga manual en un modal', () => {
@@ -118,8 +119,9 @@ test('Tabla 2 abre kárdex, lupas, platos y descarga manual en un modal', () => 
     expect(tabla2).toContain("iniciarEdicionMovimientoTabla2(item.insumo, 'conteo')");
     expect(tabla2).toContain('abrirRecetasDeInsumoTabla2(item.insumo)');
     expect(tabla2).not.toContain('aria-labelledby="t2-detalle-titulo">');
-    expect(html).toContain("movimientos: 'Kárdex'");
-    expect(html).toContain("ventas: 'Descargas'");
+    const appJs = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
+    expect(appJs).toContain("movimientos: 'Kárdex'");
+    expect(appJs).toContain("ventas: 'Descargas'");
     expect(html).toContain('lineasRecetaDeInsumoTabla2');
 });
 

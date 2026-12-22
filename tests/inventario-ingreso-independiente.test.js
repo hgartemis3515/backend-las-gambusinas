@@ -4,7 +4,7 @@ const vm = require('vm');
 const { armarLibro } = require('../src/utils/inventarioLibro');
 const { boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
 const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
-const code = html.slice(html.indexOf('function inventarioApp()'), html.lastIndexOf('</script>'));
+const code = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const fechaIngreso = '2026-11-18T12:00:00-05:00';
 const input = (v) => ({ value: String(v), dataset: {}, style: { setProperty: jest.fn() } });

@@ -4,7 +4,7 @@ const vm = require('vm');
 const { armarLibro } = require('../src/utils/inventarioLibro');
 const { boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
 const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
-const code = html.slice(html.indexOf('function inventarioApp()'), html.lastIndexOf('</script>'));
+const code = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const mov = (rubro, cantidad, fecha, tipoProducto = 'crudo', motivo = 'Ingreso inicial') => ({ rubro, cantidad, fecha, tipoProducto, motivo, clase: 'ingreso' });
 function escenario(movimientos = [], ventas = [], dia = '2026-11-18') {

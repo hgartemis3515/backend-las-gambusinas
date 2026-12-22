@@ -57,6 +57,8 @@ class CosmosSearch {
       comandas: [],
       bouchers: []
     };
+    this.dataReady = false;
+    this._dataPromise = null;
     
     // Elementos DOM
     this.triggerEl = null;
@@ -71,7 +73,6 @@ class CosmosSearch {
   init() {
     this.createModal();
     this.bindEvents();
-    this.loadData();
   }
   
   // ==========================================
@@ -336,6 +337,7 @@ class CosmosSearch {
     } else {
       this.search();
     }
+    this.ensureData().then(() => this.refrescarResultadosVisibles());
     
     // Focus en el input
     this.inputEl?.focus();
@@ -395,6 +397,7 @@ class CosmosSearch {
     if (!this.query) {
       this.renderDefaultResults();
     }
+    this.ensureData().then(() => this.refrescarResultadosVisibles());
   }
   
   close() {
@@ -413,9 +416,37 @@ class CosmosSearch {
   // LOAD DATA
   // ==========================================
   
+  ensureData() {
+    if (this.dataReady) return Promise.resolve();
+    if (!this._dataPromise) {
+      this._dataPromise = this.loadData().then(() => {
+        this.dataReady = true;
+      });
+    }
+    return this._dataPromise;
+  }
+
+  refrescarResultadosVisibles() {
+    if (!this.isOpen) return;
+    if (!this.query.trim()) this.renderDefaultResults();
+    else this.search();
+  }
+
+  renderCargando() {
+    if (!this.listEl) return;
+    this.listEl.innerHTML = `
+      <div class="cosmos-command-empty">
+        <div class="cosmos-command-empty-icon">🔍</div>
+        <p class="cosmos-command-empty-text">Cargando búsqueda…</p>
+        <p class="cosmos-command-empty-hint">Los datos se piden al abrir esta paleta</p>
+      </div>
+    `;
+  }
+
   async loadData() {
     try {
-      // Intentar cargar datos desde la API
+      // Mismos endpoints y mismo filtro en el cliente que antes.
+      // Solo cambia el momento: se piden al abrir Ctrl+K, no al entrar a la pantalla.
       const [platos, mesas, clientes, comandas, bouchers] = await Promise.all([
         this.fetchData('/api/platos?limit=50'),
         this.fetchData('/api/mesas'),
@@ -454,6 +485,12 @@ class CosmosSearch {
   // ==========================================
   
   search() {
+    if (!this.dataReady) {
+      this.ensureData();
+      if (this.query.trim()) this.renderCargando();
+      else this.renderDefaultResults();
+      return;
+    }
     if (!this.query.trim()) {
       this.renderDefaultResults();
       return;
@@ -621,6 +658,10 @@ class CosmosSearch {
   // ==========================================
   
   renderDefaultResults() {
+    if (!this.dataReady) {
+      this.renderCargando();
+      return;
+    }
     // Acciones rápidas según categoría activa
     const categoryActions = {
       comandas: [

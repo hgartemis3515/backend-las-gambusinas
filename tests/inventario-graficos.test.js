@@ -5,7 +5,7 @@ const { armarLibro } = require('../src/utils/inventarioLibro');
 const { boundsDiaOperativo } = require('../src/utils/diaOperativoRestaurante');
 
 const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
-const code = html.slice(html.indexOf('function inventarioApp()'), html.lastIndexOf('</script>'));
+const code = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function crearApp(globals = {}) {

@@ -3,7 +3,7 @@ const path = require('path');
 const vm = require('vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
-const code = html.slice(html.indexOf('function inventarioApp()'), html.lastIndexOf('</script>'));
+const code = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
 
 function crearApp() {
     const storage = { getItem: () => null };

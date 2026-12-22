@@ -8,7 +8,7 @@ const { partirSalida } = require('../src/utils/inventarioSalidaVentas');
 const InventarioRelaciones = require('../public/assets/js/inventarioRelaciones');
 
 const html = fs.readFileSync(path.join(__dirname, '../public/inventario.html'), 'utf8');
-const factoryCode = html.slice(html.indexOf('function inventarioApp()'), html.lastIndexOf('</script>'));
+const factoryCode = fs.readFileSync(path.join(__dirname, '../public/assets/js/inventarioApp.js'), 'utf8');
 
 function crearApp(store = {}, window = {}) {
     const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
