@@ -984,16 +984,22 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <!-- Total -->
  <td class="px-3 py-2.5 text-sm text-gold font-semibold text-right">
  <template x-if="row.tipo === 'grupo'">
+ <span class="inline-flex flex-col items-end gap-0.5">
  <span class="inline-flex items-center justify-end gap-1.5 flex-wrap">
  <span x-text="'S/. ' + row.totalAgrupado.toFixed(2)"></span>
  <span x-show="textoPagoParcialGrupo(row.comandas)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-text="textoPagoParcialGrupo(row.comandas)"></span>
  </span>
+ <span x-show="desgloseAdelantoGrupo(row.comandas)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-html="htmlLineaAdelantoCorta(desgloseAdelantoGrupo(row.comandas))"></span>
+ </span>
  <span x-show="getMontoDescuentoGrupo(row) > 0" class="block text-[9px] text-[#e74c3c] font-semibold" x-text="'-' + getMontoDescuentoGrupo(row).toFixed(2)"></span>
  </template>
  <template x-if="row.tipo === 'individual'">
+ <span class="inline-flex flex-col items-end gap-0.5">
  <span class="inline-flex items-center justify-end gap-1.5 flex-wrap">
  <span :class="row.comanda?.eliminada ? 'precio-comanda-anulada' : ''" x-text="'S/. ' + Number(totalNetoComanda(row.comanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(row.comanda)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-text="textoPagoParcialComanda(row.comanda)"></span>
+ </span>
+ <span x-show="desgloseAdelantoComanda(row.comanda)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-html="htmlLineaAdelantoCorta(desgloseAdelantoComanda(row.comanda))"></span>
  </span>
  <span x-show="comandaTieneDescuentoFront(row.comanda)" class="block text-[9px] text-[#e74c3c] font-semibold" x-text="'-' + montoDescuentoMostrar(row.comanda).toFixed(2)"></span>
  </template>
@@ -1127,9 +1133,12 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  </td>
  <!-- Total -->
  <td class="px-3 py-2 text-sm text-gold/80 text-right">
+ <span class="inline-flex flex-col items-end gap-0.5">
  <span class="inline-flex items-center justify-end gap-1.5 flex-wrap">
  <span :class="comanda.eliminada ? 'precio-comanda-anulada' : ''" x-text="'S/. ' + Number(totalNetoComanda(comanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(comanda)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-text="textoPagoParcialComanda(comanda)"></span>
+ </span>
+ <span x-show="desgloseAdelantoComanda(comanda)" class="text-[10px] font-semibold text-white tabular-nums whitespace-nowrap" x-html="htmlLineaAdelantoCorta(desgloseAdelantoComanda(comanda))"></span>
  </span>
  <span x-show="comandaTieneDescuentoFront(comanda)" class="block text-[9px] text-[#e74c3c] font-semibold" x-text="'-' + montoDescuentoMostrar(comanda).toFixed(2)"></span>
  </td>
@@ -1570,6 +1579,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
     <span x-show="textoPagoParcialComanda(selectedComanda)" class="text-base font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(selectedComanda)"></span>
     </span>
    </div>
+   <div x-show="desgloseAdelantoComanda(selectedComanda)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(selectedComanda))"></div>
   </div>
  </div>
 
@@ -1663,7 +1673,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
      </div>
      <div>
        <p class="text-[10px] text-[#5a5a7a]">Adelanto / seña</p>
-       <p class="font-medium text-xs" x-text="labelAdelantoReserva(selectedComanda?.reserva?.pagoAdelantado)"></p>
+       <p class="font-medium text-xs text-[#c39bd3]" x-text="labelAdelantoReserva(selectedComanda?.reserva?.pagoAdelantado)"></p>
      </div>
      <div>
        <p class="text-[10px] text-[#5a5a7a]">Método de pago</p>
@@ -1933,6 +1943,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span :class="selectedComanda?.eliminada ? 'precio-comanda-anulada' : ''" x-text="'S/. ' + Number(totalNetoComanda(selectedComanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(selectedComanda)" class="text-xs font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(selectedComanda)"></span>
  </span>
+ <div x-show="desgloseAdelantoComanda(selectedComanda)" class="mt-1 font-normal" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(selectedComanda))"></div>
  </td>
  <td colspan="3"></td>
  <td class="px-3 py-3 text-center" x-show="!ocultarTiempoEntrega">
@@ -2194,6 +2205,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
      <span x-show="textoPagoParcialComanda(comanda)" class="text-sm font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(comanda)"></span>
      </span>
     </div>
+    <div x-show="desgloseAdelantoComanda(comanda)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(comanda))"></div>
    </div>
   </template>
   <div class="vb-total flex justify-between items-center">
@@ -2203,6 +2215,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
    <span x-show="textoPagoParcialGrupo(selectedGrupo?.comandas)" class="text-base font-semibold text-white tabular-nums" x-text="textoPagoParcialGrupo(selectedGrupo?.comandas)"></span>
    </span>
   </div>
+  <div x-show="desgloseAdelantoGrupo(selectedGrupo?.comandas)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoGrupo(selectedGrupo?.comandas))"></div>
   </div>
  </div>
 
@@ -2403,6 +2416,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   <span x-text="'S/. ' + Number(totalNetoComanda(comanda)).toFixed(2)"></span>
   <span x-show="textoPagoParcialComanda(comanda)" class="ml-2 text-xs font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(comanda)"></span>
  </p>
+ <div x-show="desgloseAdelantoComanda(comanda)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(comanda))"></div>
  </div>
  </div>
 
@@ -2431,7 +2445,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
      </div>
      <div>
        <p class="text-[10px] text-[#5a5a7a]">Adelanto / seña</p>
-       <p class="font-medium text-xs" x-text="labelAdelantoReserva(comanda.reserva?.pagoAdelantado)"></p>
+       <p class="font-medium text-xs text-[#c39bd3]" x-text="labelAdelantoReserva(comanda.reserva?.pagoAdelantado)"></p>
      </div>
    </div>
  </div>
@@ -2673,6 +2687,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span x-text="'S/. ' + Number(totalNetoComanda(comanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(comanda)" class="text-xs font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(comanda)"></span>
  </span>
+ <div x-show="desgloseAdelantoComanda(comanda)" class="mt-1 font-normal" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(comanda))"></div>
  </td>
  <td colspan="3"></td>
  <td class="px-3 py-3 text-center" x-show="!ocultarTiempoEntrega">
@@ -2815,6 +2830,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span x-show="textoPagoParcialGrupo(selectedGrupo?.comandas)" class="text-base font-semibold text-white tabular-nums" x-text="textoPagoParcialGrupo(selectedGrupo?.comandas)"></span>
  </span>
  </div>
+ <div x-show="desgloseAdelantoGrupo(selectedGrupo?.comandas)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoGrupo(selectedGrupo?.comandas))"></div>
  </div>
 
  </div>
@@ -2999,7 +3015,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
      </div>
      <div>
        <p class="text-[10px] text-[#5a5a7a]">Adelanto / seña</p>
-       <p class="font-medium text-xs" x-text="labelAdelantoReserva(editComanda?.reserva?.pagoAdelantado)"></p>
+       <p class="font-medium text-xs text-[#c39bd3]" x-text="labelAdelantoReserva(editComanda?.reserva?.pagoAdelantado)"></p>
      </div>
      <div>
        <p class="text-[10px] text-[#5a5a7a]">Método de pago</p>
@@ -3137,6 +3153,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <td class="px-3 py-3 text-right text-xs text-[#5a5a7a]" x-text="(editPlatos || []).filter(p => !p.eliminado).reduce((s, i) => s + (i.cantidad || 1), 0) + ' platos'"></td>
  <td class="px-3 py-3 text-right font-bold text-lg" :class="editComanda?.eliminada ? 'precio-comanda-anulada' : 'text-[#d4af37]'" x-text="'S/. ' + Number(totalPieEditar()).toFixed(2)"></td>
  <td colspan="4"></td>
+ </tr>
+ <tr x-show="desgloseAdelantoComanda(editComanda)" class="bg-[#12121a]">
+ <td class="px-4 py-2" colspan="8" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(editComanda))"></td>
  </tr>
  </tfoot>
  </table>
@@ -3791,6 +3810,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span x-text="'S/. ' + Number(totalNetoComanda(comanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(comanda)" class="text-[10px] font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(comanda)"></span>
  </span>
+ <span x-show="desgloseAdelantoComanda(comanda)" class="text-[10px] font-semibold text-white tabular-nums" x-html="htmlLineaAdelantoCorta(desgloseAdelantoComanda(comanda))"></span>
  <button @click="openEditModal(comanda)" class="px-3 py-1.5 bg-gold/20 text-gold border border-gold/40 rounded-lg text-xs font-medium hover:bg-gold/30 transition flex items-center gap-1">
  <span>✏️</span> Editar
  </button>
@@ -3882,6 +3902,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span x-text="'S/. ' + Number(totalNetoComanda(comanda)).toFixed(2)"></span>
  <span x-show="textoPagoParcialComanda(comanda)" class="text-[10px] font-semibold text-white tabular-nums" x-text="textoPagoParcialComanda(comanda)"></span>
  </span>
+ <div x-show="desgloseAdelantoComanda(comanda)" class="mt-1 font-normal" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoComanda(comanda))"></div>
  </td>
  <td colspan="3"></td>
  </tr>
@@ -3991,6 +4012,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
  <span x-show="textoPagoParcialGrupo(editGrupo?.comandas)" class="text-base font-semibold text-white tabular-nums" x-text="textoPagoParcialGrupo(editGrupo?.comandas)"></span>
  </span>
  </div>
+ <div x-show="desgloseAdelantoGrupo(editGrupo?.comandas)" x-html="htmlDesgloseAdelantoLargo(desgloseAdelantoGrupo(editGrupo?.comandas))"></div>
  </div>
  </div>
 
@@ -5738,6 +5760,17 @@ this.socket.on('reportes:comanda-eliminada', () => this.scheduleRefreshVentasTot
       if ((!normalizada.pagoOmitido || !normalizada.pagoOmitido.motivo) && prev.pagoOmitido?.motivo) {
         normalizada.pagoOmitido = prev.pagoOmitido;
       }
+      if (normalizada.cobrado == null && prev.cobrado != null) {
+        normalizada.cobrado = prev.cobrado;
+      }
+      if (!normalizada.adelantoReserva && prev.adelantoReserva) {
+        normalizada.adelantoReserva = prev.adelantoReserva;
+      }
+      if (normalizada.reserva && !normalizada.reserva.pagoAdelantado && prev.reserva?.pagoAdelantado) {
+        normalizada.reserva.pagoAdelantado = prev.reserva.pagoAdelantado;
+      } else if (!normalizada.reserva && prev.reserva?.pagoAdelantado) {
+        normalizada.reserva = prev.reserva;
+      }
     }
     if (!(normalizada.items || []).length && (prev.items || []).length) {
       normalizada.items = prev.items;
@@ -6738,8 +6771,29 @@ this.scheduleRefreshVentasTotales();
  fechaCocinaProgramada: raw.fechaCocinaProgramada || null,
  procesandoPor: raw.procesandoPor || null,
  procesadoPor: raw.procesadoPor || null,
+ cobrado: raw.cobrado == null || raw.cobrado === '' ? null : Math.round((Number(raw.cobrado) || 0) * 100) / 100,
+ adelantoReserva: raw.adelantoReserva || null,
  reserva: this.normalizarReservaComanda(raw)
  };
+ if (!out.reserva && out.adelantoReserva) {
+   out.reserva = {
+     _id: raw.origenReserva?._id || raw.origenReserva || null,
+     fechaReserva: null,
+     fechaCocina: raw.fechaCocinaProgramada || null,
+     creadoEn: raw.createdAt || null,
+     clienteNombre: raw.clienteNombre || null,
+     clienteTelefono: null,
+     numPersonas: null,
+     tiempoEspera: null,
+     estado: null,
+     metodoPago: null,
+     notas: null,
+     pagoAdelantado: out.adelantoReserva,
+     cocineroEncargado: null
+   };
+ } else if (out.reserva && !out.reserva.pagoAdelantado && out.adelantoReserva) {
+   out.reserva.pagoAdelantado = out.adelantoReserva;
+ }
  this.refrescarCocinerosResumen(out);
  return out;
  },
@@ -8759,6 +8813,8 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
  total: detalle.total,
  totalCalculado: detalle.totalCalculado,
  totalSinDescuento: detalle.totalSinDescuento,
+ cobrado: detalle.cobrado,
+ adelantoReserva: detalle.adelantoReserva || null,
  createdAt: detalle.createdAt,
  tiempoEnEspera: detalle.tiempoEnEspera,
  tiempoRecoger: detalle.tiempoRecoger,
@@ -9630,8 +9686,95 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
 
  fmtMontoPagoParcial(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100;
-  if (Math.abs(v - Math.round(v)) < 0.005) return String(Math.round(v));
   return v.toFixed(2);
+ },
+ pagoAdelantadoVisible(c) {
+  const pa = c?.adelantoReserva;
+  if (!pa || pa.activo === false) return null;
+  if ((Number(pa.montoPagado) || 0) <= 0.009) return null;
+  return pa;
+ },
+ separarAdelantoDeCobrado(cobrado, adelanto, total) {
+  let c = Math.round((Number(cobrado) || 0) * 100) / 100;
+  const a = Math.round((Number(adelanto) || 0) * 100) / 100;
+  const t = Math.round((Number(total) || 0) * 100) / 100;
+  if (a > 0 && c + a > t + 0.009) {
+    c = Math.max(0, Math.round((c - Math.min(a, c + a - t)) * 100) / 100);
+  }
+  return c;
+ },
+ desgloseAdelantoComanda(c) {
+  if (!c) return null;
+  const pa = this.pagoAdelantadoVisible(c);
+  if (!pa) return null;
+  const monto = Math.round((Number(pa.montoPagado) || 0) * 100) / 100;
+  const estado = String(pa.estadoTicket || '').toLowerCase();
+  const adelanto = estado === 'aprobado' ? monto : 0;
+  const porCobrar = (estado !== 'aprobado' && estado !== 'rechazado') ? monto : 0;
+  if (adelanto <= 0 && porCobrar <= 0) return null;
+  const total = Math.round((Number(this.totalNetoComanda(c)) || 0) * 100) / 100;
+  const cobrado = this.separarAdelantoDeCobrado(c.cobrado == null ? 0 : c.cobrado, adelanto, total);
+  return {
+    cobrado,
+    adelanto,
+    porCobrar,
+    adelantoMostrar: adelanto > 0 ? adelanto : porCobrar,
+    pagado: Math.round((cobrado + adelanto) * 100) / 100,
+    total
+  };
+ },
+ desgloseAdelantoGrupo(comandas) {
+  let cobrado = 0;
+  let adelanto = 0;
+  let porCobrar = 0;
+  let hay = false;
+  for (const c of comandas || []) {
+    const d = this.desgloseAdelantoComanda(c);
+    if (d) {
+      hay = true;
+      cobrado += d.cobrado;
+      adelanto += d.adelanto;
+      porCobrar += d.porCobrar;
+    } else {
+      cobrado += Number(c?.cobrado) || 0;
+    }
+  }
+  if (!hay) return null;
+  cobrado = Math.round(cobrado * 100) / 100;
+  adelanto = Math.round(adelanto * 100) / 100;
+  porCobrar = Math.round(porCobrar * 100) / 100;
+  return {
+    cobrado,
+    adelanto,
+    porCobrar,
+    adelantoMostrar: adelanto > 0 ? adelanto : porCobrar,
+    pagado: Math.round((cobrado + adelanto) * 100) / 100
+  };
+ },
+ htmlLineaAdelantoCorta(d) {
+  if (!d) return '';
+  const cob = this.fmtMontoPagoParcial(d.cobrado);
+  const ade = this.fmtMontoPagoParcial(d.adelantoMostrar);
+  const soloPendiente = d.porCobrar > 0 && !(d.adelanto > 0);
+  const nota = soloPendiente ? ' por cobrar' : '';
+  let html = '<span>' + cob + ' + </span><span style="color:#c39bd3;font-weight:700">' + ade + nota + '</span>';
+  if (!soloPendiente) html += '<span> = ' + this.fmtMontoPagoParcial(d.pagado) + '</span>';
+  return html;
+ },
+ htmlDesgloseAdelantoLargo(d) {
+  if (!d) return '';
+  const fila = (label, valor, morado) =>
+    '<div class="flex justify-between gap-4 text-xs"><span class="text-[#a0a0b8]">' + label + '</span>'
+    + '<span class="tabular-nums font-semibold" style="color:' + (morado ? '#c39bd3' : '#ffffff') + '">S/. ' + valor + '</span></div>';
+  let html = '<div class="mt-2 space-y-0.5 text-left">';
+  html += fila('Total cobrado', this.fmtMontoPagoParcial(d.cobrado), false);
+  const nota = (d.porCobrar > 0 && !(d.adelanto > 0)) ? ' por cobrar' : '';
+  html += fila('Adelanto' + nota, this.fmtMontoPagoParcial(d.adelantoMostrar), true);
+  if (!(d.porCobrar > 0 && !(d.adelanto > 0))) {
+    html += fila('Total pagado', this.fmtMontoPagoParcial(d.pagado), false);
+  }
+  html += '</div>';
+  return html;
  },
  subtotalItemComanda(i) {
   if (!i) return 0;
@@ -9649,8 +9792,10 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
     .filter((i) => String(i.estado || '').toLowerCase() === 'pagado')
     .reduce((s, i) => s + this.subtotalItemComanda(i), 0);
   let adelanto = 0;
-  const pa = c.reserva?.pagoAdelantado;
-  if (pa && pa.activo !== false) adelanto = Number(pa.montoPagado) || 0;
+  const pa = c.adelantoReserva;
+  if (pa && pa.activo !== false && String(pa.estadoTicket || '').toLowerCase() === 'aprobado') {
+    adelanto = Number(pa.montoPagado) || 0;
+  }
   const pagado = Math.round((pagadoPlatos + adelanto) * 100) / 100;
   if (pagado <= 0.009) return null;
   const pendiente = Math.max(0, Math.round((total - pagado) * 100) / 100);
@@ -9658,6 +9803,7 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
   return { pagado, pendiente };
  },
  textoPagoParcialComanda(c) {
+  if (this.desgloseAdelantoComanda(c)) return '';
   const r = this.resumenPagoParcialComanda(c);
   if (!r) return '';
   return '-' + this.fmtMontoPagoParcial(r.pagado) + ' → ' + this.fmtMontoPagoParcial(r.pendiente);
@@ -9677,6 +9823,7 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
   return { pagado: Math.round(pagado * 100) / 100, pendiente: Math.round(pendiente * 100) / 100 };
  },
  textoPagoParcialGrupo(comandas) {
+  if (this.desgloseAdelantoGrupo(comandas)) return '';
   const r = this.resumenPagoParcialGrupo(comandas);
   if (!r) return '';
   return '-' + this.fmtMontoPagoParcial(r.pagado) + ' → ' + this.fmtMontoPagoParcial(r.pendiente);
@@ -10639,7 +10786,9 @@ horaPrimera: grupo.comandas.length > 0 && grupo.comandas[grupo.comandas.length -
      origenReserva: c?.origenReserva || null,
      programadaPorReserva: !!c?.programadaPorReserva,
      fechaCocinaProgramada: c?.fechaCocinaProgramada || null,
-     origenCreacion: c?.origenCreacion || null
+     origenCreacion: c?.origenCreacion || null,
+     cobrado: c?.cobrado == null ? null : c.cobrado,
+     adelantoReserva: c?.adelantoReserva || null
    };
  },
  estadoReservaLabel(estado) {

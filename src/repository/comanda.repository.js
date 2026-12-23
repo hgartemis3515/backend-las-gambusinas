@@ -757,6 +757,8 @@ const listarComanda = async (incluirEliminadas = false, usarProyeccion = true, i
     const elapsedMs = Date.now() - startTime;
     console.log(`✅ [FASE A1] listarComanda: ${dataProcesada.length} comandas en ${elapsedMs}ms`);
     await enrichComandasMozoNombre(dataProcesada);
+    const { adjuntarCobradoYAdelanto } = require('../utils/cobradoVisibleComanda');
+    await adjuntarCobradoYAdelanto(dataProcesada);
     return dataProcesada;
   } catch (error) {
     console.error("❌ Error al listar la comanda:", error);

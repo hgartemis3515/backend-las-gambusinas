@@ -677,8 +677,11 @@ router.get('/comanda/:id', async (req, res) => {
         
         // Asegurar que los platos estén populados
         const comandasConPlatos = await ensurePlatosPopulated([comanda]);
+        const detalle = comandasConPlatos[0] || comanda;
+        const { adjuntarCobradoYAdelanto } = require('../utils/cobradoVisibleComanda');
+        await adjuntarCobradoYAdelanto([detalle]);
         
-        res.json(comandasConPlatos[0] || comanda);
+        res.json(detalle);
     } catch (error) {
         logger.error('Error al obtener comanda por ID', {
             id,

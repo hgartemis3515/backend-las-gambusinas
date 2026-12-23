@@ -1,6 +1,6 @@
 # Plan: adelanto visible en comandas.html
 
-**Estado:** plan. Sin cambios de código hasta aprobarlo.  
+**Estado:** implementado.  
 **Pantalla:** `public/comandas.html`  
 **Caso mirado:** mesa 39, Casa Cores, 22/12/2026. La columna Total muestra `S/. 548.00 -100 → 372`.
 
