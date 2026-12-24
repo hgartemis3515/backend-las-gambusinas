@@ -59,7 +59,7 @@ function saboresPorUnidadDeCatalogo(catalogo) {
 function expandirSlotsOp(vars) {
   const slots = [];
   (Array.isArray(vars) ? vars : []).forEach((v) => {
-    const q = Math.max(0, Math.min(99, Number(v?.cantidad) || 0));
+    const q = Math.max(0, Math.min(1000, Number(v?.cantidad) || 0));
     for (let i = 0; i < q; i += 1) slots.push({ ...v, cantidad: 1 });
   });
   return slots;

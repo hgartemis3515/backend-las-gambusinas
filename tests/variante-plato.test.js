@@ -233,6 +233,17 @@ describe('OP pachamanca combos', () => {
     expect(partes[0].linea.nombreCocinaPedido).toBe('PACH. 2S Pollo - Res');
   });
 
+  test('misma combinación ×135 conserva cantidad', () => {
+    const partes = partirLineaPorVariante({
+      complementosSeleccionados: [
+        { grupo: 'Sabores', opcion: 'Pollo', cantidad: 1 },
+        { grupo: 'Sabores', opcion: 'Res', cantidad: 1 },
+      ],
+    }, catalogoPacha2, 135);
+    expect(partes).toHaveLength(1);
+    expect(partes[0].cantidad).toBe(135);
+  });
+
   test('lee 3 sabores del nombre si no hay campo', () => {
     const cat = {
       nombre: 'Pachamanca 3 sabores',
