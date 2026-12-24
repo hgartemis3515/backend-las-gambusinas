@@ -4,7 +4,7 @@
  */
 
 const { Queue } = require('bullmq');
-const { generarPdfA4 } = require('../print/pdfA4');
+const { generarPdfHojaA4 } = require('../print/pdfHojaA4');
 const Comprobante = require('../models/comprobante.model');
 const { obtenerConexion, redisHabilitado } = require('./queues');
 
@@ -41,7 +41,7 @@ async function procesarNotificacion(job) {
     if (datos.comprobanteId) {
         const doc = await Comprobante.findById(datos.comprobanteId).lean();
         if (doc) {
-            pdf = await generarPdfA4(doc);
+            pdf = await generarPdfHojaA4(doc);
             datos.tipo = datos.tipo || doc.tipo;
             datos.serie = datos.serie || doc.serie;
             datos.numero = datos.numero || doc.numero;

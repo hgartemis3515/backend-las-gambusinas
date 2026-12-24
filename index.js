@@ -1,4 +1,5 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+require('./src/utils/jwtSecret').abortarSiFaltaJwt();
 const { whenConnected } = require('./src/database/database');
 const express = require('express');
 const compression = require('compression');
@@ -426,6 +427,7 @@ app.use('/sounds/alertas', express.static(path.join(__dirname, 'public', 'sounds
 const cacheDia = (res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); };
 app.use('/uploads/mensajes', express.static(path.join(__dirname, 'uploads', 'mensajes'), { setHeaders: cacheDia }));
 app.use('/uploads/categorias', express.static(path.join(__dirname, 'uploads', 'categorias'), { setHeaders: cacheDia }));
+app.use('/uploads/caja', express.static(process.env.FACTURACION_CAJA_DIR || path.join(__dirname, 'uploads', 'caja'), { setHeaders: cacheDia }));
 app.use('/uploads/noticias', express.static(path.join(__dirname, 'uploads', 'noticias'), {
   setHeaders(res) {
     res.setHeader('Cache-Control', 'public, max-age=86400');

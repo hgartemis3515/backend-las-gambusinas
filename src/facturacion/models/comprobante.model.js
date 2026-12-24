@@ -220,6 +220,8 @@ const comprobanteSchema = new Schema({
         fechaLimite: { type: Date, required: true },
         ticket: { type: String, default: null },
         jobId: { type: String, default: null },
+        resumenEnCurso: { type: Boolean, default: false },
+        resumenEnCursoDesde: { type: Date, default: null },
         dependeDe: { type: Schema.Types.ObjectId, ref: 'Comprobante', default: null },
         baja: {
             estado: { type: String, enum: ['ACEPTADA', 'RECHAZADA', null], default: null },

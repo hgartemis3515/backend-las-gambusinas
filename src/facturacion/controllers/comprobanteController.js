@@ -9,6 +9,18 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { adminAuth } = require('../../middleware/adminAuth');
+const {
+    PERMISOS_CAJA,
+    exigirPermisoCaja,
+    exigirEmisorPropio,
+    rucDelUsuario,
+    rucFichaDelUsuario,
+    rucDeLectura,
+    assertDocDelUsuario,
+    seccionesDelUsuario,
+    permisosCajaDelUsuario,
+    exigirRegistroCaja,
+} = require('../services/accesoCaja');
 const Comprobante = require('../models/comprobante.model');
 const { emitir } = require('../services/emisionService');
 const motorTributario = require('../services/motorTributario');
@@ -37,7 +49,15 @@ function responderError(res, err) {
     res.status(status).json({ message: err.message, codigo: err.codigo || err.name });
 }
 
-router.post('/facturacion/cotizar', adminAuth, async (req, res) => {
+router.get('/facturacion/secciones', adminAuth, async (req, res) => {
+    try {
+        res.json({ secciones: await seccionesDelUsuario(req) });
+    } catch (err) {
+        responderError(res, err);
+    }
+});
+
+router.post('/facturacion/cotizar', adminAuth, exigirPermisoCaja(['caja-cobro', 'caja-comprobantes']), async (req, res) => {
     try {
         const cfg = await obtenerConfiguracionFiscal();
         const calculo = motorTributario.calcular({
@@ -58,7 +78,7 @@ router.post('/facturacion/cotizar', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/padron/:tipo/:numero', adminAuth, async (req, res) => {
+router.get('/facturacion/padron/:tipo/:numero', adminAuth, exigirPermisoCaja(['caja-cobro', 'caja-comprobantes', 'caja-catalogo']), async (req, res) => {
     try {
         res.json(await consultarPadron(req.params.tipo, req.params.numero));
     } catch (err) {
@@ -66,11 +86,13 @@ router.get('/facturacion/padron/:tipo/:numero', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/comprobantes/:id/pdf', adminAuth, async (req, res) => {
+router.get('/facturacion/comprobantes/:id/pdf', adminAuth, exigirPermisoCaja(['caja-comprobantes', 'caja-cobro']), async (req, res) => {
     try {
-        const doc = await cargarComprobante(req.params.id);
-        const { generarPdfA4 } = require('../print/pdfA4');
-        const pdf = await generarPdfA4(doc);
+        const doc = await cargarComprobante(req.params.id, req);
+        const formato = String(req.query.formato || '').toLowerCase();
+        const pdf = formato === 'a4'
+            ? await require('../print/pdfHojaA4').generarPdfHojaA4(doc)
+            : await require('../print/pdfA4').generarPdfA4(doc);
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="${doc.idCompleto}.pdf"`);
         res.send(pdf);
@@ -79,9 +101,9 @@ router.get('/facturacion/comprobantes/:id/pdf', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/comprobantes/:id/xml', adminAuth, async (req, res) => {
+router.get('/facturacion/comprobantes/:id/xml', adminAuth, exigirPermisoCaja(['caja-comprobantes', 'caja-cobro']), async (req, res) => {
     try {
-        const doc = await cargarComprobante(req.params.id);
+        const doc = await cargarComprobante(req.params.id, req);
         if (!doc.xml?.ruta || !fs.existsSync(doc.xml.ruta)) return res.status(404).json({ message: 'XML aún no firmado', codigo: 'SIN_XML' });
         res.download(doc.xml.ruta, `${doc.idCompleto}.xml`);
     } catch (err) {
@@ -89,9 +111,9 @@ router.get('/facturacion/comprobantes/:id/xml', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/comprobantes/:id/cdr', adminAuth, async (req, res) => {
+router.get('/facturacion/comprobantes/:id/cdr', adminAuth, exigirPermisoCaja(['caja-comprobantes', 'caja-cobro']), async (req, res) => {
     try {
-        const doc = await cargarComprobante(req.params.id);
+        const doc = await cargarComprobante(req.params.id, req);
         if (!doc.cdr?.ruta || !fs.existsSync(doc.cdr.ruta)) return res.status(404).json({ message: 'CDR aún no recibido', codigo: 'SIN_CDR' });
         res.download(doc.cdr.ruta, `${doc.idCompleto}-cdr.xml`);
     } catch (err) {
@@ -99,7 +121,7 @@ router.get('/facturacion/comprobantes/:id/cdr', adminAuth, async (req, res) => {
     }
 });
 
-async function cargarComprobante(id) {
+async function cargarComprobante(id, req) {
     if (!mongoose.isValidObjectId(id)) {
         const err = new Error('ID inválido');
         err.statusCode = 400;
@@ -111,44 +133,49 @@ async function cargarComprobante(id) {
         err.statusCode = 404;
         throw err;
     }
+    if (req) await assertDocDelUsuario(doc, req);
     return doc;
 }
 
 /** Tickets de cocina que ya tienen boleta o factura vigente. El cobro de cocina no entra aquí. */
-router.get('/facturacion/tickets-facturados', adminAuth, async (req, res) => {
+router.get('/facturacion/tickets-facturados', adminAuth, exigirPermisoCaja(['caja-cobro', 'caja-comprobantes']), async (req, res) => {
     try {
-        const ids = await Comprobante.distinct('origen.ticket', {
+        const fichaRuc = await rucFichaDelUsuario(req);
+        const filtro = {
             'origen.ticket': { $ne: null },
             estado: { $nin: ['RECHAZADO', 'ANULADO_NC', 'DE_BAJA'] },
-        });
+        };
+        if (fichaRuc) filtro.ruc = fichaRuc;
+        const ids = await Comprobante.distinct('origen.ticket', filtro);
         res.json({ ids: ids.filter(Boolean).map(String) });
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.post('/facturacion/comprobantes', adminAuth, async (req, res) => {
+router.post('/facturacion/comprobantes', adminAuth, exigirPermisoCaja(['caja-cobro', 'caja-comprobantes']), exigirRegistroCaja('ventas'), exigirEmisorPropio, async (req, res) => {
     try {
         const cajero = req.admin?.name || req.admin?.nombre || req.admin?.id || null;
-        const resultado = await emitir({ ...req.body, cajero: cajero || req.body.cajero || null });
+        const cargos = Array.isArray(req.body.cargos)
+            ? req.body.cargos.filter((c) => !(req.body.modo && c && c.tipo === 'propina'))
+            : req.body.cargos;
+        const resultado = await emitir({ ...req.body, cargos, cajero: cajero || req.body.cajero || null });
         res.status(201).json(resultado);
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.get('/facturacion/comprobantes/:id', adminAuth, async (req, res) => {
+router.get('/facturacion/comprobantes/:id', adminAuth, exigirPermisoCaja('caja-comprobantes'), async (req, res) => {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'ID inválido' });
-        const doc = await Comprobante.findById(req.params.id).lean();
-        if (!doc) return res.status(404).json({ message: 'Comprobante no encontrado' });
+        const doc = await cargarComprobante(req.params.id, req);
         res.json(doc);
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.post('/facturacion/precuenta', adminAuth, async (req, res) => {
+router.post('/facturacion/precuenta', adminAuth, exigirPermisoCaja('caja-cobro'), async (req, res) => {
     try {
         const cfg = await obtenerConfiguracionFiscal();
         const ticket = construirPreCuenta({
@@ -166,9 +193,12 @@ router.post('/facturacion/precuenta', adminAuth, async (req, res) => {
     }
 });
 
-router.post('/facturacion/comprobantes/:id/canjear', adminAuth, async (req, res) => {
+router.post('/facturacion/comprobantes/:id/canjear', adminAuth, exigirPermisoCaja('caja-comprobantes'), exigirEmisorPropio, async (req, res) => {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'ID inválido' });
+        const boleta = await Comprobante.findById(req.params.id).lean();
+        if (!boleta) return res.status(404).json({ message: 'Comprobante no encontrado' });
+        await assertDocDelUsuario(boleta, req);
         const cajero = req.admin?.name || req.admin?.id || null;
         const resultado = await canjearBoletaPorFactura({ ...req.body, boletaId: req.params.id, cajero });
         res.status(201).json(resultado);
@@ -177,27 +207,27 @@ router.post('/facturacion/comprobantes/:id/canjear', adminAuth, async (req, res)
     }
 });
 
-router.get('/facturacion/sire/rvie', adminAuth, async (req, res) => {
+router.get('/facturacion/sire/rvie', adminAuth, exigirPermisoCaja('caja-contabilidad'), async (req, res) => {
     try {
         const anio = Number(req.query.anio);
         const mes = Number(req.query.mes);
         if (!anio || mes < 1 || mes > 12) return res.status(400).json({ message: 'Indique anio y mes' });
-        const cfg = await obtenerConfiguracionFiscal();
+        const ruc = rucDeLectura(await rucDelUsuario(req), 'emisor');
         const inicio = new Date(`${anio}-${String(mes).padStart(2, '0')}-01T00:00:00-05:00`);
         const finMes = mes === 12 ? 1 : mes + 1;
         const finAnio = mes === 12 ? anio + 1 : anio;
         const fin = new Date(`${finAnio}-${String(finMes).padStart(2, '0')}-01T00:00:00-05:00`);
-        const docs = await Comprobante.find({ ruc: cfg.emisor.ruc, fechaEmision: { $gte: inicio, $lt: fin } }).lean();
-        res.json(generarRvie(docs, { ruc: cfg.emisor.ruc, anio, mes }));
+        const docs = await Comprobante.find({ ruc, fechaEmision: { $gte: inicio, $lt: fin } }).lean();
+        res.json(generarRvie(docs, { ruc, anio, mes }));
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.post('/facturacion/auditoria/correlativos', adminAuth, async (req, res) => {
+router.post('/facturacion/auditoria/correlativos', adminAuth, exigirPermisoCaja('caja-inicio'), async (req, res) => {
     try {
-        const cfg = await obtenerConfiguracionFiscal();
-        const series = await auditarSeries(Comprobante, { ruc: cfg.emisor.ruc });
+        const ruc = rucDeLectura(await rucDelUsuario(req), 'emisor');
+        const series = await auditarSeries(Comprobante, { ruc });
         if (series.length > 0 && global.io) global.io.emit('comprobante:gap', { series });
         res.json({ series, alerta: series.length > 0 });
     } catch (err) {
@@ -205,12 +235,12 @@ router.post('/facturacion/auditoria/correlativos', adminAuth, async (req, res) =
     }
 });
 
-router.post('/facturacion/contingencia', adminAuth, async (req, res) => {
+router.post('/facturacion/contingencia', adminAuth, exigirPermisoCaja('caja-comprobantes'), exigirEmisorPropio, async (req, res) => {
     try {
-        const cfg = await obtenerConfiguracionFiscal();
+        const info = await rucDelUsuario(req);
         const doc = await registrarContingencia({
             ...req.body,
-            ruc: req.body.ruc || cfg.emisor.ruc,
+            ruc: info.filtrar ? info.ruc : info.emisor,
             registradoPor: req.admin?.name || null,
         });
         res.status(201).json(doc);
@@ -219,12 +249,13 @@ router.post('/facturacion/contingencia', adminAuth, async (req, res) => {
     }
 });
 
-router.post('/facturacion/contingencia/resumen', adminAuth, async (req, res) => {
+router.post('/facturacion/contingencia/resumen', adminAuth, exigirPermisoCaja('caja-comprobantes'), exigirEmisorPropio, async (req, res) => {
     try {
         const { declararContingencia } = require('../services/contingenciaSunat');
         const cfg = await obtenerConfiguracionFiscal();
+        const info = await rucDelUsuario(req);
         const resultado = await declararContingencia({
-            ruc: req.body.ruc || cfg.emisor.ruc,
+            ruc: info.filtrar ? info.ruc : info.emisor,
             emisor: cfg.emisor,
             tasaIgv: cfg.tasaIgv,
         });
@@ -234,17 +265,17 @@ router.post('/facturacion/contingencia/resumen', adminAuth, async (req, res) => 
     }
 });
 
-router.post('/facturacion/series', adminAuth, async (req, res) => {
+router.post('/facturacion/series', adminAuth, exigirPermisoCaja('caja-administracion'), exigirEmisorPropio, async (req, res) => {
     try {
-        const cfg = await obtenerConfiguracionFiscal();
-        const serie = await asegurarSerie({ ...req.body, ruc: req.body.ruc || cfg.emisor.ruc });
+        const info = await rucDelUsuario(req);
+        const serie = await asegurarSerie({ ...req.body, ruc: info.filtrar ? info.ruc : info.emisor });
         res.status(201).json(serie);
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.post('/facturacion/autorizar-supervisor', adminAuth, async (req, res) => {
+router.post('/facturacion/autorizar-supervisor', adminAuth, exigirPermisoCaja(['caja-cobro', 'caja-caja', 'caja-comprobantes']), async (req, res) => {
     try {
         const resultado = await autorizarSupervisor({
             pin: req.body.pin,
@@ -258,7 +289,7 @@ router.post('/facturacion/autorizar-supervisor', adminAuth, async (req, res) => 
     }
 });
 
-router.get('/facturacion/mesas/:id/consumo', adminAuth, async (req, res) => {
+router.get('/facturacion/mesas/:id/consumo', adminAuth, exigirPermisoCaja('caja-cobro'), async (req, res) => {
     try {
         const comandas = await Comanda.find({
             mesas: req.params.id,
@@ -286,15 +317,22 @@ router.get('/facturacion/mesas/:id/consumo', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/series', adminAuth, async (req, res) => {
+router.get('/facturacion/series', adminAuth, exigirPermisoCaja(PERMISOS_CAJA), async (req, res) => {
     try {
-        const cfg = await obtenerConfiguracionFiscal();
-        const series = await SerieComprobante.find({ ruc: cfg.emisor.ruc }).sort({ serie: 1 }).lean();
+        const ruc = rucDeLectura(await rucDelUsuario(req), 'emisor');
+        const series = await SerieComprobante.find({ ruc }).sort({ serie: 1 }).lean();
         res.json(series);
     } catch (err) {
         responderError(res, err);
     }
 });
+
+async function puedeVerMetadatosCertificado(req) {
+    if (req.admin?.rol === 'admin') return true;
+    const caja = await permisosCajaDelUsuario(req);
+    if (caja.length === 0) return true;
+    return caja.includes('caja-administracion');
+}
 
 function leerCertificado() {
     const ruta = process.env.CERT_PATH;
@@ -307,7 +345,7 @@ function leerCertificado() {
     return { presente: true, legible: true, vence, dias: Math.floor((vence.getTime() - Date.now()) / 86400000) };
 }
 
-router.get('/facturacion/catalogos/:nombre', adminAuth, async (req, res) => {
+router.get('/facturacion/catalogos/:nombre', adminAuth, exigirPermisoCaja(['caja-comprobantes', 'caja-cobro']), async (req, res) => {
     try {
         const data = await leerCatalogo(req.params.nombre);
         if (!data) return res.status(404).json({ message: 'Catálogo no existe' });
@@ -317,21 +355,28 @@ router.get('/facturacion/catalogos/:nombre', adminAuth, async (req, res) => {
     }
 });
 
-router.get('/facturacion/configuracion', adminAuth, async (req, res) => {
+router.get('/facturacion/configuracion', adminAuth, exigirPermisoCaja(PERMISOS_CAJA), async (req, res) => {
     try {
+        const info = await rucDelUsuario(req);
+        if (info.ajeno) {
+            return res.status(403).json({ message: 'No puede operar con el emisor configurado', codigo: 'RUC_AJENO' });
+        }
         const cfg = await obtenerConfiguracionFiscal();
-        res.json({
+        const cuerpo = {
             ...cfg,
             ambiente: process.env.SUNAT_AMBIENTE || 'beta',
-            certificado: leerCertificado(),
-            faltantesEnvioProduccion: faltantesEnvioProduccion(process.env, cfg.series),
-        });
+        };
+        if (await puedeVerMetadatosCertificado(req)) {
+            cuerpo.certificado = leerCertificado();
+            cuerpo.faltantesEnvioProduccion = faltantesEnvioProduccion(process.env, cfg.series);
+        }
+        res.json(cuerpo);
     } catch (err) {
         responderError(res, err);
     }
 });
 
-router.post('/facturacion/configuracion', adminAuth, async (req, res) => {
+router.post('/facturacion/configuracion', adminAuth, exigirPermisoCaja('caja-administracion'), exigirEmisorPropio, async (req, res) => {
     try {
         await autorizarSupervisor({
             pin: req.body.pin,

@@ -13,6 +13,8 @@ const os = require('os');
 const path = require('path');
 
 const EMISOR = { ruc: '20131312955', razonSocial: 'LAS GAMBUSINAS SAC' };
+const CPE_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cpe-sunat-'));
+process.env.FACTURACION_CPE_DIR = CPE_TMP;
 
 function memoria() {
     const map = new Map();

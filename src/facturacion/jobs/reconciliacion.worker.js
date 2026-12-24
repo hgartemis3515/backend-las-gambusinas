@@ -30,6 +30,8 @@ function candidatos(docs, ahora = new Date()) {
  * @param {{ proveedor: { emitir: Function, consultarTicket: Function }, guardar: Function, notificar?: Function }} deps
  */
 async function reconciliar(docs, deps) {
+    const { assertSunatBeta } = require('../services/configuracionFiscal');
+    assertSunatBeta();
     const lista = candidatos(docs);
     const resultados = [];
     for (const doc of lista) {

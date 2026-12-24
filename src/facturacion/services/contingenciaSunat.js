@@ -8,6 +8,7 @@ const { firmarXml } = require('./firmaService');
 const { reservarEnvio } = require('./correlativoEnvio');
 const { xmlResumen, fechaLima } = require('./resumenDiario');
 const SunatDirecto = require('../providers/sunatDirecto');
+const { assertSunatBeta } = require('./configuracionFiscal');
 
 /** @param {Object} doc @param {number} tasa */
 function lineaTalonario(doc, tasa) {
@@ -33,6 +34,7 @@ function lineaTalonario(doc, tasa) {
  * @param {Object} [deps]
  */
 async function declararContingencia(solicitud, deps = {}) {
+    assertSunatBeta();
     const Modelo = deps.Modelo || Contingencia;
     const pendientes = await Modelo.find({ ruc: solicitud.ruc, estado: 'REGISTRADO' });
     if (!pendientes.length) return { enviados: 0, lotes: [] };
@@ -70,6 +72,7 @@ async function declararContingencia(solicitud, deps = {}) {
  * @param {{ consultarTicket: Function, Modelo?: import('mongoose').Model }} deps
  */
 async function cerrarTicketsContingencia(deps) {
+    assertSunatBeta();
     const Modelo = deps.Modelo || Contingencia;
     const pendientes = await Modelo.find({ estado: 'ENVIADO', ticketSunat: { $nin: [null, ''] } });
     const porTicket = new Map();

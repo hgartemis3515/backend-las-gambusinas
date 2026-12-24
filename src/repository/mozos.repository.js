@@ -6,6 +6,13 @@ const path = require('path');
 const { normalizarPinCocina, esPinCocinaValido } = require('../utils/pinCocina');
 const { sanitizarColorPerfil } = require('../utils/colorPerfilMozo');
 const { rolPrincipalDeSeleccion } = require('../utils/rolPrincipalUsuario');
+const { hashClaveWeb, esHashScrypt } = require('../utils/claveWeb');
+
+function passwordWebGuardada(valor) {
+    if (valor == null || valor === '') return valor;
+    const texto = String(valor);
+    return esHashScrypt(texto) ? texto : hashClaveWeb(texto);
+}
 
 function escapeRegex(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -20,6 +27,7 @@ const listarMozos = async () => {
 }
 
 const crearMozo = async (data) => {
+    if (data && Object.prototype.hasOwnProperty.call(data, 'ruc')) delete data.ruc;
     if (data.pinAcceso !== undefined) {
         const pin = normalizarPinCocina(data.pinAcceso);
         data.pinAcceso = esPinCocinaValido(pin) ? pin : '';
@@ -32,6 +40,9 @@ const crearMozo = async (data) => {
     }
     if (Array.isArray(data.roles) && data.roles.length) {
         data.rol = rolPrincipalDeSeleccion(data.roles, data.rol || 'mozos');
+    }
+    if (data.passwordWeb !== undefined && data.passwordWeb !== '') {
+        data.passwordWeb = passwordWebGuardada(data.passwordWeb);
     }
     await mozos.create(data);
     const todoslosmozos = await listarMozos();
@@ -75,7 +86,7 @@ const actualizarMozo = async (id, newData) => {
         if (newData.nombres !== undefined) mozo.nombres = newData.nombres;
         if (newData.apellidos !== undefined) mozo.apellidos = newData.apellidos;
         if (newData.name !== undefined) mozo.name = newData.name;
-        if (newData.DNI !== undefined) mozo.DNI = newData.DNI;
+        if (newData.DNI !== undefined && String(newData.DNI).trim() !== '') mozo.DNI = newData.DNI;
         if (newData.phoneNumber !== undefined) mozo.phoneNumber = newData.phoneNumber;
         if (newData.fotoUrl !== undefined) mozo.fotoUrl = newData.fotoUrl;
         if (newData.colorPerfil !== undefined) {
@@ -92,12 +103,24 @@ const actualizarMozo = async (id, newData) => {
         if (newData.direccion !== undefined) mozo.direccion = newData.direccion;
         if (newData.contactoEmergenciaNombre !== undefined) mozo.contactoEmergenciaNombre = newData.contactoEmergenciaNombre;
         if (newData.contactoEmergenciaTelefono !== undefined) mozo.contactoEmergenciaTelefono = newData.contactoEmergenciaTelefono;
-        if (newData.pinAcceso !== undefined) {
+        if (newData.borrarPinAcceso === true) {
+            mozo.pinAcceso = '';
+        } else if (newData.pinAcceso !== undefined && String(newData.pinAcceso).trim() !== '') {
             const pin = normalizarPinCocina(newData.pinAcceso);
-            mozo.pinAcceso = esPinCocinaValido(pin) ? pin : '';
+            if (esPinCocinaValido(pin)) mozo.pinAcceso = pin;
         }
         if (newData.usuarioWeb !== undefined) mozo.usuarioWeb = newData.usuarioWeb;
-        if (newData.passwordWeb !== undefined && newData.passwordWeb !== '') mozo.passwordWeb = newData.passwordWeb;
+        if (newData.borrarPasswordWeb === true) {
+            mozo.passwordWeb = '';
+        } else if (newData.passwordWeb !== undefined && newData.passwordWeb !== '') {
+            mozo.passwordWeb = passwordWebGuardada(newData.passwordWeb);
+        }
+        if (newData.borrarPushToken === true) {
+            mozo.pushToken = '';
+            mozo.pushDeviceId = '';
+        } else if (newData.pushToken !== undefined && String(newData.pushToken).trim() !== '') {
+            mozo.pushToken = newData.pushToken;
+        }
         if (Array.isArray(newData.roles) && newData.roles.length) {
             mozo.rol = rolPrincipalDeSeleccion(newData.roles, newData.rol || mozo.rol || 'mozos');
         } else if (newData.rol !== undefined) {
@@ -164,6 +187,30 @@ const borrarMozo = async (id) => {
  * Si el mozo tiene pinAcceso no vacío en BD, también acepta ese PIN (p. ej. app cocina).
  * La clave universal (6, 7 u 8 dígitos) abre la sesión de ese usuario en panel, cocina y mozos.
  */
+/** Login aditivo de caja: acepta passwordWeb si el usuario la cambió. No lo usan mozos ni cocina. */
+const autenticarPasswordWeb = async (name, secretRaw) => {
+    const nameClean = String(name || '').trim().replace(/\s+/g, ' ');
+    const secretStr = String(secretRaw == null ? '' : secretRaw);
+    if (!nameClean || !secretStr) return null;
+    const escapedFull = escapeRegex(nameClean);
+    const candidatos = await mozos.find({
+        $or: [
+            { name: new RegExp(`^${escapedFull.replace(/\s+/g, '\\s+')}$`, 'i') },
+            { usuarioWeb: new RegExp(`^${escapedFull}$`, 'i') },
+        ],
+    }).lean();
+    const { verificarClaveWeb, esHashScrypt, hashClaveWeb } = require('../utils/claveWeb');
+    const hallado = candidatos.find((m) => m.passwordWeb && verificarClaveWeb(m.passwordWeb, secretStr)) || null;
+    if (hallado && hallado.passwordWeb && !esHashScrypt(hallado.passwordWeb)) {
+        const hashed = hashClaveWeb(secretStr);
+        try {
+            await mozos.findByIdAndUpdate(hallado._id, { passwordWeb: hashed });
+            hallado.passwordWeb = hashed;
+        } catch (_) { /* el login sigue aunque el rehash falle */ }
+    }
+    return hallado;
+};
+
 const autenticarMozo = async (name, secretRaw) => {
     try {
         const normalizeName = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -402,6 +449,7 @@ module.exports = {
     actualizarMozo,
     borrarMozo,
     autenticarMozo,
+    autenticarPasswordWeb,
     inicializarUsuarioAdmin,
     importarMozosDesdeJSON
 };

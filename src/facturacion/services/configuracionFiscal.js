@@ -76,6 +76,9 @@ function armarConfiguracionFiscal(cfg = {}, env = process.env) {
         afectacionCortesia: env.FACTURACION_AFECTACION_CORTESIA || '15',
         padronTasaEspecial: env.FACTURACION_PADRON_TASA_ESPECIAL === '01',
         listoParaEmitir: esRucValido(emisor.ruc) && Boolean(emisor.razonSocial),
+        modoEnvio: ['firmar', 'enviar', 'guardar'].includes(cfg.facturacionCaja?.modoEnvio)
+            ? cfg.facturacionCaja.modoEnvio
+            : 'enviar',
     };
 }
 
@@ -85,6 +88,14 @@ function destinoProduccion(env = process.env) {
     const url = texto(env.SUNAT_BILL_SERVICE_URL);
     if (url) return url.startsWith('https://e-factura.sunat.gob.pe/');
     return env.SUNAT_AMBIENTE === 'produccion';
+}
+
+function assertSunatBeta(env = process.env) {
+    if (!destinoProduccion(env)) return;
+    const err = new Error('SUNAT solo está habilitado en beta');
+    err.codigo = 'SUNAT_SOLO_BETA';
+    err.statusCode = 422;
+    throw err;
 }
 
 /**
@@ -128,5 +139,6 @@ module.exports = {
     invalidarConfiguracionFiscal,
     faltantesEnvioProduccion,
     destinoProduccion,
+    assertSunatBeta,
     URL_PRODUCCION,
 };

@@ -1139,6 +1139,16 @@ const configuracionSistemaSchema = new mongoose.Schema({
     pinsAutorizacionOrdenUnicoUso: {
         type: [String],
         default: []
+    },
+    /** Opciones de caja (régimen, stock, precio mínimo, modo de envío, logos). Aditivo. */
+    facturacionCaja: {
+        regimen: { type: String, default: '' },
+        modoEnvio: { type: String, default: 'enviar' },
+        reglasStock: {
+            restringir: { type: Boolean, default: false }
+        },
+        precioMinimo: { type: Boolean, default: false },
+        logos: { type: mongoose.Schema.Types.Mixed, default: () => ({}) }
     }
 }, {
     timestamps: true,

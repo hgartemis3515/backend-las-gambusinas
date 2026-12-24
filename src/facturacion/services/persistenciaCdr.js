@@ -36,7 +36,7 @@ function guardarCdr(doc, base64, sufijo = '') {
     }
     const dir = doc.xml?.ruta
         ? path.dirname(doc.xml.ruta)
-        : path.join(process.cwd(), 'uploads', 'cpe', doc.ruc || 'sin-ruc');
+        : path.join(raizCpe(), doc.ruc || 'sin-ruc');
     return escribirArchivo(dir, `${doc.idCompleto || 'lote'}${sufijo}.xml`, xml);
 }
 
@@ -46,8 +46,12 @@ function guardarCdr(doc, base64, sufijo = '') {
  * @param {string} xml
  * @returns {string}
  */
+function raizCpe() {
+    return process.env.FACTURACION_CPE_DIR || path.join(process.cwd(), 'uploads', 'cpe');
+}
+
 function guardarXmlLote(ruc, nombreSinExtension, xml) {
-    const dir = path.join(process.cwd(), 'uploads', 'cpe', ruc || 'sin-ruc', 'lotes');
+    const dir = path.join(raizCpe(), ruc || 'sin-ruc', 'lotes');
     return escribirArchivo(dir, `${nombreSinExtension}.xml`, xml);
 }
 

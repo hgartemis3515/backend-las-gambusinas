@@ -129,7 +129,7 @@ tailwind.config = {
                     :class="(colorHexUi(m.colorPerfil) || colorHexUi(m.colorLetraPerfil)) ? 'px-1.5 py-0.5 rounded' : ''"
                     :style="estiloNombreUsuarioLista(m)"
                     x-text="m.nombre"></span>
-                  <span x-show="m.pinAcceso" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400" title="Clave App Cocina">🔒</span>
+                  <span x-show="m.hasPinCocina" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400" title="Clave App Cocina">🔒</span>
                 </div>
               </td>
               <td class="px-4 py-3 text-txt-secondary" x-text="m.dni || '—'"></td>
@@ -275,7 +275,10 @@ tailwind.config = {
             @input="formUsuario.claveCocina = String($event.target.value || '').replace(/\D/g, '').slice(0, 8)"
             placeholder="••••••"
             class="w-full bg-bg-sidebar border border-[rgba(212,175,55,0.25)] rounded-lg px-4 py-2.5 text-sm focus:border-gold focus:outline-none font-mono tracking-[0.35em]">
-          <p class="text-[11px] text-txt-muted mt-1">Bloquea y desbloquea las tablas KDS y tickets en pantallas táctiles. Vacío = sin bloqueo.</p>
+          <p class="text-[11px] text-txt-muted mt-1">Bloquea y desbloquea las tablas KDS y tickets en pantallas táctiles. Dejar el campo vacío conserva el PIN. Para quitarlo, marque la casilla.</p>
+          <label class="text-[11px] text-txt-muted mt-1 flex items-center gap-2" x-show="formUsuario._id">
+            <input type="checkbox" x-model="formUsuario.borrarPinAcceso"> Quitar PIN de cocina
+          </label>
         </div>
         <div>
           <label class="text-xs text-txt-secondary mb-1 block">Color de perfil</label>
@@ -978,7 +981,8 @@ function usuariosApp() {
         dni: m.dni || m.DNI?.toString() || '',
         telefono: m.telefono || m.phoneNumber?.toString() || '',
         email: m.email || '',
-        claveCocina: String(m.pinAcceso || '').replace(/\D/g, '').slice(0, 8),
+        claveCocina: '',
+        borrarPinAcceso: false,
         roles: rolesUsuario,
         activo: m.activo !== false,
         foto: fotoServidor,
@@ -1081,7 +1085,6 @@ function usuariosApp() {
         DNI: parseInt(this.formUsuario.dni, 10) || 0,
         phoneNumber: parseInt(telDigits, 10) || 0,
         email: this.formUsuario.email || '',
-        pinAcceso: claveCocina,
         roles: this.formUsuario.roles,
         rol: this.rolPrincipalDeSeleccion(this.formUsuario.roles),
         activo: this.formUsuario.activo,
@@ -1089,6 +1092,8 @@ function usuariosApp() {
         colorPerfil: this.colorHexUi(this.formUsuario.colorPerfil),
         colorLetraPerfil: this.colorHexUi(this.formUsuario.colorLetraPerfil)
       };
+      if (claveCocina) body.pinAcceso = claveCocina;
+      if (isEdit && this.formUsuario.borrarPinAcceso) body.borrarPinAcceso = true;
       
       const fotoPreview = this.formUsuario.fotoPreview;
       if (fotoPreview) {

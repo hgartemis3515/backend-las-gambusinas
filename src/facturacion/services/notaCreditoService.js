@@ -13,9 +13,10 @@ const { calcular } = require('./motorTributario');
 const { ESTADO_COMPROBANTE, MOTIVO_NOTA_CREDITO } = require('../constants/catalogosSunat');
 
 const MOTIVOS = new Set(Object.values(MOTIVO_NOTA_CREDITO));
-const COMPLETOS = new Set(['01', '02', '06']);
-const PARCIALES = new Set(['04', '05', '07', '09']);
+const COMPLETOS = new Set(['01', '02', '03', '06']);
+const PARCIALES = new Set(['04', '05', '07', '08', '09']);
 const ANULAN_ORIGEN = new Set(['01', '02', '06']);
+const PROHIBIDOS_BOLETA = new Set(['04', '05', '08']);
 const MAX_NOMBRE_NC = 1000;
 const BLOQUEADOS = new Set([
     ESTADO_COMPROBANTE.RECHAZADO,
@@ -49,6 +50,17 @@ function validarMotivo(codigo) {
 
 /** @param {Object} origen @param {string} motivo @param {Object} solicitud */
 function cuerpoNota(origen, motivo, solicitud) {
+    if (origen.tipo === '03' && PROHIBIDOS_BOLETA.has(motivo)) {
+        throw new ErrorNota(`El motivo ${motivo} no aplica a una boleta`, 'MOTIVO_BOLETA');
+    }
+    if (motivo === '03') {
+        const items = (origen.items || []).map((item) => {
+            const cambio = (solicitud.lineas || []).find((linea) => Number(linea.orden) === Number(item.orden));
+            if (!cambio?.descripcion) return item;
+            return { ...item, descripcion: String(cambio.descripcion).trim() };
+        });
+        return { items, totales: origen.totales, leyendas: origen.leyendas || [], descuentoGlobal: origen.descuentoGlobal || null };
+    }
     if (COMPLETOS.has(motivo)) {
         return { items: origen.items, totales: origen.totales, leyendas: origen.leyendas || [], descuentoGlobal: origen.descuentoGlobal || null };
     }
@@ -79,7 +91,8 @@ function cuerpoNota(origen, motivo, solicitud) {
         if (!(monto > 0) || monto >= Number(origen.totales.importeTotal)) {
             throw new ErrorNota('El monto de la nota debe ser mayor que 0 y menor que el original', 'MONTO_NOTA');
         }
-        itemsEntrada = [{ descripcion: motivo === '04' ? 'Descuento global' : 'Disminución de valor', cantidad: 1, precioUnitario: monto, unidad: 'NIU' }];
+        const descripcion = motivo === '04' ? 'Descuento global' : motivo === '08' ? 'Bonificación' : 'Disminución de valor';
+        itemsEntrada = [{ descripcion, cantidad: 1, precioUnitario: monto, unidad: 'NIU' }];
     }
     const calc = calcular({
         tipoComprobante: '07',
@@ -104,6 +117,10 @@ function validarNombreReceptorNc(receptor) {
 }
 
 async function emitirNotaCredito(solicitud, deps = {}) {
+    const { assertSunatBeta } = require('./configuracionFiscal');
+    try { assertSunatBeta(); } catch (err) {
+        throw new ErrorNota(err.message, err.codigo, err.statusCode);
+    }
     const motivoCodigo = validarMotivo(solicitud.motivoCodigo);
     if (!solicitud.sustento || String(solicitud.sustento).trim().length < 3) {
         throw new ErrorNota('El sustento es obligatorio', 'SUSTENTO_REQUERIDO');

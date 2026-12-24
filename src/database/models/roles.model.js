@@ -79,7 +79,21 @@ const PERMISOS_FUNDAMENTALES = {
     'enviar-anuncios': { nombre: 'Enviar Anuncios', grupo: 'Mensajería', descripcion: 'Enviar broadcasts/anuncios a roles o todos' },
     'gestionar-canales-mensajes': { nombre: 'Gestionar Canales de Mensajes', grupo: 'Mensajería', descripcion: 'Crear, editar y archivar canales; asignar miembros' },
     'forzar-prioridad-mensajes': { nombre: 'Forzar Prioridad de Mensajes', grupo: 'Mensajería', descripcion: 'Asignar prioridad urgente o critica a mensajes' },
-    'ver-mensajes-todos': { nombre: 'Ver Todos los Mensajes', grupo: 'Mensajería', descripcion: 'Supervisión: ver hilos de todo el personal (compliance)' }
+    'ver-mensajes-todos': { nombre: 'Ver Todos los Mensajes', grupo: 'Mensajería', descripcion: 'Supervisión: ver hilos de todo el personal (compliance)' },
+
+    // Caja / facturación: un permiso por grupo del menú
+    'caja-inicio': { nombre: 'Caja: inicio', grupo: 'Caja', descripcion: 'Dashboard, notificaciones y alertas' },
+    'caja-cobro': { nombre: 'Caja: cobro', grupo: 'Caja', descripcion: 'Punto de venta' },
+    'caja-comprobantes': { nombre: 'Caja: comprobantes', grupo: 'Caja', descripcion: 'Ver y emitir comprobantes, resumen diario y contingencia' },
+    'caja-guias': { nombre: 'Caja: guías', grupo: 'Caja', descripcion: 'Guías de remisión y empresas de transporte' },
+    'caja-caja': { nombre: 'Caja: caja', grupo: 'Caja', descripcion: 'Caja chica y turnos' },
+    'caja-cobranzas': { nombre: 'Caja: cobranzas', grupo: 'Caja', descripcion: 'Cuentas por cobrar y por pagar' },
+    'caja-compras': { nombre: 'Caja: compras', grupo: 'Caja', descripcion: 'Compras y proveedores' },
+    'caja-catalogo': { nombre: 'Caja: catálogo', grupo: 'Caja', descripcion: 'Clientes, productos, categorías, unidades, kardex y tienda' },
+    'caja-reportes': { nombre: 'Caja: reportes', grupo: 'Caja', descripcion: 'Rankings y consolidado' },
+    'caja-contabilidad': { nombre: 'Caja: contabilidad', grupo: 'Caja', descripcion: 'Libros, detallados y SIRE' },
+    'caja-administracion': { nombre: 'Caja: administración', grupo: 'Caja', descripcion: 'Empresa, series, perfil, usuarios, sucursales, bancos y condiciones de pago' },
+    'caja-proveedor': { nombre: 'Caja: proveedor', grupo: 'Caja', descripcion: 'Administración del proveedor del sistema' }
 };
 
 // Reglas fundamentales disponibles

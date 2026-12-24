@@ -5,6 +5,8 @@
 
 const comprobanteRoutes = require('./controllers/comprobanteController');
 const operacionRoutes = require('./controllers/operacionController');
+const cajaT2Routes = require('./controllers/cajaT2Controller');
+const cajaT2bRoutes = require('./controllers/cajaT2bController');
 const { iniciarWorkerFirmarEnviar } = require('./jobs/firmarEnviar.worker');
 const { iniciarWorkerReconciliacion } = require('./jobs/reconciliacion.worker');
 const { iniciarWorkerAuditoriaGaps } = require('./jobs/auditoriaGaps.worker');
@@ -18,6 +20,8 @@ const { redisHabilitado } = require('./jobs/queues');
 function montarFacturacion(app, logger = console) {
     app.use('/api', comprobanteRoutes);
     app.use('/api', operacionRoutes);
+    app.use('/api', cajaT2Routes);
+    app.use('/api', cajaT2bRoutes);
     const emisionActiva = process.env.FACTURACION_HABILITADA === 'true';
     if (emisionActiva && process.env.FACTURACION_WORKER !== 'false' && redisHabilitado()) {
         iniciarWorkerFirmarEnviar({ logger });

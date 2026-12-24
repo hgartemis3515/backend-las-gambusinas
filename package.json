@@ -73,6 +73,7 @@
 		"preflight:cert": "node scripts/preflightCertificadoReal.js",
 		"prueba:duplicado": "node scripts/reenviarFacturaDuplicada.js",
 		"test:sunat:beta": "node scripts/probarEnvioSunatBeta.js",
+		"sunat:cobertura": "node scripts/coberturaMatrizSunat.js",
 		"seed:fiscal": "node scripts/seedConfiguracionFiscal.js",
 		"t2:proveedores": "node scripts/proveedores-tabla2.js",
 		"mongo:caja": "docker compose --profile caja up -d mongodb-caja mongo-init",
@@ -80,6 +81,9 @@
 	},
 	"jest": {
 		"testEnvironment": "node",
+		"setupFiles": [
+			"<rootDir>/tests/setupJwt.js"
+		],
 		"testMatch": [
 			"**/tests/**/*.test.js"
 		],

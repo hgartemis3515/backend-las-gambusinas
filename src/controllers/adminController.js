@@ -117,13 +117,18 @@ router.post('/admin/auth', async (req, res) => {
         }
         
         const passwordDigits = String(password).replace(/\D/g, '');
-        if (passwordDigits.length < 6) {
-            return res.status(400).json({ error: 'Contraseña inválida' });
+        let mozo = null;
+        if (passwordDigits.length >= 6) {
+            mozo = await autenticarMozo(username, passwordDigits);
         }
-
-        const mozo = await autenticarMozo(username, passwordDigits);
-        
         if (!mozo) {
+            const { autenticarPasswordWeb } = require('../repository/mozos.repository');
+            mozo = await autenticarPasswordWeb(username, password);
+        }
+        if (!mozo) {
+            if (passwordDigits.length < 6 && String(password).length < 6) {
+                return res.status(400).json({ error: 'Contraseña inválida' });
+            }
             return res.status(401).json({ error: 'Credenciales incorrectas' });
         }
         

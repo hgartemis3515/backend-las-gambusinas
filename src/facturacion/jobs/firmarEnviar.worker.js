@@ -46,6 +46,8 @@ function interpretarCdr(cdr) {
  * @param {{Modelo?: import('mongoose').Model, proveedor?: import('../providers/ProveedorFiscal'), notificar?: Function}} [deps]
  */
 async function procesarFirmarEnviar(job, deps = {}) {
+    const { assertSunatBeta } = require('../services/configuracionFiscal');
+    assertSunatBeta();
     const Modelo = deps.Modelo || Comprobante;
     const proveedor = deps.proveedor || obtenerProveedorFiscal();
     const notificar = deps.notificar || notificarSocket;

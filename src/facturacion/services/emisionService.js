@@ -16,7 +16,7 @@ const SerieComprobante = require('../models/serieComprobante.model');
 const motorTributario = require('./motorTributario');
 const { validarCliente, esRucValido } = require('./validacionCliente');
 const { reservarCorrelativo, asegurarSerie } = require('./serieService');
-const { obtenerConfiguracionFiscal } = require('./configuracionFiscal');
+const { obtenerConfiguracionFiscal, assertSunatBeta } = require('./configuracionFiscal');
 const { encolarFirmarEnviar } = require('../jobs/queues');
 const { construir, nombreArchivo, partesLima } = require('./ublBuilder');
 const { firmarXml, codigoQr } = require('./firmaService');
@@ -86,7 +86,25 @@ async function emitir(solicitud, deps = {}) {
         throw new ErrorEmision('Solo se emiten Facturas (01) y Boletas (03) desde el POS', 'TIPO_INVALIDO');
     }
 
+    const modos = ['firmar', 'enviar', 'guardar'];
+    if (solicitud.modo != null && !modos.includes(solicitud.modo)) {
+        throw new ErrorEmision('Modo de emisión inválido', 'MODO_INVALIDO');
+    }
+
     const cfg = await obtenerConfig();
+    const modo = modos.includes(solicitud.modo) ? solicitud.modo : (modos.includes(cfg.modoEnvio) ? cfg.modoEnvio : 'enviar');
+    if (modo === 'enviar') {
+        try { assertSunatBeta(); } catch (err) {
+            throw new ErrorEmision(err.message, err.codigo, err.statusCode);
+        }
+    }
+    if (modo === 'firmar' && !deps.firmar && !process.env.CERT_PATH) {
+        throw new ErrorEmision('No hay certificado para firmar', 'CERTIFICADO_AUSENTE');
+    }
+    const cargos = modo === 'enviar' && solicitud.modo == null
+        ? solicitud.cargos
+        : (solicitud.cargos || []).filter((c) => c && c.tipo !== 'propina');
+
     if (!esRucValido(cfg.emisor.ruc) || !cfg.emisor.razonSocial) {
         throw new ErrorEmision('Configure RUC y razón social del emisor antes de facturar', 'EMISOR_NO_CONFIGURADO', 500);
     }
@@ -96,7 +114,7 @@ async function emitir(solicitud, deps = {}) {
         tipoComprobante: tipo,
         items: solicitud.items,
         descuentoGlobal: solicitud.descuentoGlobal,
-        cargos: solicitud.cargos,
+        cargos,
         formaPago: solicitud.formaPago,
         pagos: solicitud.pagos,
         config: {
@@ -174,11 +192,12 @@ async function emitir(solicitud, deps = {}) {
             auditoria: [{ accion: 'EMITIDO_LOCAL', usuario, fecha: fechaEmision, detalle: { terminal: solicitud.terminal || null } }],
         };
         const firmar = deps.firmar || firmarLocal;
-        const firma = await firmar(borrador);
+        const firma = modo === 'guardar' ? null : await firmar(borrador);
         if (firma) {
             borrador.hash = firma.hash;
             borrador.xml = firma.xml;
             qr = firma.qr;
+            if (modo === 'firmar') borrador.estado = ESTADO_COMPROBANTE.FIRMADO;
         }
         const [creado] = await Modelo.create([borrador], session ? { session } : {});
         doc = creado;
@@ -198,11 +217,15 @@ async function emitir(solicitud, deps = {}) {
         throw err;
     }
 
-    const cola = await encolar(doc);
-    const actualizacion = cola.encolado
-        ? { 'envio.jobId': cola.jobId }
-        : { 'envio.ultimoError': `No encolado: ${cola.motivo}` };
-    Modelo.updateOne({ _id: doc._id }, { $set: actualizacion }).catch(() => {});
+    const cola = (modo === 'enviar')
+        ? await encolar(doc)
+        : { encolado: false, motivo: modo === 'guardar' ? 'SOLO_GUARDAR' : 'SOLO_FIRMA' };
+    if (modo === 'enviar') {
+        const actualizacion = cola.encolado
+            ? { 'envio.jobId': cola.jobId }
+            : { 'envio.ultimoError': `No encolado: ${cola.motivo}` };
+        Modelo.updateOne({ _id: doc._id }, { $set: actualizacion }).catch(() => {});
+    }
 
     let impresion = null;
     const destino = solicitud.imprimir === false ? null : (() => {

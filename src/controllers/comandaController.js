@@ -69,7 +69,8 @@ const { adminAuth, checkPermission } = require('../middleware/adminAuth');
 
 // Autenticación JWT para endpoints legacy que aún no usan adminAuth
 const jwtLib = require('jsonwebtoken');
-const JWT_SECRET_LEGACY = process.env.JWT_SECRET || 'las-gambusinas-admin-secret-key-2024';
+const { exigirJwtSecret } = require('../utils/jwtSecret');
+const JWT_SECRET_LEGACY = exigirJwtSecret();
 
 // Determina si el solicitante (según token JWT del header Authorization) tiene
 // privilegios de supervisor en cocina (rol supervisor/admin o permisos

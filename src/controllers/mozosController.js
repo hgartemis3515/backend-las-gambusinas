@@ -7,6 +7,7 @@ const logger = require("../utils/logger");
 const router = express.Router();
 
 const { listarMozos, crearMozo, obtenerMozosPorId, actualizarMozo, borrarMozo, autenticarMozo} = require("../repository/mozos.repository");
+const { mozoPublico, listaMozosPublica } = require("../utils/mozoPublico");
 const rolesRepository = require("../repository/roles.repository");
 const mozosRendimiento = require("../repository/mozosRendimiento.repository");
 const { listarComandasPorCobrarMozo } = require("../services/aprobacionComanda.service");
@@ -54,7 +55,7 @@ router.get("/mozos", async (req, res) => {
     logger.warn('No se pudieron adjuntar ventasHoy a /mozos', { error: e.message });
   }
   res.json(list.map((m) => {
-    const o = m && typeof m.toObject === 'function' ? m.toObject() : { ...m };
+    const o = mozoPublico(m);
     o.ventasHoy = ventasMap.get(String(o._id)) || 0;
     return o;
   }));
@@ -101,7 +102,7 @@ router.get("/mozos/:id", async (req, res) => {
       return res.status(404).json({ error: "Usuario no encontrado" });
     }
 
-    const json = typeof mozo.toJSON === "function" ? mozo.toJSON() : mozo;
+    const json = mozoPublico(mozo);
     try {
       const mozoConRol = await rolesRepository.obtenerMozoConRol(mozo._id);
       if (mozoConRol?.permisosEfectivos) {
@@ -123,8 +124,8 @@ router.post('/mozos', async (req, res) => {
   try {
       const data = req.body;
       const result = await crearMozo(data);
-      res.json(result);
-      console.log("Nuevo mozo creado:", result);
+      res.json(listaMozosPublica(result));
+      console.log("Nuevo mozo creado:", listaMozosPublica(result).length);
   } catch(error) {
       console.error("Error al procesar la solicitud:", error);
       res.status(500).json({ error: "Error interno del servidor" });
@@ -151,7 +152,7 @@ router.put('/mozos/:id', async (req, res) => {
             }
         }
 
-        const data = await actualizarMozo(id, newData);
+        const data = mozoPublico(await actualizarMozo(id, newData));
         if (newData.rol !== undefined || newData.roles !== undefined) {
             rolesRepository.notificarPermisosCocina(id).catch(() => {});
         }
@@ -177,7 +178,7 @@ router.delete('/mozos/:id', async(req, res) => {
     }
 
     const data = await borrarMozo(id);
-    res.json(data);
+    res.json(listaMozosPublica(data));
 } catch (error) {
     console.error('Error al eliminar el usuario', error);
     res.status(500).json({ message: 'Error interno del servidor' });
@@ -220,7 +221,7 @@ router.post('/mozos/auth', async (req, res) => {
       console.log('   - ID:', mozo._id);
       
       // Devolver información del mozo autenticado
-      res.json({ message: 'Mozo autenticado correctamente', mozo });
+      res.json({ message: 'Mozo autenticado correctamente', mozo: mozoPublico(mozo) });
   } catch (error) {
       console.error('❌ Error al autenticar el mozo:', error);
       console.error('   - Stack:', error.stack);

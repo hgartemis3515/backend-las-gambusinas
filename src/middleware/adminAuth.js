@@ -8,7 +8,8 @@ const jwt = require('jsonwebtoken');
 const rolesRepository = require('../repository/roles.repository');
 const logger = require('../utils/logger');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'las-gambusinas-admin-secret-key-2024';
+const { exigirJwtSecret } = require('../utils/jwtSecret');
+const JWT_SECRET = exigirJwtSecret();
 
 /**
  * En routers montados en `/api`, `router.use(adminAuth)` corre para cualquier

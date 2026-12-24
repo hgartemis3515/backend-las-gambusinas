@@ -32,13 +32,21 @@ function validarMotivoBaja(motivo) {
 }
 
 /** @param {Object} comprobante @param {Date} ahora @param {number} plazoDias */
+function esNotaDeFactura(comprobante) {
+    if (comprobante.tipo !== '07' && comprobante.tipo !== '08') return false;
+    if (comprobante.referencia?.tipo === '01') return true;
+    return /^(FC|FD)/.test(String(comprobante.serie || ''));
+}
+
 function puedeDarDeBaja(comprobante, ahora = new Date(), plazoDias = 3) {
-    if (comprobante.tipo !== '01') throw new ErrorBaja('La comunicación de baja es solo para facturas', 'NO_ES_FACTURA');
+    if (comprobante.tipo !== '01' && !esNotaDeFactura(comprobante)) {
+        throw new ErrorBaja('La comunicación de baja es solo para facturas y sus notas', 'NO_ES_FACTURA');
+    }
     if (!['ACEPTADO', 'ACEPTADO_OBS'].includes(comprobante.estado)) {
         throw new ErrorBaja('Solo se da de baja un comprobante aceptado', 'NO_ACEPTADO');
     }
     const limite = new Date(new Date(comprobante.fechaEmision).getTime() + plazoDias * 86400000);
-    if (ahora > limite) throw new ErrorBaja('La factura está fuera del plazo de baja', 'FUERA_DE_PLAZO');
+    if (ahora > limite) throw new ErrorBaja('El comprobante está fuera del plazo de baja', 'FUERA_DE_PLAZO');
     return true;
 }
 
@@ -75,7 +83,7 @@ function xmlBaja(comprobante, motivo, lote) {
     sup.ele('cac:Party').ele('cac:PartyLegalEntity').ele('cbc:RegistrationName').txt(nombre);
     const linea = root.ele('sac:VoidedDocumentsLine');
     linea.ele('cbc:LineID').txt('1');
-    linea.ele('cbc:DocumentTypeCode').txt('01');
+    linea.ele('cbc:DocumentTypeCode').txt(comprobante.tipo || '01');
     linea.ele('sac:DocumentSerialID').txt(comprobante.serie);
     linea.ele('sac:DocumentNumberID').txt(String(Number(comprobante.numero)));
     linea.ele('sac:VoidReasonDescription').txt(texto);
@@ -87,10 +95,14 @@ function xmlBaja(comprobante, motivo, lote) {
  * @param {Object} [deps]
  */
 async function comunicarBaja(solicitud, deps = {}) {
+    const { assertSunatBeta } = require('./configuracionFiscal');
+    try { assertSunatBeta(); } catch (err) {
+        throw new ErrorBaja(err.message, err.codigo, err.statusCode);
+    }
     const motivo = validarMotivoBaja(solicitud.motivo);
     const Modelo = deps.Modelo;
     const doc = await Modelo.findById(solicitud.comprobanteId);
-    if (!doc) throw new ErrorBaja('Factura no encontrada', 'NO_ENCONTRADA', 404);
+    if (!doc) throw new ErrorBaja('Comprobante no encontrado', 'NO_ENCONTRADA', 404);
     const ahora = deps.ahora ? deps.ahora() : new Date();
     puedeDarDeBaja(doc, ahora, deps.plazoDias || 3);
     const reservar = deps.reservar || reservarEnvio;
@@ -146,4 +158,4 @@ async function enviarPorDefecto({ nombre, xml }) {
     return proveedor.comunicarBaja({ nombre, xml });
 }
 
-module.exports = { puedeDarDeBaja, xmlBaja, comunicarBaja, validarMotivoBaja, ErrorBaja };
+module.exports = { puedeDarDeBaja, xmlBaja, comunicarBaja, validarMotivoBaja, esNotaDeFactura, ErrorBaja };
