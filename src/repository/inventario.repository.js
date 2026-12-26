@@ -354,6 +354,67 @@ async function crearMovimiento(data, usuarioId) {
     return doc.toObject();
 }
 
+function loteInventarioValido(loteId) {
+    return /^lt-[a-z0-9]{8,32}$/.test(String(loteId || '').trim());
+}
+
+async function movimientosDelLote(ids) {
+    const lista = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    if (!lista.length) return [];
+    const docs = await Movimiento.find({ _id: { $in: lista } }).lean();
+    const porId = new Map((docs || []).map((d) => [String(d._id), d]));
+    return lista.map((id) => porId.get(String(id))).filter(Boolean);
+}
+
+async function borrarMovimientosDelLote(ids) {
+    const lista = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    if (!lista.length) return;
+    const docs = await Movimiento.find({ _id: { $in: lista } }).lean();
+    await Movimiento.deleteMany({ _id: { $in: lista } });
+    (docs || []).forEach((d) => invalidarMovimientosAnteriores(d.fecha));
+}
+
+// Un pase de Transformar son varios movimientos. Si la página se recarga a mitad
+// de guardarlos uno por uno, el origen puede bajar y el destino no subir.
+// El lote se escribe entero o se deshace. El mismo loteId no se aplica dos veces.
+// Los ids se anotan en el mapa al crear cada movimiento: si el servidor se cae
+// a mitad, el reintento borra lo incompleto y vuelve a guardar el pase entero.
+async function crearMovimientosLote(lista, usuarioId, loteId) {
+    const movimientos = Array.isArray(lista) ? lista : [];
+    const lote = String(loteId || '').trim();
+    if (!movimientos.length || movimientos.length > 40 || !loteInventarioValido(lote)) {
+        throw Object.assign(new Error('El lote de inventario no es válido'), { statusCode: 400 });
+    }
+    const claveLote = 'inv-lote-' + lote;
+    const previo = await MapaSemantico.findOne({ clave: claveLote }).lean();
+    const idsPrevios = Array.isArray(previo && previo.movimientoIds) ? previo.movimientoIds : [];
+    if (idsPrevios.length === movimientos.length) {
+        const ya = await movimientosDelLote(idsPrevios);
+        if (ya.length === movimientos.length) return ya;
+    }
+    if (idsPrevios.length) await borrarMovimientosDelLote(idsPrevios);
+    await MapaSemantico.findOneAndUpdate(
+        { clave: claveLote },
+        { $set: { clave: claveLote, movimientoIds: [] } },
+        { upsert: true }
+    );
+    const creados = [];
+    try {
+        for (const item of movimientos) {
+            creados.push(await crearMovimiento(item || {}, usuarioId));
+            await MapaSemantico.findOneAndUpdate(
+                { clave: claveLote },
+                { $set: { movimientoIds: creados.map((d) => d._id) } }
+            );
+        }
+        return creados;
+    } catch (error) {
+        if (creados.length) await borrarMovimientosDelLote(creados.map((d) => d._id));
+        await MapaSemantico.deleteOne({ clave: claveLote }).catch(() => {});
+        throw error;
+    }
+}
+
 async function umbralesRubro() {
     const docs = await Rubro.find({}).lean();
     const map = {};
@@ -1117,6 +1178,7 @@ module.exports = {
     saldosRubroHoy,
     listarMovimientos,
     crearMovimiento,
+    crearMovimientosLote,
     revertirPase,
     alertasActuales,
     guardarUmbralRubro,

@@ -1186,11 +1186,23 @@ router.put('/pago-adelantado/:id/cobrar-saldo', ...rolesTablaTickets, async (req
       );
     }
 
+    let cierreReserva = null;
+    try {
+      const { cerrarCicloReservaTrasSaldo } = require('../utils/cerrarCicloReservaSaldo');
+      cierreReserva = await cerrarCicloReservaTrasSaldo(ticket.reserva);
+    } catch (cierreErr) {
+      logger.warn('Saldo cobrado, pero no se pudo cerrar el ciclo de la reserva', {
+        error: cierreErr.message,
+        ticketId: ticket._id,
+      });
+    }
+
     res.json({
       success: true,
       ticket,
       boucher: resultado?.boucher || resultado,
       saldo,
+      cierreReserva,
     });
   } catch (error) {
     logger.error('Error en PUT /pago-adelantado/:id/cobrar-saldo', {

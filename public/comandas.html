@@ -5559,7 +5559,8 @@ if (comanda && (comanda._id || comanda.platos || comanda.items || comanda.status
 this.handleComandaActualizada(comanda);
 }
 const id = data.comandaId || comanda?._id || data._id;
-if (id) this.scheduleComandaSync(id);
+const socketTraeComanda = !!(comanda && (comanda.platos || comanda.items));
+if (id && !socketTraeComanda) this.scheduleComandaSync(id);
 });
 
 this.socket.on('mesa-actualizada', (data) => {
@@ -5572,7 +5573,8 @@ if (data?.comanda) {
   this.handleComandaActualizada(data.comanda);
 }
 const id = data?.comandaId || data?.comanda?._id;
-if (id) this.scheduleComandaSync(id);
+const socketTraeComanda = !!(data?.comanda && (data.comanda.platos || data.comanda.items));
+if (id && !socketTraeComanda) this.scheduleComandaSync(id);
 });
 
 this.socket.on('plato-procesando', (data) => {

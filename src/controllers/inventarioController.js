@@ -276,6 +276,19 @@ router.post('/inventario/movimientos', adminAuth, checkPermission('ver-inventari
     }
 });
 
+router.post('/inventario/movimientos/lote', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
+    try {
+        const body = req.body || {};
+        const movimientos = await inventario.crearMovimientosLote(body.movimientos, req.admin && req.admin.id, body.loteId);
+        for (let i = 0; i < movimientos.length; i++) {
+            await auditarMovimiento(req, movimientos[i], (body.movimientos && body.movimientos[i]) || {});
+        }
+        res.status(201).json({ success: true, movimientos });
+    } catch (error) {
+        errorHttp(error, res);
+    }
+});
+
 router.post('/inventario/poner-en-cero', adminAuth, checkPermission('ver-inventario'), async (req, res) => {
     try {
         const data = await inventario.ponerEnCero(req.admin && req.admin.id);

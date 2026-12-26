@@ -315,7 +315,24 @@
     }
   }
 
+  function inventarioEscribiendo() {
+    return Number(window.__lgInventarioEscriturasPendientes || 0) > 0;
+  }
+
   function doReload() {
+    if (inventarioEscribiendo()) {
+      secondsLeft = 2;
+      updateCountdownLabel();
+      if (!countdownTimer) {
+        active = true;
+        countdownTimer = setInterval(() => {
+          secondsLeft -= 1;
+          updateCountdownLabel();
+          if (secondsLeft <= 0) doReload();
+        }, 1000);
+      }
+      return;
+    }
     clearCountdown();
     captureSnapshot();
     location.reload();

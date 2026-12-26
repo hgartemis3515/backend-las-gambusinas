@@ -592,7 +592,7 @@ function ensureReloadUpdateScript() {
   }
   if (document.querySelector('script[data-reload-update]')) return;
   const s = document.createElement('script');
-  s.src = '/assets/js/reload-update.js';
+  s.src = '/assets/js/reload-update.js?v=20261225b';
   s.async = true;
   s.dataset.reloadUpdate = '1';
   document.head.appendChild(s);

@@ -27,6 +27,15 @@ function crearApp(store = {}, window = {}) {
     return app;
 }
 
+function guardarComoPaso(app) {
+    app.pasos = async (items, edicion) => {
+        for (const item of items || []) {
+            if (!item) continue;
+            await app.paso(item.rubro, item.tipoProducto || item.tipo, item.cantidad, item.motivo, item.clase || 'ingreso', item.nombre, item.fechaFija || item.fecha || null, item.lote || null);
+        }
+    };
+}
+
 const hora = (h) => '2026-11-11T' + h + ':00-05:00';
 const horaAyer = (h) => '2026-11-10T' + h + ':00-05:00';
 const mov = (rubro, clase, cantidad, fecha, motivo, tipoProducto = 'crudo') => ({ rubro, clase, cantidad, fecha, tipoProducto, motivo: motivo || 'Ingreso crudo' });
@@ -1253,6 +1262,7 @@ test('editar stock establece apertura y recalcula total sin aumentar ingresos de
     app.fechaCierreVista = () => undefined;
     app.cargarKardex = async () => { pintar(app, guardados); };
     app.paso = async (rubro, tipoProducto, cantidad, motivo, clase, nombre, fecha) => { guardados.push(mov(rubro, clase, cantidad, fecha, motivo, tipoProducto)); };
+    guardarComoPaso(app);
     app.pulseRowTotal = () => {};
     app.anotarHistorial = () => {};
     await app.cargarKardex();
@@ -1279,6 +1289,7 @@ test('una venta con el modal abierto no altera la apertura escrita ni se pierde 
     app.fechaCierreVista = () => undefined;
     app.cargarKardex = async () => { pintar(app, guardados, ventas); };
     app.paso = async (rubro, tipoProducto, cantidad, motivo, clase, nombre, fecha) => { guardados.push(mov(rubro, clase, cantidad, fecha, motivo, tipoProducto)); };
+    guardarComoPaso(app);
     app.pulseRowTotal = () => {};
     app.anotarHistorial = () => {};
     await app.cargarKardex();
@@ -1353,6 +1364,7 @@ test('descuadre: dice qué pasó y cómo resolverlo, sin falsas alarmas', async 
     ];
     app.cargarKardex = async () => { pintar(app, guardados, ventas); };
     app.paso = async (rubro, tipoProducto, cantidad, motivo, clase) => { guardados.push(mov(rubro, clase, cantidad, hora('20:00'), motivo, tipoProducto)); };
+    guardarComoPaso(app);
     app.fechaCierreVista = () => undefined;
     app.fechaSaldoAnterior = () => hora('04:00');
     await app.cargarKardex();
@@ -1543,6 +1555,7 @@ describe('descarga manual de octavos en el modal de ventas', () => {
         app.paso = jest.fn(async (rubro, tipoProducto, cantidad, motivo, clase, nombre, _fecha, lote) => {
             app.anotarMovs([mov(cantidad, motivo, { rubro, tipoProducto, clase, nombre, lote })]);
         });
+        guardarComoPaso(app);
         app.cargarKardex = jest.fn(async () => {});
         const filtro = app.filtroVentaSectorOctavo(beata);
         expect(app.totalVentaFiltro(filtro)).toBe(2);
@@ -1643,7 +1656,9 @@ describe('descarga manual de octavos en el modal de ventas', () => {
         comprobarIngreso(10, 2);
         app.api = jest.fn(async (_url, { body }) => {
             const datos = JSON.parse(body);
-            movimientos.push({ ...datos, fecha: hora('11:00'), _id: datos.motivo });
+            const lista = Array.isArray(datos.movimientos) ? datos.movimientos : [datos];
+            lista.forEach((item) => movimientos.push({ ...item, fecha: hora('11:00'), _id: item.motivo }));
+            return { success: true };
         });
 
         app.abrirDescargaSector(app.destinosOctavoExtra().find((dest) => dest.id === id));
@@ -1659,7 +1674,9 @@ describe('descarga manual de octavos en el modal de ventas', () => {
         expect(app.octavosEnDestino(id, 'piernas')).toBe(0);
         comprobarIngreso(10, 2);
         await app._colaTransformar;
-        expect(app.api).toHaveBeenCalledTimes(4);
+        expect(app.api).toHaveBeenCalledTimes(1);
+        expect(app.api.mock.calls[0][0]).toBe('/inventario/movimientos/lote');
+        expect(JSON.parse(app.api.mock.calls[0][1].body).movimientos).toHaveLength(4);
 
         const libro = pintar(app, movimientos, []);
         const nota = motivo.trim().slice(0, 155);
@@ -2187,6 +2204,7 @@ describe('descarga manual de tira de panceta', () => {
     function appTira() {
         const app = crearApp();
         app.paso = jest.fn(async () => {});
+        guardarComoPaso(app);
         app.cargarKardex = jest.fn(async () => {});
         return app;
     }

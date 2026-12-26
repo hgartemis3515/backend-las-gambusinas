@@ -1998,6 +1998,7 @@
           };
           document.addEventListener('input', this._ajustarCajaStock);
           document.addEventListener('focusin', this._ajustarCajaStock);
+          this.vigilarEscriturasInventario();
           this.initSoundClip();
           this.$watch('toastMessage', (msg) => {
             clearTimeout(this._toastTimer);
@@ -2027,6 +2028,11 @@
             this.refrescarTurnos(false).then(() => this.precargarKardex()),
             this.cargarProductosServidor()
           ]);
+          try {
+            await this.enviarLotesPendientes(false);
+          } catch (e) {
+            this.toastMessage = (e && e.message) || 'Quedó un pase de inventario sin terminar. Recarga la hoja.';
+          }
           await this.cargarKardex();
           this.cargarBloqueo();
           this.marcarAportePintado();
@@ -2073,8 +2079,12 @@
         },
 
         async api(path, opts) {
+          const pedido = { ...(opts || {}) };
+          const keepalive = !!pedido.keepalive;
+          delete pedido.keepalive;
           const res = await fetch('/api' + path, {
-            ...opts,
+            ...pedido,
+            keepalive,
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...(opts && opts.headers) }
           });
           const data = await res.json().catch(() => ({}));
@@ -6050,10 +6060,10 @@
           });
         },
 
-        async paso(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo, edicion) {
+        cuerpoMovimiento(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo, edicion) {
           const n = Number(cantidad) || 0;
           const claseFinal = clase || 'ingreso';
-          if (!n && claseFinal !== 'inventario') return;
+          if (!n && claseFinal !== 'inventario') return null;
           const body = {
             rubro,
             tipoProducto: tipo || 'crudo',
@@ -6071,11 +6081,117 @@
           if (nombre) body.nombre = nombre;
           if (lote) body.lote = lote;
           if (paseTipo) body.paseTipo = true;
+          return body;
+        },
+
+        nuevoLoteTransformar() {
+          const azar = (Math.random().toString(36).slice(2) + '00000000').slice(0, 8);
+          return 'lt-' + (Date.now().toString(36) + azar).slice(0, 32);
+        },
+
+        marcarEscriturasInventario() {
+          window.__lgInventarioEscriturasPendientes = this._escriturasPendientes || 0;
+        },
+
+        leerLotesPendientes() {
+          try {
+            const raw = sessionStorage.getItem('lg-inv-lotes-pendientes');
+            const lista = raw ? JSON.parse(raw) : [];
+            return Array.isArray(lista) ? lista : [];
+          } catch (_) {
+            return [];
+          }
+        },
+
+        guardarLotesPendientes(lista) {
+          try {
+            sessionStorage.setItem('lg-inv-lotes-pendientes', JSON.stringify(lista || []));
+          } catch (_) { /* El lote igual se intenta guardar. */ }
+        },
+
+        recordarLotePendiente(lote) {
+          if (!lote || !lote.loteId) return;
+          const lista = this.leerLotesPendientes().filter((item) => item && item.loteId !== lote.loteId);
+          lista.push(lote);
+          this.guardarLotesPendientes(lista);
+        },
+
+        olvidarLotePendiente(loteId) {
+          this.guardarLotesPendientes(this.leerLotesPendientes().filter((item) => item && item.loteId !== loteId));
+        },
+
+        vigilarEscriturasInventario() {
+          if (this._vigilaEscrituras) return;
+          this._vigilaEscrituras = true;
+          this.marcarEscriturasInventario();
+          const vaciar = () => { this.enviarLotesPendientes(true); };
+          window.addEventListener('pagehide', vaciar);
+          window.addEventListener('beforeunload', vaciar);
+        },
+
+        async enviarLotesPendientes(keepalive) {
+          const pendientes = this.leerLotesPendientes();
+          for (const lote of pendientes) {
+            if (!lote || !lote.loteId || !Array.isArray(lote.movimientos) || !lote.movimientos.length) continue;
+            try {
+              await this.api('/inventario/movimientos/lote', {
+                method: 'POST',
+                keepalive: !!keepalive,
+                body: JSON.stringify({ loteId: lote.loteId, movimientos: lote.movimientos })
+              });
+              this.olvidarLotePendiente(lote.loteId);
+            } catch (_) {
+              if (!keepalive) throw _;
+            }
+          }
+        },
+
+        async guardarLoteMovimientos(movimientos, opts) {
+          const lista = (movimientos || []).filter(Boolean);
+          if (!lista.length) return;
+          const loteId = (opts && opts.loteId) || this.nuevoLoteTransformar();
+          this.recordarLotePendiente({ loteId, movimientos: lista });
+          this._escriturasPendientes = (this._escriturasPendientes || 0) + 1;
+          this.marcarEscriturasInventario();
+          this._ignorarAlertaHasta = Date.now() + 4000;
+          try {
+            await this.api('/inventario/movimientos/lote', {
+              method: 'POST',
+              keepalive: true,
+              body: JSON.stringify({ loteId, movimientos: lista })
+            });
+            this.olvidarLotePendiente(loteId);
+          } finally {
+            this._escriturasPendientes = Math.max(0, (this._escriturasPendientes || 0) - 1);
+            this.marcarEscriturasInventario();
+          }
+        },
+
+        async paso(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo, edicion) {
+          const body = this.cuerpoMovimiento(rubro, tipo, cantidad, motivo, clase, nombre, fecha, lote, paseTipo, edicion);
+          if (!body) return;
           this._ignorarAlertaHasta = Date.now() + 4000;
           await this.api('/inventario/movimientos', {
             method: 'POST',
+            keepalive: true,
             body: JSON.stringify(body)
           });
+        },
+
+        async pasos(items, edicion) {
+          const pedidos = (items || []).filter(Boolean);
+          const movimientos = pedidos.map((item) => this.cuerpoMovimiento(
+            item.rubro, item.tipoProducto || item.tipo, item.cantidad, item.motivo, item.clase || 'ingreso',
+            item.nombre, item.fechaFija || item.fecha, item.lote, item.paseTipo, edicion || item.edicion
+          )).filter(Boolean);
+          if (movimientos.length === 1) {
+            const item = pedidos[0];
+            return this.paso(
+              item.rubro, item.tipoProducto || item.tipo, item.cantidad, item.motivo, item.clase || 'ingreso',
+              item.nombre, item.fechaFija || item.fecha || null, item.lote || null
+            );
+          }
+          return this.guardarLoteMovimientos(movimientos);
         },
 
 
@@ -6560,9 +6676,9 @@
           const lote = this.loteVentaManual();
           try {
             await (this._colaTransformar || Promise.resolve());
-            for (const p of partes) {
-              await this.paso(p.rubro, p.tipo, p.cantidad, motivo, 'egreso', p.nombre, null, lote);
-            }
+            await this.pasos(partes.map((p) => ({
+              rubro: p.rubro, tipo: p.tipo, cantidad: p.cantidad, motivo, clase: 'egreso', nombre: p.nombre, lote
+            })));
             this.ventaManualAbierta = false;
             const notaTira = tira ? (' ' + (this.ventaManualTipoTira === 'cocido' ? 'cocida' : 'cruda')) : '';
             this.toastMessage = porPlato
@@ -7250,8 +7366,10 @@
             return;
           }
           try {
-            await this.paso(ev.origenClave, 'crudo', -n, 'Pasa a ' + ev.nombre);
-            await this.paso(ev.clave, 'cocido', n, 'Sale de ' + ev.origen);
+            await this.pasos([
+              { rubro: ev.origenClave, tipo: 'crudo', cantidad: -n, motivo: 'Pasa a ' + ev.nombre },
+              { rubro: ev.clave, tipo: 'cocido', cantidad: n, motivo: 'Sale de ' + ev.origen }
+            ]);
           } catch (e) {
             this.toastMessage = e.message || 'No se guardó el pase a evento.';
             return;
@@ -7288,6 +7406,7 @@
           const lote = this.loteVentaManual();
           const notaUsuario = String((this.ventaEspecial && this.ventaEspecial.motivo) || '').trim();
           try {
+            const loteMovs = [];
             for (const item of resumen.items) {
               const origenTexto = item.origenes.join(' + ');
               const marcaCorte = item.corteRaw ? (' · ' + this.marcaCorte(item.corteRaw)) : '';
@@ -7295,20 +7414,26 @@
                 + (origenTexto ? (' · ' + origenTexto) : '')
                 + marcaCorte
                 + (notaUsuario ? (' · ' + notaUsuario) : '');
-              await this.paso(
-                item.rubro,
-                item.tipo,
-                item.cantidad,
+              loteMovs.push({
+                rubro: item.rubro,
+                tipo: item.tipo,
+                cantidad: item.cantidad,
                 motivo,
-                'egreso',
-                item.productoNombre + (origenTexto ? (' (' + origenTexto + ')') : ''),
-                null,
+                clase: 'egreso',
+                nombre: item.productoNombre + (origenTexto ? (' (' + origenTexto + ')') : ''),
                 lote
-              );
+              });
             }
             for (const ev of lineasEvento) {
               const n = Number(ev.usar);
-              await this.paso(ev.clave, 'cocido', n, 'Venta especial · ' + ev.nombre, 'egreso', ev.nombre, null, lote);
+              loteMovs.push({
+                rubro: ev.clave, tipo: 'cocido', cantidad: n, motivo: 'Venta especial · ' + ev.nombre,
+                clase: 'egreso', nombre: ev.nombre, lote
+              });
+            }
+            await this.pasos(loteMovs);
+            for (const ev of lineasEvento) {
+              const n = Number(ev.usar);
               ev.disponible = (Number(ev.disponible) || 0) - n;
               ev.usar = '';
             }
@@ -11397,7 +11522,7 @@
             if (movs.length) {
               if (this._cacheKardex) this._cacheKardex = { tabla: null, transformar: null };
               const edicion = { modo: editarApertura ? 'apertura' : 'stock', origen: f.desdeTabla ? 'tabla' : 'transformar' };
-              for (const m of movs) await this.paso(m.rubro, m.tipoProducto, m.cantidad, m.motivo, m.clase, m.nombre, m.fecha, m.lote, false, edicion);
+              await this.pasos(movs, edicion);
               await this.cargarKardex();
               const ids = new Set(lineas.map((linea) => linea.id).concat(f.octavo ? ['octavo_pollo'] : []));
               ids.forEach((id) => this.pulseRowTotal(id));
@@ -12357,11 +12482,15 @@
           if (!clavePadre || !clavePlato) return false;
           try {
             if (dir > 0) {
-              await this.paso(clavePadre, 'crudo', -1, 'Pasa a ' + plato.nombre, 'ingreso', padre.nombre);
-              await this.paso(clavePlato, 'crudo', 1, 'Sale de ' + padre.nombre, 'ingreso', plato.nombre);
+              await this.pasos([
+                { rubro: clavePadre, tipo: 'crudo', cantidad: -1, motivo: 'Pasa a ' + plato.nombre, clase: 'ingreso', nombre: padre.nombre },
+                { rubro: clavePlato, tipo: 'crudo', cantidad: 1, motivo: 'Sale de ' + padre.nombre, clase: 'ingreso', nombre: plato.nombre }
+              ]);
             } else {
-              await this.paso(clavePlato, 'crudo', -1, 'Devuelve a ' + padre.nombre, 'ingreso', plato.nombre);
-              await this.paso(clavePadre, 'crudo', 1, 'Sale de ' + plato.nombre, 'ingreso', padre.nombre);
+              await this.pasos([
+                { rubro: clavePlato, tipo: 'crudo', cantidad: -1, motivo: 'Devuelve a ' + padre.nombre, clase: 'ingreso', nombre: plato.nombre },
+                { rubro: clavePadre, tipo: 'crudo', cantidad: 1, motivo: 'Sale de ' + plato.nombre, clase: 'ingreso', nombre: padre.nombre }
+              ]);
             }
             await this.cargarKardex();
             this.marcarAportePintado();
@@ -13965,14 +14094,14 @@
           const lista = (movs || []).slice();
           if (!lista.length) return;
           this._escriturasPendientes = (this._escriturasPendientes || 0) + 1;
+          this.marcarEscriturasInventario();
           this._colaTransformar = (this._colaTransformar || Promise.resolve()).then(async () => {
-            for (const m of lista) {
-              await this.paso(m.rubro, m.tipoProducto, m.cantidad, m.motivo, m.clase || 'ingreso', m.nombre, m.fechaFija, m.lote, m.paseTipo);
-            }
+            await this.pasos(lista);
           }).catch((e) => {
             this.toastMessage = (e && e.message) || 'No se guardó el cambio. La hoja se recarga con lo guardado.';
           }).finally(() => {
             this._escriturasPendientes = Math.max(0, (this._escriturasPendientes || 0) - 1);
+            this.marcarEscriturasInventario();
           });
           this.programarRecargaKardex();
         },

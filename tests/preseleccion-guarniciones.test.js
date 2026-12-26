@@ -65,3 +65,61 @@ describe('fusionarGuarnicionesPreseleccionadas', () => {
     expect(fusionarGuarnicionesPreseleccionadas(plato, [])).toEqual([]);
   });
 });
+
+const platoCevicheHuancainaManual = {
+  nombre: 'Ceviche de pescado + Huancaína',
+  complementos: [
+    {
+      grupo: 'Guarnicion',
+      seleccionFija: false,
+      obligatorio: false,
+      seleccionMultiple: true,
+      modoSeleccion: 'cantidades',
+      opciones: [
+        { nombre: 'Huancaina', preseleccionada: false, cantidadPreseleccion: 1 },
+      ],
+    },
+    {
+      grupo: 'Tipo',
+      anexarVarianteAlNombre: true,
+      modoSeleccion: 'opciones',
+      opciones: [
+        { nombre: 'Normal', preseleccionada: true },
+        { nombre: 'Sin Aji', preseleccionada: false },
+        { nombre: 'Picante', preseleccionada: false },
+      ],
+    },
+    {
+      grupo: 'GUARNICIONES',
+      seleccionMultiple: true,
+      modoSeleccion: 'cantidades',
+      opciones: [
+        { nombre: 'Papa Frita', preseleccionada: false },
+        { nombre: 'Arroz', preseleccionada: false },
+      ],
+    },
+  ],
+};
+
+describe('Ceviche de pescado + Huancaína: Huancaina manual', () => {
+  test('si el mozo manda Tipo Sin Aji, no inyecta Huancaina', () => {
+    const out = fusionarGuarnicionesPreseleccionadas(platoCevicheHuancainaManual, [
+      { grupo: 'Tipo', opcion: 'Sin Aji', cantidad: 1 },
+    ]);
+    expect(out.map((c) => c.opcion)).toEqual(['Sin Aji']);
+    expect(out.some((c) => /huanca/i.test(c.opcion))).toBe(false);
+  });
+
+  test('si el mozo elige Huancaina, se conserva junto a las otras guarniciones', () => {
+    const out = fusionarGuarnicionesPreseleccionadas(platoCevicheHuancainaManual, [
+      { grupo: 'Tipo', opcion: 'Sin Aji', cantidad: 1 },
+      { grupo: 'Guarnicion', opcion: 'Huancaina', cantidad: 1 },
+      { grupo: 'GUARNICIONES', opcion: 'Papa Frita', cantidad: 1 },
+    ]);
+    expect(out.map((c) => `${c.grupo}:${c.opcion}`)).toEqual([
+      'Tipo:Sin Aji',
+      'Guarnicion:Huancaina',
+      'GUARNICIONES:Papa Frita',
+    ]);
+  });
+});

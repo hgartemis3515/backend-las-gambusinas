@@ -35,6 +35,7 @@ const {
   aplicarDescuento,
   enrichComandasMozoNombre
 } = require('../repository/comanda.repository');
+const { cargarListaCocinaCompartida } = require('../utils/cocinaListaEnCurso');
 const { listarBouchersActivosPorMesa } = require('../repository/boucher.repository');
 const { obtenerCicloServicioMesa } = require('../services/mesaCicloServicio.service');
 
@@ -66,6 +67,10 @@ const { obtenerMinutosEntregaAutomaticaMozos, marcarEntregaAutomaticaPorTimer } 
 const { resolverTomadoEnAlFinalizar } = require('../utils/tiemposPrepPlato');
 const { getComandasParaPagoAdelantado, mesaIdEsValido } = require('../repository/ticketPagoAdelantado.repository');
 const { adminAuth, checkPermission } = require('../middleware/adminAuth');
+const {
+    opcionesCambioEstadoRespuestaRapida,
+    avisarDespuesDeResponder
+} = require('../utils/entregaRespuestaRapida');
 
 // Autenticación JWT para endpoints legacy que aún no usan adminAuth
 const jwtLib = require('jsonwebtoken');
@@ -285,9 +290,10 @@ router.get('/comanda/cocina/:fecha', async (req, res) => {
     const startTime = Date.now();
     
     try {
-        // Usar la función optimizada con proyección
+        // Usar la función optimizada con proyección.
+        // Si varias pantallas piden la misma lista al mismo tiempo, comparten esa lectura.
         const incluirEntregadas = ['1', 'true', 'si'].includes(String(req.query.incluirEntregadas || '').toLowerCase());
-        const data = await listarComandaPorFechaEntregado(fecha, true, { incluirEntregadas });
+        const { data, json } = await cargarListaCocinaCompartida(fecha, incluirEntregadas);
         
         const elapsedMs = Date.now() - startTime;
         
@@ -300,7 +306,8 @@ router.get('/comanda/cocina/:fecha', async (req, res) => {
         
         // Añadir header con tiempo de respuesta para monitoreo
         res.set('X-Response-Time', `${elapsedMs}ms`);
-        res.json(data);
+        res.set('Content-Type', 'application/json; charset=utf-8');
+        res.send(json);
     } catch (error) {
         logger.error('Error en endpoint cocina optimizado', {
             fecha,
@@ -2675,11 +2682,41 @@ router.put('/comanda/platos/estado-lote', async (req, res) => {
             }
             let estadoFinal = platoAntes.estado || 'en_espera';
             for (const dest of destinos) {
-                await cambiarEstadoPlato(id, platoIdEfectivo, dest, {
-                    emitir: false,
+                await cambiarEstadoPlato(id, platoIdEfectivo, dest, opcionesCambioEstadoRespuestaRapida({
                     platoIndex: platoIndexEfectivo,
-                });
+                }));
                 estadoFinal = dest;
+            }
+            if (estadoFinal === 'entregado') {
+                try {
+                    const actor = resolverActorAuditoria(req);
+                    const usuarioId = actor.usuario || req.userId || req.body?.usuarioId || req.body?.cocineroId || req.headers['x-user-id'] || null;
+                    if (usuarioId) {
+                        const proy = await comandaModel.findById(id).select('platos').lean();
+                        const idxE = proy?.platos?.findIndex((p) => (
+                            p._id?.toString() === String(platoIdEfectivo)
+                            || p.platoId?.toString() === String(platoIdEfectivo)
+                            || p.plato?.toString() === String(platoIdEfectivo)
+                        )) ?? -1;
+                        if (idxE !== -1) {
+                            const mozosRepository = require('../repository/mozos.repository');
+                            const mozoInfo = await mozosRepository.obtenerMozosPorId(usuarioId);
+                            const nombreMozo = mozoInfo?.name || mozoInfo?.nombres || comandaAntes?.mozoNombre || 'Mozo';
+                            await comandaModel.updateOne({ _id: id }, {
+                                $set: {
+                                    [`platos.${idxE}.entregadoPor`]: {
+                                        mozoId: usuarioId,
+                                        nombre: nombreMozo,
+                                        rol: (mozoInfo?.rol) || 'mozos',
+                                        timestamp: new Date()
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (eEntrega) {
+                    console.warn('[estado-lote] No se pudo persistir entregadoPor:', eEntrega.message);
+                }
             }
             comandasTocadas.add(String(id));
             resultados.push({
@@ -2694,16 +2731,19 @@ router.put('/comanda/platos/estado-lote', async (req, res) => {
             resultados.push({ comandaId: id, platoId, platoIndex: linea.platoIndex, exito: false, error: error.message });
         }
     }
-    for (const id of comandasTocadas) {
-        if (global.emitComandaActualizada) {
-            try {
-                await global.emitComandaActualizada(id);
-            } catch (e) {
-                logger.warn('estado-lote: no se pudo avisar la comanda', { comandaId: id, error: e.message });
+    res.json({ success: true, resultados });
+    const idsAviso = [...comandasTocadas];
+    avisarDespuesDeResponder(async () => {
+        for (const id of idsAviso) {
+            if (global.emitComandaActualizada) {
+                try {
+                    await global.emitComandaActualizada(id);
+                } catch (e) {
+                    logger.warn('estado-lote: no se pudo avisar la comanda', { comandaId: id, error: e.message });
+                }
             }
         }
-    }
-    return res.json({ success: true, resultados });
+    });
 });
 
 router.put('/comanda/:id/plato/:platoId/cliente-nombre', async (req, res) => {
@@ -2878,7 +2918,12 @@ router.put('/comanda/:id/plato/:platoId/estado', async (req, res) => {
         let updatedComanda = comandaAntes;
         let estadoFinal = estadoAnterior;
         for (const dest of destinos) {
-            updatedComanda = await cambiarEstadoPlato(id, platoIdEfectivo, dest);
+            updatedComanda = await cambiarEstadoPlato(
+                id,
+                platoIdEfectivo,
+                dest,
+                opcionesCambioEstadoRespuestaRapida()
+            );
             estadoFinal = dest;
         }
 
@@ -2970,6 +3015,23 @@ router.put('/comanda/:id/plato/:platoId/estado', async (req, res) => {
             }
         }
 
+        try {
+            updatedComanda = await comandaModel
+                .findById(id)
+                .populate('mozos')
+                .populate({
+                    path: 'mesas',
+                    populate: { path: 'area' }
+                })
+                .populate('cliente')
+                .populate({
+                    path: 'platos.plato',
+                    model: 'platos'
+                });
+        } catch (populateRespuesta) {
+            console.warn('[PUT /plato/:platoId/estado] Se responde sin populate:', populateRespuesta.message);
+        }
+
         console.log(`✅ [PUT /plato/:platoId/estado] Estado actualizado: ${estadoAnterior} → ${estadoFinal}${absoluto ? ' (entero absoluto)' : ''}`);
         res.json({ 
             success: true, 
@@ -2980,71 +3042,68 @@ router.put('/comanda/:id/plato/:platoId/estado', async (req, res) => {
             comandaStatus: updatedComanda.status,
             comanda: updatedComanda
         });
-        
-        // Reversión cocina: recoger / salio / entregado → pedido (o en_espera)
-        const esReversionCocina = (nuevoEstado === 'en_espera' || nuevoEstado === 'pedido')
-            && ['recoger', 'salio', 'entregado'].includes(estadoAnterior);
-        if (esReversionCocina) {
-            req.auditoria = {
-                accion: 'reversion_plato',
-                entidadId: id,
-                entidadTipo: 'comanda',
-                usuario: usuarioId,
-            usuarioNombre: actor.usuarioNombre,
-                ip: req.ip,
-                motivo: motivo || 'Reversión de plato a pedido'
-            };
-            
-            const snapshotAntes = {
-                platoId: platoId,
-                nombre: platoAntes?.plato?.nombre || platoAntes?.nombre || 'Plato',
-                estado: estadoAnterior
-            };
-            
-            const snapshotDespues = {
-                platoId: platoId,
-                nombre: platoAntes?.plato?.nombre || platoAntes?.nombre || 'Plato',
-                estado: nuevoEstado
-            };
-            
-            await registrarAuditoria(req, snapshotAntes, snapshotDespues, motivo || 'Reversión de plato a pedido');
-            console.log('✅ Auditoría de reversión registrada');
-        }
-        
-        // Emitir evento Socket.io de plato actualizado
-        if (global.emitPlatoActualizado) {
-            // Push la envía emitPlatoBatch (granular); evitar duplicado con emitPlatoActualizado
-            await global.emitPlatoActualizado(id, platoIdEfectivo, estadoFinal, { skipPush: true });
-        }
-        
-        // También emitir comanda actualizada para refrescar toda la comanda
-        if (global.emitComandaActualizada) {
-            const estadoAnteriorComanda = comandaAntes?.status || null;
-            const estadoNuevoComanda = updatedComanda?.status || null;
-            await global.emitComandaActualizada(id, estadoAnteriorComanda, estadoNuevoComanda);
-        }
 
-        // Emitir a dashboard de rendimiento cocineros
-        if (global.emitRendimientoCocineroActualizado) {
-            global.emitRendimientoCocineroActualizado({
-                tipo: destinos.includes('recoger') ? 'plato_finalizado' : 'plato_actualizado',
-                comandaId: id,
-                platoId
-            });
-        }
+        const estadoAnteriorComanda = comandaAntes?.status || null;
+        const estadoNuevoComanda = updatedComanda?.status || null;
+        avisarDespuesDeResponder(async () => {
+            // Reversión cocina: recoger / salio / entregado → pedido (o en_espera)
+            const esReversionCocina = (nuevoEstado === 'en_espera' || nuevoEstado === 'pedido')
+                && ['recoger', 'salio', 'entregado'].includes(estadoAnterior);
+            if (esReversionCocina) {
+                req.auditoria = {
+                    accion: 'reversion_plato',
+                    entidadId: id,
+                    entidadTipo: 'comanda',
+                    usuario: usuarioId,
+                usuarioNombre: actor.usuarioNombre,
+                    ip: req.ip,
+                    motivo: motivo || 'Reversión de plato a pedido'
+                };
+                
+                const snapshotAntes = {
+                    platoId: platoId,
+                    nombre: platoAntes?.plato?.nombre || platoAntes?.nombre || 'Plato',
+                    estado: estadoAnterior
+                };
+                
+                const snapshotDespues = {
+                    platoId: platoId,
+                    nombre: platoAntes?.plato?.nombre || platoAntes?.nombre || 'Plato',
+                    estado: nuevoEstado
+                };
+                
+                await registrarAuditoria(req, snapshotAntes, snapshotDespues, motivo || 'Reversión de plato a pedido');
+                console.log('✅ Auditoría de reversión registrada');
+            }
+            
+            if (global.emitPlatoActualizado) {
+                await global.emitPlatoActualizado(id, platoIdEfectivo, estadoFinal, { skipPush: true });
+            }
+            
+            if (global.emitComandaActualizada) {
+                await global.emitComandaActualizada(id, estadoAnteriorComanda, estadoNuevoComanda);
+            }
 
-        // Emitir a dashboard de rendimiento mozos (en vivo + registro)
-        if (global.emitRendimientoMozoActualizado) {
-            global.emitRendimientoMozoActualizado({
-                tipo: estadoFinal === 'entregado' ? 'plato_entregado'
-                    : estadoFinal === 'salio' ? 'plato_salio'
-                    : 'plato_actualizado',
-                mozoId: usuarioId,
-                comandaId: id,
-                platoId,
-                nuevoEstado: estadoFinal
-            });
-        }
+            if (global.emitRendimientoCocineroActualizado) {
+                global.emitRendimientoCocineroActualizado({
+                    tipo: destinos.includes('recoger') ? 'plato_finalizado' : 'plato_actualizado',
+                    comandaId: id,
+                    platoId
+                });
+            }
+
+            if (global.emitRendimientoMozoActualizado) {
+                global.emitRendimientoMozoActualizado({
+                    tipo: estadoFinal === 'entregado' ? 'plato_entregado'
+                        : estadoFinal === 'salio' ? 'plato_salio'
+                        : 'plato_actualizado',
+                    mozoId: usuarioId,
+                    comandaId: id,
+                    platoId,
+                    nuevoEstado: estadoFinal
+                });
+            }
+        });
     } catch (error) {
         console.error('❌ [PUT /plato/:platoId/estado] Error:', error.message);
         

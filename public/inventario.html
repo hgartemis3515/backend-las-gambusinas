@@ -20,7 +20,7 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
    El acento oro (#d4af37) tiene alta luminancia relativa (~0.45). Colocar texto blanco (#ffffff) sobre #d4af37 da un contraste insuficiente (~2.1:1, ilegible en monitores de mostrador con reflejos). Por eso, todo botón, insignia, celda destellando o encabezado con fondo oro brillante (#d4af37) usa texto oscuro (#1a1200), mientras que los nombres de sección y pestañas usan texto blanco puro (#ffffff) sobre el fondo oscuro (#0a0a0f / #14141f).
 
 7. Cómo queda el inventario después de los ajustes de noviembre de 2026:
-   - Pollo fresco: 1 ave = 2 pechos + 2 piernas. En la tabla, fijarCampo solo convierte el delta del ingreso (setPollosFrescosConvertir). No se vuelve a cortar el stock ya convertido. En Transformar, el cuadro pide cuántos convertir ahora y vuelve a 0. Revertir transformación devuelve esos pollos si el pecho y la pierna de esa conversión siguen enteros en stock.
+   - Pollo fresco: 1 ave = 2 pechos + 2 piernas. En la tabla, fijarCampo solo convierte el delta del ingreso (setPollosFrescosConvertir). No se vuelve a cortar el stock ya convertido. En Transformar, el cuadro pide cuántos convertir ahora y vuelve a 0. Revertir transformación devuelve esos pollos si el pecho y la pierna de esa conversión siguen enteros en stock. Cada pase se guarda en un solo lote: o quedan el origen y los destinos, o no queda ninguno. La recarga por actualización espera a que ese lote termine.
    - Tira de panceta cocida: el cuadro está en Pieza de panceta y no tiene factor. Primero se anotan las tiras cocidas que se usan (el teclado resta del cocido) y después las piezas que salieron (el teclado las suma). Los dos campos vuelven a 0. Sin tiras cocidas no transforma. Revertir se habilita al anotar tiras, aunque las piezas sigan en 0. Arriba de Pieza aparece el aviso rojo con las tiras y la pareja tiras → piezas desde que hay tiras usadas. Esa pareja se ve en los modales y en el reporte del día.
    - El orden Personalizado y la configuración de Tabla (columnas y productos ocultos) se guardan en el servidor. En Configuración → Tabla se pueden guardar y cargar perfiles con ese orden y esas ocultaciones.
    - El + del cuadro de pollo fresco suma y convierte ese mismo delta. El + chico del factor solo convierte.
@@ -12827,11 +12827,11 @@ RAZONAMIENTO DE DISEÑO Y ARQUITECTURA DE INVENTARIO (LAS GAMBUSINAS):
   </div>
   </main>
 </div>
-<script src="/assets/js/shared.js"></script>
+<script src="/assets/js/shared.js?v=20261225b"></script>
 <script src="/assets/js/turnosDiaNoche.js"></script>
 <script src="/assets/js/page-transitions.js"></script>
 <script src="/assets/js/cosmos-search.js"></script>
 <script src="/assets/js/notificaciones-dashboard.js"></script>
-  <script src="/assets/js/inventarioApp.js?v=20261222b"></script>
+  <script src="/assets/js/inventarioApp.js?v=20261225b"></script>
 </body>
 </html>

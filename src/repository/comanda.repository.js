@@ -2843,6 +2843,13 @@ const cambiarEstadoPlato = async (comandaId, platoId, nuevoEstado, opciones = {}
 
     // Obtener la comanda actualizada con populate completo (opcional para tests)
     let comandaCompleta = await comandaModel.findById(comandaId);
+
+    // Entregar en Ver Comandas puede pedir la comanda ya guardada, sin populate.
+    // El aviso a las pantallas sigue saliendo después, con el mismo contenido.
+    const { debePopularComandaTrasCambio } = require('../utils/entregaRespuestaRapida');
+    if (!debePopularComandaTrasCambio(opciones)) {
+      return comandaCompleta;
+    }
     
     // Populate de forma segura
     if (comandaCompleta) {
@@ -4725,13 +4732,15 @@ async function reservaTieneSaldoPendiente(comanda) {
   if (!rid) return false;
   const Reserva = require('../database/models/reserva.model');
   const reserva = await Reserva.findById(rid).select('pagoAdelantado').lean();
-  const pa = reserva?.pagoAdelantado;
-  if (!pa?.activo) return false;
-  const pendiente = Number(pa.montoPendiente);
-  if (Number.isFinite(pendiente) && pendiente > 0.009) return true;
-  const total = Number(pa.totalPlatos) || 0;
-  const pagado = Number(pa.montoPagado) || 0;
-  return total - pagado > 0.009;
+  if (!reserva) return false;
+  const ticketId = reserva.pagoAdelantado?.ticketId;
+  let ticket = null;
+  if (ticketId) {
+    const Ticket = require('../database/models/ticketPagoAdelantado.model');
+    ticket = await Ticket.findById(ticketId).select('saldoReservaCobrado').lean();
+  }
+  const { saldoReservaSiguePendiente } = require('../utils/cerrarCicloReservaSaldo');
+  return saldoReservaSiguePendiente(reserva, ticket);
 }
 
 async function mesaTieneOtrasComandasActivas(mesaId, comandaIdExcluir) {
@@ -4838,6 +4847,20 @@ async function cerrarComandaPpaTrasEntrega(comanda, platosActivos, statusActual)
       }, { skipPush: true });
     } catch (err) {
       logger.warn('Error emitiendo comanda-actualizada tras PPA/forzar al entregar', { error: err.message });
+    }
+  }
+
+  const reservaId = comanda.origenReserva?._id || comanda.origenReserva;
+  if (reservaId) {
+    try {
+      const { cerrarCicloReservaTrasSaldo } = require('../utils/cerrarCicloReservaSaldo');
+      await cerrarCicloReservaTrasSaldo(reservaId);
+    } catch (cierreErr) {
+      logger.warn('Comanda PPA cerrada, pero no se pudo completar la reserva', {
+        error: cierreErr.message,
+        comandaId: String(comandaId),
+        reservaId: String(reservaId),
+      });
     }
   }
 

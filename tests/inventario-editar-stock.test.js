@@ -29,6 +29,11 @@ function escenario(movimientos = [], ventas = [], dia = '2026-11-18') {
     app.paso = jest.fn(async (rubro, tipoProducto, cantidad, motivo, clase, nombre, fecha) => {
         guardados.push({ rubro, tipoProducto, cantidad, motivo, clase, nombre, fecha });
     });
+    app.pasos = async (items, edicion) => {
+        for (const item of items || []) {
+            await app.paso(item.rubro, item.tipoProducto || item.tipo, item.cantidad, item.motivo, item.clase || 'ingreso', item.nombre, item.fechaFija || item.fecha, item.lote, item.paseTipo, edicion || item.edicion);
+        }
+    };
     app.cargarKardex = jest.fn(async () => recargar());
     recargar();
     return { app, guardados, recargar };
