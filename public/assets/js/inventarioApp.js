@@ -9797,7 +9797,7 @@
           if (accion === 'apertura') {
             const ajuste = this.ajusteAperturaPendiente(row, item.tipo);
             if (!ajuste) return;
-            await this.paso(clave, item.tipo, -ajuste, 'Ajuste apertura · vuelve a lo que quedó ayer', 'ingreso', row.nombre, this.fechaSaldoAnterior());
+            await this.paso(clave, item.tipo, -ajuste, 'Ajuste apertura · vuelve a lo que quedó ayer', 'ingreso', row.nombre, this.fechaAjusteApertura());
             this.toastMessage = row.nombre + ': abre otra vez con lo que quedó el día anterior.';
             return;
           }
@@ -10523,7 +10523,7 @@
           if (!clave) return;
           const nombres = { ingreso: 'Ingreso', correccion: 'Corrección', saldoAnterior: 'Ajuste apertura' };
           const clase = base === 'correccion' ? 'regulacion' : 'ingreso';
-          const fecha = base === 'saldoAnterior' ? this.fechaSaldoAnterior() : this.fechaCierreVista();
+          const fecha = base === 'saldoAnterior' ? this.fechaAjusteApertura() : this.fechaCierreVista();
           const ahora = new Date().toISOString();
           const movs = [{ rubro: clave, clase: clase, tipoProducto: tipo, cantidad: cambio, motivo: nombres[base] + ' ' + tipo, fecha: fecha || ahora, fechaFija: fecha, nombre: row.nombre }];
           // El número ya está en la fila. Las etiquetas «+N ingreso hoy» leen estos movimientos al instante.
@@ -10633,12 +10633,23 @@
           return dia + ' ' + hora;
         },
 
-        fechaRegistroInventario(mov) {
-          if (mov.clase !== 'inventario') return null;
-          const id = String(mov._id || '');
+        instanteRegistroMovimiento(mov) {
+          const id = String(mov && mov._id || '');
           if (!/^[0-9a-f]{24}$/i.test(id)) return null;
           // MongoDB guarda el segundo de creación en el ObjectId. La fecha del movimiento puede ser retroactiva.
           return parseInt(id.slice(0, 8), 16) * 1000;
+        },
+
+        fechaRegistroInventario(mov) {
+          if (!mov || mov.clase !== 'inventario') return null;
+          return this.instanteRegistroMovimiento(mov);
+        },
+
+        fechaRegistroKardex(mov) {
+          const inventario = this.fechaRegistroInventario(mov);
+          if (inventario != null) return inventario;
+          if (mov && this.esMotivoApertura(mov.motivo)) return this.instanteRegistroMovimiento(mov);
+          return null;
         },
 
         fmtFechaHoraLima(fecha) {
@@ -10834,10 +10845,12 @@
             movimientos.forEach((mv) => {
               const m = porClave[mv.rubro];
               if (!m) return;
+              const registro = this.fechaRegistroKardex(mv);
+              const aplicado = new Date(mv.fecha).getTime();
               items.push({
                 id: String(mv._id),
-                t: new Date(mv.fecha).getTime(),
-                registro: this.fechaRegistroInventario(mv),
+                t: registro != null && this.esMotivoApertura(mv.motivo) ? registro : aplicado,
+                registro,
                 fecha: mv.fecha,
                 claseBase: mv.clase,
                 clase: this.claseAuditoria(mv),
@@ -10888,9 +10901,13 @@
                 it.saldoResultante = null;
               }
               it.periodoTag = this.periodoDeMovimiento(it.fecha);
-              it.fechaAplicada = it.registro != null && it.registro !== Math.floor(it.t / 1000) * 1000
+              const aplicadoMs = new Date(it.fecha).getTime();
+              const apertura = this.esMotivoApertura(it.motivo);
+              it.fechaAplicada = !apertura && it.registro != null && it.registro !== Math.floor(aplicadoMs / 1000) * 1000
                 ? this.fmtFechaHoraLima(it.fecha) : '';
-              it.fecha = it.registro == null ? this.fmtFecha(it.fecha) : this.fmtFechaHoraLima(it.registro);
+              it.fecha = it.registro == null
+                ? this.fmtFecha(it.fecha)
+                : (apertura ? this.fmtFecha(it.registro) : this.fmtFechaHoraLima(it.registro));
             });
             this.auditoriaResumen = {
               miembros,
@@ -11023,7 +11040,7 @@
             tipoProducto: tipoOk,
             cantidad: d,
             motivo: prefijo + (libre ? ' · ' + libre : '') + sufijo,
-            fecha: this.fechaSaldoAnterior(),
+            fecha: this.fechaAjusteApertura(),
             nombre: row.nombre
           };
         },
@@ -11109,6 +11126,24 @@
           const desde = String((rango || {}).desde || '');
           const ymd = /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : this.ymdOperativo(desde || undefined);
           return ymd + 'T04:00:00-05:00';
+        },
+
+        ahoraInventario() {
+          return new Date();
+        },
+
+        // El kardex muestra la hora en que se hizo el ajuste. Si ese instante ya no cae
+        // en el primer día del período, el movimiento se queda dentro de ese día.
+        fechaAjusteApertura() {
+          const inicioIso = this.fechaSaldoAnterior();
+          const inicio = new Date(inicioIso).getTime();
+          const ahora = this.ahoraInventario();
+          const t = ahora.getTime();
+          if (!Number.isFinite(inicio) || !Number.isFinite(t)) return inicioIso;
+          const ymd = this.ymdOperativo(new Date(inicio));
+          const fin = new Date(this.diaOffset(ymd, 1) + 'T03:59:59.999-05:00').getTime();
+          if (t >= inicio && t <= fin) return ahora.toISOString();
+          return inicioIso;
         },
 
         abrirEditarStock(id, desdeTabla) {
@@ -16460,8 +16495,8 @@
             tipoProducto: tipo,
             cantidad: delta,
             motivo: 'Ajuste apertura',
-            fecha: this.fechaSaldoAnterior(),
-            fechaFija: this.fechaSaldoAnterior(),
+            fecha: this.fechaAjusteApertura(),
+            fechaFija: this.fechaAjusteApertura(),
             nombre: row.nombre
           };
           this.anotarMovs([mov]);

@@ -2333,7 +2333,42 @@ test('Kardex muestra el guardado de Saldo real y conserva el cierre donde se apl
     expect(app.textoOperacionAuditoria(cero)).toBe('Saldo real');
     expect(conteo.fecha).toBe('Ayer 22:00');
     expect(app.textoOperacionAuditoria(conteo)).toBe('Conteo Cámara');
+});
 
+test('Kardex muestra la hora real del ajuste de apertura y no las 04:00', async () => {
+    const app = crearApp();
+    app.fechaHoy = () => '2026-12-26';
+    app.auditoriaFiltroPeriodo = 'hoy';
+    app.auditoriaRow = app.filaReal('tira_panceta');
+    const id = (registrado) => (Date.parse(registrado) / 1000).toString(16) + '0000000000000001';
+    const movimientos = [{
+        ...mov('tira-panceta', 'ingreso', -6, '2026-12-26T04:00:00-05:00', 'Ajuste apertura · Editar stock', 'crudo'),
+        _id: id('2026-12-26T14:10:52-05:00')
+    }];
+    app.api = async (ruta) => ruta.includes('/movimientos')
+        ? { movimientos }
+        : { filas: [], ventas: [] };
+
+    await app.cargarAuditoria();
+    const [ajuste] = app.auditoriaMovs;
+    expect(app.textoOperacionAuditoria(ajuste)).toBe('Ajuste de apertura');
+    expect(ajuste.fecha).toBe('Hoy 14:10');
+    expect(ajuste.fecha).not.toContain('04:00');
+    expect(ajuste.fechaAplicada).toBe('');
+});
+
+test('Kardex de Saldo real conserva el cierre donde se aplica', async () => {
+    const app = crearApp();
+    app.fechaHoy = () => '2026-12-08';
+    app.auditoriaRow = app.filaReal('arroz_blanco');
+    const fecha = '2026-12-08T03:59:00-05:00';
+    const id = (registrado) => (Date.parse(registrado) / 1000).toString(16) + '0000000000000001';
+    const movimientos = [
+        { ...mov('arroz-blanco', 'inventario', 0, fecha, 'Saldo real cocido · 48 → 0', 'cocido'),
+            _id: id('2026-12-09T00:01:08-05:00') },
+        { ...mov('arroz-blanco', 'inventario', 48, fecha, 'Saldo real cocido · 46 → 48', 'cocido'),
+            _id: id('2026-12-09T00:00:15-05:00') }
+    ];
     app.movimientosPeriodo = movimientos;
     expect(app.lineasSaldoRealPeriodo(app.auditoriaRow, 'cocido')).toEqual([
         expect.objectContaining({ hasta: 48, hora: expect.stringContaining('00:00:15') }),

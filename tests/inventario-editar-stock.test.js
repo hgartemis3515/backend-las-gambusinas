@@ -304,6 +304,17 @@ test('el ajuste historico se fecha al inicio del dia seleccionado incluso con ra
     expect(app.filaReal('filete').saldoAnterior).toBe(7);
 });
 
+test('el ajuste de apertura de hoy se guarda con la hora en que se hizo', async () => {
+    const { app, guardados } = escenario([mov('filete', 10, ayer)]);
+    app.ahoraInventario = () => new Date('2026-11-18T14:10:52-05:00');
+    app.abrirEditarStock('filete');
+    app.cambiarModoEditarStock('apertura');
+    app.editarStock.crudo = 4;
+    await app.guardarModalStock();
+    expect(guardados[1].fecha).toBe('2026-11-18T19:10:52.000Z');
+    expect(guardados[1].motivo).toMatch(/^Ajuste apertura/);
+});
+
 test('editar stock de octavo deja los 30 como pecho y no como sin separar', async () => {
     const { app, recargar } = escenario([
         mov('octavo-pollo', 24, ayer, 'crudo', 'Ingreso · pecho'),

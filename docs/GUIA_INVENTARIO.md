@@ -167,7 +167,7 @@ El mismo modal sirve en Transformar y en Inventario Tabla.
 
 - El número escrito es el stock que queda en esa fila (crudo, y cocido si la fila lo tiene).
 - El editor recalcula Saldo anterior para alcanzar el stock escrito, conservando el ingreso y las ventas del período. Si el saldo anterior llega a cero, aplica el resto mediante Corrección. Ingreso total sigue siendo la suma de Saldo anterior e Ingreso.
-- El ajuste de apertura se fecha al inicio operativo del período consultado.
+- El ajuste de apertura se guarda con la hora en que se hizo. Sigue contando en el saldo anterior de ese período.
 - El lápiz de Octavo conserva las marcas de pecho y pierna. Los pases de piezas a octavos tienen sus propios controles.
 - En la tabla, el lápiz de la fila Octavo de pollo abre ese mismo modal: pecho, pierna y debajo sus platos (Arroz con pollo, Pollo a la olla, Caldo de pollo).
 - Un producto bloqueado se puede corregir con el lápiz. No se puede transformar ni vender en manual mientras siga bloqueado.
